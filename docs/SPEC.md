@@ -1170,9 +1170,11 @@ code 0 only if every step passed. It must:
 - give each step a timeout and carry on after a failed step, but stop before a
   step if the list shows the folder the test folder is in: after a failed step
   a Backspace can go there, and the following steps would create, rename and
-  paste among the user's own files. It also stops, and says so, before a step
-  while someone at the PC has minimized its window: a minimized window shows no
-  rows and gets no keys, so every following step would fail for that alone;
+  paste among the user's own files. A minimized window shows no rows and gets
+  no keys, so every following step would fail for that alone: when someone at
+  the PC minimizes it (Win+D), it is shown again at once, without taking the
+  focus, the log says so, and the run goes on; should it stay minimized, the
+  run stops and says why;
 - share the clipboard with whatever else runs, so the user can keep copying
   and pasting: a step that copies does it again if its files aren't there, and
   a paste step first puts its file back if another program took the clipboard.

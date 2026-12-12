@@ -35,6 +35,7 @@ struct App::SelfTest {
     size_t index = 0;
     bool started = false, busy = false;
     bool minimizedHere = false;   // the window minimized by a step, not by someone at the PC (selfTestTick)
+    ULONGLONG shownAgain = 0;     // since when the window, minimized by someone at the PC, is being shown again
     ULONGLONG startTick = 0;
     ULONGLONG heldTick = 0;   // since when only a folder load still out has held the next step back
     std::wstring dir, logPath, note;
@@ -5856,6 +5857,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"(remove that file)", [=, this] { DeleteFileW(path(L"big\\zz minimized.dat").c_str()); refresh(); },
         [=, this] { return idle() && !listed(L"zz minimized.dat"); });
+    // Minimized by someone at the PC (Win+D), the window is shown again before the next step, without the focus, and
+    // the run goes on (selfTestTick).
+    auto frontBefore = std::make_shared<HWND>();
+    add(L"(the window minimized as Win+D minimizes it, by someone at the PC)",
+        [=, this] {
+            *frontBefore = GetForegroundWindow();
+            ShowWindow(wnd_, SW_SHOWMINNOACTIVE);
+        },
+        nullptr);
+    add(L"a test window minimized from outside is shown again at once, without taking the focus, and the run goes on",
+        nullptr, [=, this] { return !IsIconic(wnd_) && (GetForegroundWindow() != wnd_ || *frontBefore == wnd_); });
     // Icons (5.4): Explorer's keys and the view button switch the list. Windows draws the icons, and the scroll place a
     // refresh keeps is counted in pixels there.
     auto drawsRows = [this] {   // whether the list has each row drawn here (drawRow)
@@ -8441,6 +8453,23 @@ void App::selfTestLog(const std::wstring& line) {
 void App::selfTestTick() {
     SelfTest& t = *selfTest_;
     if (t.busy) return;   // an action is running a modal loop (e.g. a progress dialog)
+    // Minimized by someone at the PC (Win+D, Show desktop), the window shows no rows and takes no keys: every step would
+    // fail for that alone. It is shown again at once, without taking the focus, and the log says so. Should it stay
+    // minimized, the run stops, and says why.
+    if (IsIconic(wnd_) && !t.minimizedHere && t.index < t.steps.size()) {
+        if (!t.shownAgain) {
+            t.shownAgain = GetTickCount64();
+            selfTestLog(L"note  the test window was minimized from outside at \"" + t.steps[t.index].name +
+                        L"\": shown again\n");
+        }
+        ShowWindow(wnd_, SW_SHOWNOACTIVATE);
+        if (GetTickCount64() - t.shownAgain < 2000) return;
+        ++t.failures;
+        selfTestLog(L"FAIL  " + t.steps[t.index].name + L"   (stopped: the test window stays minimized)\n");
+        t.index = t.steps.size();
+        return;
+    }
+    t.shownAgain = 0;
     if (t.index < t.steps.size()) {
         SelfTest::Step& s = t.steps[t.index];
         if (!t.started) {
@@ -8458,15 +8487,6 @@ void App::selfTestTick() {
             if (list_.shows(parentPath(t.dir))) {
                 ++t.failures;
                 selfTestLog(L"FAIL  " + s.name + L"   (not started: the list shows the folder the test folder is in)\n");
-                t.index = t.steps.size();
-                return;
-            }
-            // Minimized by someone at the PC, the window shows no rows and takes no keys: every step after this would
-            // fail for that alone. The run stops instead, and says why.
-            if (IsIconic(wnd_) && !t.minimizedHere) {
-                ++t.failures;
-                selfTestLog(L"FAIL  " + s.name + L"   (not started: the test window was minimized; run the test again "
-                                                 L"and leave its window be)\n");
                 t.index = t.steps.size();
                 return;
             }
