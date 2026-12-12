@@ -5876,18 +5876,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"...till a read shows the change", [=, this] { writeFile(joinPath(list_.dir(), L"late.txt")); },
         [=, this] { return idle() && listed(L"late.txt") && !noticedAt_; }, kNoticeMs);
     auto noticeWasted = std::make_shared<int>(0);
-    auto noticeNote = [=, this] {   // what a step about notices saw last: reads, a notice still waiting, a read out
-        selfTest_->note = std::to_wstring(loadsDone_ - *noticeReads) + L" read(s) (" +
+    auto noticeStarted = std::make_shared<UINT>(0);
+    // What a step about notices saw last: reads back and started, a notice still waiting, and each way a read can end
+    // before it is weighed (onLoaded): overtaken, a rename box open, the tab not available; and the last change shown.
+    auto noticeNote = [=, this] {
+        ULONGLONG now = GetTickCount64();
+        selfTest_->note = std::to_wstring(loadsDone_ - *noticeReads) + L" read(s) back of " +
+                          std::to_wstring(generation_ - *noticeStarted) + L" started (" +
                           std::to_wstring(loadsWasted_ - *noticeWasted) + L" overtaken), " +
-                          (noticedAt_ ? L"a notice " + std::to_wstring(GetTickCount64() - noticedAt_) + L" ms old waits"
+                          (noticedAt_ ? L"a notice " + std::to_wstring(now - noticedAt_) + L" ms old waits"
                                       : std::wstring(L"no notice waits")) +
-                          (loading() ? L", a read out" : L"");
+                          (loading() ? L", a read out" : L"") + (list_.renaming() ? L", a rename box open" : L"") +
+                          (tab().unavailable ? L", the tab not available" : L"") +
+                          (refreshQueued_ ? L", a refresh queued" : L"") + L", last change shown " +
+                          (changedAt_ ? std::to_wstring(now - changedAt_) + L" ms ago" : std::wstring(L"never"));
     };
     add(L"a notice about the folder's parent (another folder there gone) has no read done again (4.5)",
         [=, this] {
             changedAt_ = 0;
             *noticeReads = loadsDone_;
             *noticeWasted = loadsWasted_;
+            *noticeStarted = generation_;
             onFolderChanged(joinPath(parentPath(list_.dir()), L"gone"));
         },
         [=, this] {
@@ -5899,6 +5908,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             changedAt_ = GetTickCount64();
             *noticeReads = loadsDone_;
             *noticeWasted = loadsWasted_;
+            *noticeStarted = generation_;
             onFolderChanged(joinPath(list_.dir(), L"late.txt"));
         },
         [=, this] {
@@ -5917,6 +5927,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             *noticeReads = loadsDone_;
             *noticeWasted = loadsWasted_;
+            *noticeStarted = generation_;
             onFolderChanged(joinPath(list_.dir(), L"late.txt"));
         },
         [=, this] {
