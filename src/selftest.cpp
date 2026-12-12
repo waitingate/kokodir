@@ -5905,6 +5905,25 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             noticeNote();
             return idle() && loadsDone_ > *noticeReads && !noticedAt_;
         });
+    // A folder's first read comes before its watch, so before any notice of its own: it doesn't count as a read that
+    // showed a change, or a share's change right after the folder opened would wait out Windows' cache (4.5).
+    add(L"(the folder opened afresh, not read again, with no change shown before)",
+        [=, this] {
+            changedAt_ = 0;
+            open(list_.dir(), Nav::New);
+        },
+        idle);
+    add(L"a notice within 2 s of a folder opened afresh, whose read shows nothing new, has it read again (4.5)",
+        [=, this] {
+            *noticeReads = loadsDone_;
+            *noticeWasted = loadsWasted_;
+            onFolderChanged(joinPath(list_.dir(), L"late.txt"));
+        },
+        [=, this] {
+            noticeNote();
+            return idle() && staleReads_ >= 1 && noticedAt_;
+        });
+    add(L"(that read again stopped)", [=, this] { noticedAt_ = 0; KillTimer(wnd_, kCatchUpTimer); }, nullptr);
     add(L"(remove that file)", [=, this] { DeleteFileW(joinPath(list_.dir(), L"late.txt").c_str()); },
         [=, this] { return idle() && !listed(L"late.txt"); }, kNoticeMs);
     add(L"a scroll the program asks for, as when a tab comes back, jumps there instead of gliding (4.6)",
