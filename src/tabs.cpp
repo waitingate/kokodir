@@ -192,6 +192,7 @@ LRESULT CALLBACK tabBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
     case WM_LBUTTONDBLCLK:
         pressedClose = -1;
         if (int index = TabCtrl_HitTest(h, &hit); index >= 0) {
+            SetCapture(h);   // the drag lasts until the button comes up, even outside the bar
             RECT close = tabCloseBox(h, index);
             bool settled = DWORD(GetMessageTime()) - tabChangedAt > GetDoubleClickTime();
             if (index != TabCtrl_GetCurSel(h)) {
@@ -200,7 +201,6 @@ LRESULT CALLBACK tabBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
             } else if (TabCtrl_GetItemCount(h) > 1 && settled && PtInRect(&close, hit.pt)) {
                 pressedClose = index;
             }
-            SetCapture(h);   // the drag lasts until the button comes up, even outside the bar
         } else if (msg == WM_LBUTTONDBLCLK) {
             PostMessageW(GetParent(h), WM_COMMAND, MAKEWPARAM(ID_PLUS, BN_CLICKED), 0);
         }
@@ -211,14 +211,18 @@ LRESULT CALLBACK tabBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
             over >= 0 && GetCapture() == h && (wp & MK_LBUTTON) && pressedClose < 0)
             SendMessageW(GetParent(h), WM_APP_DRAGTAB, WPARAM(over), lp);
         break;
-    case WM_LBUTTONUP:
+    case WM_LBUTTONUP: {
+        int pressed = std::exchange(pressedClose, -1);   // read before the capture goes, which forgets it
         if (GetCapture() == h) ReleaseCapture();
-        if (RECT close = tabCloseBox(h, pressedClose); pressedClose >= 0 && PtInRect(&close, hit.pt)) {
+        if (RECT close = tabCloseBox(h, pressed); pressed >= 0 && PtInRect(&close, hit.pt)) {
             tabChangedAt = DWORD(GetMessageTime());
-            PostMessageW(GetParent(h), WM_APP_CLOSETAB, WPARAM(pressedClose), kFromTabBar);
+            PostMessageW(GetParent(h), WM_APP_CLOSETAB, WPARAM(pressed), kFromTabBar);
         }
-        pressedClose = -1;
         return 0;
+    }
+    case WM_CAPTURECHANGED:   // the press is over without its button-up here (a window came up): its × closes nothing
+        pressedClose = -1;
+        break;
     case WM_MBUTTONUP:
         if (int index = TabCtrl_HitTest(h, &hit); index >= 0) {
             middleClosedAt = tabChangedAt = DWORD(GetMessageTime());

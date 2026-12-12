@@ -517,6 +517,7 @@ void App::showIcons(bool icons) {
     if (icons == list_.icons()) return;
     list_.showIcons(icons);
     for (Tab& t : tabs_) t.view.top = -1;
+    for (auto& [at, t] : closed_) t.view.top = -1;   // and those Ctrl+Shift+T brings back
     SetWindowTextW(view_, icons ? L"\uE8FD" : L"\uE8A9");   // a list, or a grid
 }
 

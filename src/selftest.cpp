@@ -2335,6 +2335,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return tabs_.size() == 2 && active_ == 1 && statusHas(L"No closed tab to reopen"); });
     add(L"(close it again)", [=, this] { closeTab(1); },
         [=, this] { return tabs_.size() == 1 && at(path(L"sub")) && idle(); });
+    // A tab's kept scroll place is in rows or in pixels, as the view was: switching the view forgets it, also for the
+    // tabs Ctrl+Shift+T brings back (5.4, 5.7).
+    auto closedTop = std::make_shared<int>(0);
+    add(L"switching between icons and details forgets the scroll place of closed tabs too (5.4, 5.7)",
+        [=, this] {
+            closed_.emplace_back(0, tab());
+            closed_.back().second.view.top = 7;
+            showIcons(!list_.icons());
+            *closedTop = closed_.back().second.view.top;
+            showIcons(!list_.icons());
+            closed_.pop_back();
+        },
+        [=] { return *closedTop == -1; });
     add(L"(back to the test folder)", [=, this] { open(dir, Nav::New); }, oneTabHome);
     add(L"Ctrl+W on the last tab keeps it (the last tab cannot be closed)", [=, this] { selfTestKey('W', true); },
         oneTabHome);
@@ -2421,6 +2434,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return GetTickCount64() - selfTest_->startTick > GetDoubleClickTime() + 100; });
     add(L"a press on the current tab's × that comes up off it closes nothing (5.7)", [=] { clickClose(false); },
         [=, this] { return tabs_.size() == 3 && active_ == 0 && at(path(L"sub")); });
+    add(L"nor one whose mouse another window took meanwhile, when the button comes up on the × later (5.7)",
+        [=, this] {
+            RECT x = tabCloseBox(tabBar_, active_);
+            LPARAM middle = MAKELPARAM((x.left + x.right) / 2, (x.top + x.bottom) / 2);
+            SendMessageW(tabBar_, WM_LBUTTONDOWN, MK_LBUTTON, middle);
+            ReleaseCapture();   // as a window that comes up takes the mouse
+            SendMessageW(tabBar_, WM_LBUTTONUP, 0, middle);
+        },
+        [=, this] {   // a while first: a close the button-up posted would come after the step looked
+            return GetTickCount64() - selfTest_->startTick >= 300 && tabs_.size() == 3 && active_ == 0;
+        });
     add(L"a click on the current tab's × closes it (5.7)", [=] { clickClose(true); },
         [=, this] { return tabs_.size() == 2 && active_ == 0; });   // at once: the next step must come soon after
     add(L"a click at once on the × that slid under the pointer closes nothing, as a double-click would, and the "
@@ -2437,9 +2461,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (caption(i).starts_with(L"• ") != (i == active_)) return false;
         return true;
     });
-    // A drag over another tab shows that one as current while it is there (tabDropTarget): the × stays on the tab with
-    // the bullet, whose name alone is cut short of it (5.7). The other is named "a" here, so no name reaches its × box.
-    add(L"a drag over another tab, shown as current meanwhile, gives it no ×: the current tab keeps it (5.7)", nullptr,
+    // A drag over another tab shows that one as current while it is there (tabDropTarget): the × is the tab's with the
+    // bullet, whose name alone is cut short of it, and that one doesn't look current meanwhile (5.7). The other is named
+    // "a" here, so no name reaches its × box.
+    add(L"a drag over another tab, shown as current meanwhile, gives it no ×, and the current tab, which doesn't look "
+        L"it then, has none either (5.7)", nullptr,
         [=, this] {
             auto inked = [&](int index) {   // whether the black of a × is in that tab's × box
                 Canvas c(tabBar_);
@@ -2459,11 +2485,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             POINTL over = tabPoint(1);
             POINT pt{over.x, over.y};
             tabDropTarget(&pt);
-            bool hovered = inked(1);
+            bool hovered = inked(1), current = inked(0);
             tabDropTarget(nullptr);
             showTabs();   // its own name back
-            selfTest_->note = std::wstring(L"current: ") + (own ? L"×" : L"none") + L", hovered: " + (hovered ? L"×" : L"none");
-            return own && !hovered;
+            selfTest_->note = std::wstring(L"current: ") + (own ? L"×" : L"none") + L", hovered: " +
+                              (hovered ? L"×" : L"none") + L", current meanwhile: " + (current ? L"×" : L"none");
+            return own && !hovered && !current;
         });
     // With more tabs than the bar holds, a wheel step does not build the bar anew: only the two names whose bullet
     // moves change, and the bar scrolls no further than the new current tab needs. Built anew at each step, the bar
