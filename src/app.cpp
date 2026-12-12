@@ -500,7 +500,12 @@ void App::showTree(bool show) {
     treeShown_ = show;
     if (dragging_) ReleaseCapture();
     HWND focus = GetFocus();
-    if ((!show && focus == tree_.hwnd()) || (notes_ && focus == notes_ && !notesVisible())) focusList();
+    bool notesGo = notes_ && !notesVisible();
+    if (notesGo && titleBox_) {   // a title being typed is kept, as when the focus goes elsewhere (5.12)
+        if (focus == titleBox_) focus = notes_;
+        endNoteTitle(true, false);
+    }
+    if ((!show && focus == tree_.hwnd()) || (notesGo && focus == notes_)) focusList();
     ShowWindow(tree_.hwnd(), show ? SW_SHOWNA : SW_HIDE);
     for (HWND h : {notesBar_, notes_}) ShowWindow(h, notesVisible() ? SW_SHOWNA : SW_HIDE);
     layout();
@@ -916,6 +921,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // Shutdown or sign-out ends the process without a WM_CLOSE: save here too (5.11).
         if (wp) {
             saveSettings();
+            endNoteTitle(true, false);   // a title being typed is kept, and saved with the notes
             saveNotes();
         }
         return 0;
@@ -927,6 +933,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // the question below would take the focus and so give that name to the file, even when the answer is Cancel,
         // and with no question the name went with the window.
         list_.dropRename();
+        // A note's title being typed is kept, as when the focus goes elsewhere (5.12): later, as the window goes, the
+        // notes' file is no longer this window's to write.
+        endNoteTitle(true, false);
         if (tabs_.size() >= 4 && !selfTest_) {
             asking_ = true;
             int answer = MessageBoxW(wnd_, L"Save these tabs in Bookmarks\\Tabs before closing?", kAppName,
@@ -1278,6 +1287,10 @@ bool App::onKey(const Key& key) {
     // read the tabs again, queued behind each other (and a close's save behind them all), or start a terminal or make
     // a folder per repeat (5.7, 5.9).
     if (key.repeat && ctrl && (k == 'S' || k == 'O' || k == VK_OEM_3 || (shift && k == 'N'))) return true;
+    if (ctrl && k == 'S' && titleBox_ && focus == titleBox_) {   // in a note's title: it is kept, and saved as below
+        endNoteTitle(true, true);
+        focus = notes_;
+    }
     if (ctrl && k == 'S' && focus == notes_) {   // in the notes: the notes, now, not the tabs, whose saved set it replaces
         saveNotes();
         if (notesFile_ == INVALID_HANDLE_VALUE) followNotes(true);   // not this window's to save: it says why

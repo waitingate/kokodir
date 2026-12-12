@@ -898,8 +898,10 @@ is on a monitor.
     note title" on the notes' right-click menu opens a box over the note's tab
     with its title, taking at most 20 characters so the tab stays short. Enter,
     or the focus moving elsewhere (a click on another tab), keeps what is
-    typed; Esc keeps the old title; only blanks removes the title and brings
-    the number back. Where the notes can only be read, the menu item is grayed
+    typed, and so do Ctrl+S (which then saves the notes, not the tabs), hiding
+    the notes (the list gets the focus), closing the window and signing out;
+    Esc keeps the old title; only blanks removes the title and brings the
+    number back. Where the notes can only be read, the menu item is grayed
     out.
   - The file keeps a note's title as a first line `title: ` plus the title,
     before the note's text. A note whose own first line starts that way gets an
@@ -1499,7 +1501,10 @@ expected result:
     number, the note's text unchanged and the file starting `title: Shopping &
     more`; Esc keeps the old title. A click on another tab while the box is open
     keeps the typed title, and that note, emptied, stays; only blanks brings the
-    number back, and a note's own first line `title: tea` stays text. A note
+    number back, and a note's own first line `title: tea` stays text. Ctrl+S
+    in the box keeps the title and says "Notes saved"; Ctrl+M there keeps it,
+    hides the notes and gives the list the focus; a sign-out (WM_ENDSESSION)
+    keeps it in the file. A note
     shown again has its caret and first visible line as before. Ctrl+Enter on a
     line of a second note goes there too.
     Picked items (5.13): files picked by Pick, one of them twice, make two, "2

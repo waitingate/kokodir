@@ -1617,6 +1617,43 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *titleSeen == L"file right" && strip(1, 0) && label(0) == L"1" &&
                    windowText(notes_) == L"title: tea" && notesFile() == "title: \r\ntitle: tea";
         });
+    // The title box is part of the notes: what is typed in it is kept wherever the focus goes (5.12).
+    add(L"Ctrl+S in a note's title box keeps the title typed and saves the notes, not the tabs (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Kept");
+            selfTestKey('S', true);
+        },
+        [=, this] {
+            selfTest_->note = L"status: " + message();
+            return !titleBox_ && GetFocus() == notes_ && label(0) == L"Kept" && message() == L"Notes saved" &&
+                   notesFile() == "title: Kept\r\ntitle: tea";
+        });
+    add(L"Ctrl+M while a note's title is typed keeps the title, hides the notes and gives the list the focus (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Hidden");
+            selfTestKey('M', true);
+        },
+        [=, this] {
+            return !titleBox_ && !notesVisible() && GetFocus() == list_.hwnd() && label(0) == L"Hidden" &&
+                   notesFile() == "title: Hidden\r\ntitle: tea";
+        });
+    add(L"(Ctrl+M shows them again)", [=, this] { selfTestKey('M', true); }, [=, this] { return notesVisible(); });
+    add(L"a title being typed as Windows signs out is kept, and saved with the notes (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Signed out");
+            SendMessageW(wnd_, WM_ENDSESSION, TRUE, 0);
+        },
+        [=, this] { return !titleBox_ && notesFile() == "title: Signed out\r\ntitle: tea"; });
+    add(L"(the title taken away again)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L" ");
+            selfTestKey(VK_RETURN);
+        },
+        [=, this] { return !titleBox_ && label(0) == L"1" && notesFile() == "title: \r\ntitle: tea"; });
     auto notePlace = std::make_shared<std::pair<DWORD, LRESULT>>();   // a note's caret and first line in view, as left
     add(L"a note shown again has its caret and the lines in view where they were (5.12)",
         [=, this] {
