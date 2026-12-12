@@ -5811,20 +5811,36 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         8000);
     add(L"...till a read shows the change", [=, this] { writeFile(joinPath(list_.dir(), L"late.txt")); },
         [=, this] { return idle() && listed(L"late.txt") && !noticedAt_; }, kNoticeMs);
+    auto noticeWasted = std::make_shared<int>(0);
+    auto noticeNote = [=, this] {   // what a step about notices saw last: reads, a notice still waiting, a read out
+        selfTest_->note = std::to_wstring(loadsDone_ - *noticeReads) + L" read(s) (" +
+                          std::to_wstring(loadsWasted_ - *noticeWasted) + L" overtaken), " +
+                          (noticedAt_ ? L"a notice " + std::to_wstring(GetTickCount64() - noticedAt_) + L" ms old waits"
+                                      : std::wstring(L"no notice waits")) +
+                          (loading() ? L", a read out" : L"");
+    };
     add(L"a notice about the folder's parent (another folder there gone) has no read done again (4.5)",
         [=, this] {
             changedAt_ = 0;
             *noticeReads = loadsDone_;
+            *noticeWasted = loadsWasted_;
             onFolderChanged(joinPath(parentPath(list_.dir()), L"gone"));
         },
-        [=, this] { return idle() && loadsDone_ > *noticeReads && !noticedAt_; });
+        [=, this] {
+            noticeNote();
+            return idle() && loadsDone_ > *noticeReads && !noticedAt_;
+        });
     add(L"...nor one within 2 s of a read that showed a change: it came after the read that showed its change (4.5)",
         [=, this] {
             changedAt_ = GetTickCount64();
             *noticeReads = loadsDone_;
+            *noticeWasted = loadsWasted_;
             onFolderChanged(joinPath(list_.dir(), L"late.txt"));
         },
-        [=, this] { return idle() && loadsDone_ > *noticeReads && !noticedAt_; });
+        [=, this] {
+            noticeNote();
+            return idle() && loadsDone_ > *noticeReads && !noticedAt_;
+        });
     add(L"(remove that file)", [=, this] { DeleteFileW(joinPath(list_.dir(), L"late.txt").c_str()); },
         [=, this] { return idle() && !listed(L"late.txt"); }, kNoticeMs);
     add(L"a scroll the program asks for, as when a tab comes back, jumps there instead of gliding (4.6)",
