@@ -907,7 +907,9 @@ is on a monitor.
     the notes (the list gets the focus), closing the window, signing out and
     another window coming to the front (the focus comes back to the notes);
     Esc keeps the old title; only blanks removes the title and brings the
-    number back. Where the notes can only be read, the menu item is grayed
+    number back. A character the notes' box would change is kept as it would
+    keep it (U+2028 a blank), or the file would be read-only from the next
+    start (below). Where the notes can only be read, the menu item is grayed
     out.
   - The file keeps a note's title as a first line `title: ` plus the title,
     before the note's text. A note whose own first line starts that way gets an
@@ -1528,7 +1530,9 @@ expected result:
     title and says "Notes saved"; Ctrl+M there keeps it, hides the notes and
     gives the list the focus; a sign-out (WM_ENDSESSION) keeps it in the file;
     so does another window coming to the front, after which the focus is to come
-    back to the notes. A note shown again has its caret and first visible line
+    back to the notes. A title with U+2028 and a bell is kept as the notes' box
+    keeps them, and the notes read again stay writable. A note shown again has
+    its caret and first visible line
     as before. Ctrl+Enter on a line of a second note goes there too. Picked
     items (5.13): files picked by Pick, one of them twice, make two, "2 items
     picked" at the right end of the status bar, the files where they were; in

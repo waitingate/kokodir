@@ -242,7 +242,19 @@ void App::endNoteTitle(bool keep, bool focusNotes) {
     HWND box = std::exchange(titleBox_, nullptr);   // its own WM_KILLFOCUS, as it goes, finds none
     if (!box) return;
     if (lastFocus_ == box) lastFocus_ = notes_;   // the focus comes back to the notes, not to a box that went (4.6)
-    std::wstring title(trimmed(windowText(box), L" \t"));
+    // As a box like the notes' gives it back, a line end as a blank: their file is read through such a box, and a
+    // character it changes (U+2028, a bell) would leave the notes only to read from the next start (5.12).
+    std::wstring title = windowText(box);
+    if (HWND as = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | ES_MULTILINE, 0, 0, 0, 0, notesBar_, nullptr,
+                                  GetModuleHandleW(nullptr), nullptr)) {
+        SendMessageW(as, EM_SETTEXTMODE, TM_PLAINTEXT, 0);
+        SetWindowTextW(as, title.c_str());
+        title = windowText(as);
+        DestroyWindow(as);
+    }
+    std::erase(title, L'\r');
+    std::replace(title.begin(), title.end(), L'\n', L' ');
+    title = std::wstring(trimmed(title, L" \t"));
     if (focusNotes) SetFocus(notes_);
     DestroyWindow(box);
     if (!keep || title == notePages_[size_t(notePage_)].title) return;

@@ -1658,6 +1658,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             endNoteTitle(true, false);                         // as the box losing the focus then ends it
         },
         [=, this] { return !titleBox_ && lastFocus_ == notes_ && notesFile() == "title: Away\r\ntitle: tea"; });
+    // The file is read through the notes' box at the next start: a character the box changes (U+2028 into a line end,
+    // a bell into a blank), kept in a title, would leave the notes there only to read.
+    add(L"a title with characters the notes' box changes is kept as that box keeps them, and the notes read again stay "
+        L"writable (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"a\x2028" L"b\a");
+            selfTestKey(VK_RETURN);
+            notesRead_.clear();   // read again, as at the next start
+            readNotes();
+        },
+        [=, this] {
+            selfTest_->note = L"title \"" + label(0) + L"\"" + (notesKept_ ? L"" : L", only to read");
+            return !titleBox_ && notesKept_ && label(0).find_first_of(L"\x2028\a") == std::wstring::npos;
+        });
     add(L"(the title taken away again)",
         [=, this] {
             openTitleBox();
