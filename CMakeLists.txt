@@ -46,6 +46,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 else()
   add_compile_options(-fsanitize=signed-integer-overflow -fsanitize-trap=signed-integer-overflow)
 endif()
+# A buffer on the stack written past its end stops it as the function returns, before the return address it ran over
+# is used: a guard value beside each array, as MSVC's /GS puts there by default. About 18 KB of the exe.
+add_compile_options(-fstack-protector-strong)
+add_link_options(-fstack-protector-strong)
 # The runtime checks put the path of the failing header into the exe. Call the compiler's folder "mingw64" there,
 # wherever it really is: the exe then holds no user name (it may live under C:\Users\<name>) and is the same from any PC.
 get_filename_component(MINGW_ROOT "${CMAKE_CXX_COMPILER}" DIRECTORY)   # .../mingw64/bin

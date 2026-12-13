@@ -1,7 +1,7 @@
 # Qoqdir
 
 A small file explorer for Windows 10 and 11: tabs, a folder tree, a detail
-list. One portable exe of about 400 KB, C++ and plain Win32, no installer, no
+list. One portable exe of about 430 KB, C++ and plain Win32, no installer, no
 network code.
 
 Download: `qoqdir-<version>.zip` from [Releases](../../releases), for Windows

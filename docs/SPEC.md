@@ -269,7 +269,9 @@ fine):
   fault's address, the failed check, or the exception a library error would
   have thrown, with its type and message. A fault inside a DLL (another
   program's shell extension, say) stops it and is logged the same way, on any
-  thread.
+  thread. A buffer on the stack written past its end stops it as its function
+  returns, before the return address it ran over is used (a guard value beside
+  each array, as MSVC's /GS puts there).
 - Another program's message is never taken for one of Qoqdir's own replies.
   Programs broadcast numbers in the range the window uses for its workers'
   replies, with anything in them, so the window only takes the object a reply
@@ -1150,7 +1152,9 @@ At least these, with concrete examples:
 - The crash log: a library error that would throw (`std::map::at` with no such
   key) ends the program with exit code 3, also on another thread, the line
   naming the exception's type and message; a signed overflow ends it as
-  0xC000001D, and reading past a vector's end with exit code 3 and the check.
+  0xC000001D, and reading past a vector's end with exit code 3 and the check;
+  a stack buffer written past its end is stopped by the guard check, never by
+  a return to what was written there (0xC0000005).
 - The parent process: a program started by this one names it (its exe, lower
   case).
 - A file read whole from its start, wherever it was at; one of 4 GB and more

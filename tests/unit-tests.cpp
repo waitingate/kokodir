@@ -68,6 +68,13 @@ static int runSelf(const wchar_t* arg, const std::wstring& temp) {
     return int(code);
 }
 
+// A buffer on the stack written past its end, over the guard beside it and the return address (the --smash test).
+[[gnu::noinline]] static int smash(size_t bytes) {
+    char buffer[8];
+    memset(buffer, 'x', bytes);
+    return buffer[0];
+}
+
 static std::string readFile(const std::wstring& path) {
     std::string text;
     if (FILE* f = _wfopen(path.c_str(), L"rb")) {
@@ -101,6 +108,16 @@ int main(int argc, char** argv) {
         std::vector<int> v(1);
         volatile size_t at = 1;
         return v[at];
+    }
+    if (argc > 1 && strcmp(argv[1], "--smash") == 0) {   // and for a buffer on the stack written past its end
+        installCrashLog();
+        // WER_FAULT_REPORTING_NO_UI: Windows' own stop for it shows no window. Looked up, as MinGW's werapi.h doesn't
+        // compile on its own.
+        using SetFlags = HRESULT(WINAPI*)(DWORD);
+        FARPROC found = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "WerSetFlags");
+        if (auto set = reinterpret_cast<SetFlags>(reinterpret_cast<void (*)()>(found))) set(0x20);
+        volatile size_t past = 64;
+        return smash(past);
     }
     if (argc > 1 && strcmp(argv[1], "--parent") == 0) {   // the parent-process test below: started by this program
         return parentProcessName() == toLower(leafName(exePath())) ? 0 : 5;
@@ -784,6 +801,11 @@ int main(int argc, char** argv) {
         CHECK(readFile(log).find("Exception 0xC000001D") != std::string::npos);
         DeleteFileW(log.c_str());
         CHECK(runSelf(L"--bad-index", dir) == 3);
+        // A stack buffer written past its end stops it before its return address is used, as the runtime's guard
+        // check stops it: with a trap (MinGW's, 0xC000001D), Windows' own stop (0xC0000409) or abort and the log (3);
+        // never the fault of a return to what was written there (0xC0000005).
+        DWORD smashed = DWORD(runSelf(L"--smash", dir));
+        CHECK(smashed == 0xC000001D || smashed == 0xC0000409 || smashed == 3);
         line = readFile(log);
         CHECK(line.find("Assertion") != std::string::npos && line.find('\n') == line.size() - 1);   // one line, as all
         // The program this one was started from is named (main.cpp sends PowerShell, and only PowerShell, an Enter).

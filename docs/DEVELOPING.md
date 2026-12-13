@@ -279,8 +279,8 @@ Tabs in the title bar (5.1):
   `out_of_range`), `crashlog.cpp` replaces its throw functions and
   `operator new`, logs what would have been thrown and exits with code 3. This
   keeps the exception runtime (demangler, a second string type, winpthreads)
-  out of the exe, some 230 KB. `_GLIBCXX_ASSERTIONS` and the signed overflow
-  trap stay on.
+  out of the exe, some 230 KB. `_GLIBCXX_ASSERTIONS`, the signed overflow
+  trap and the stack guard (`-fstack-protector-strong`) stay on.
 - No MinGW printf: numbers go into text through `digits()` (`std::to_wstring`
   uses MinGW's wide printf), and the crash log formats with the UCRT's through
   `formatTo`. The two printfs and their number code were 37 KB.
