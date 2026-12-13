@@ -88,7 +88,8 @@ What the user sees. Each rule must hold in every situation.
 - Files dragged over a tab, the list, a folder's row or a tree folder whose
   folder isn't on one of this PC's own drives are accepted only once a worker
   has found that server answering. It's asked the first time the drag comes
-  over; until it answers, or if it never does, the drop is refused. In the
+  over; until it answers, or if it never does, the drop is refused; one its
+  server says isn't there is asked no more in that drag. In the
   list the folder shown is asked first and a row after it, so a drag over a
   share that is off asks it once, not once per row crossed. The folder's drop
   target, which must answer a drag at once, is fetched on the window thread. A
@@ -569,7 +570,8 @@ buttons and the filter box has a tooltip with its name and key ("Back
   folder (read from the shortcut alone). The node under the pointer lights up,
   and a closed folder opens after about 0.7 s. Only folders take drops, on
   this PC or, once their server has answered, on the network (4.1): not This
-  PC, a shortcut to a file or web page, or the files' own folder (4.8). Over a
+  PC, a shortcut to a file or web page, a folder its server says isn't there,
+  or the files' own folder (4.8). Over a
   node that refuses, the status bar says why ("Only a folder takes a drop",
   "The files come from there", "A folder can't go into itself"). Over one that
   accepts, or over the list or a tab, the message goes away; released over the
@@ -737,7 +739,8 @@ buttons and the filter box has a tooltip with its name and key ("Back
 - Over a file's row, the header, the empty space or a shortcut whose folder is
   gone, the folder shown takes the drop. In a network folder the folder shown
   and a folder's row take one once their server has answered during this drag
-  (4.1); a shortcut's row there is not read, so the folder shown takes it.
+  (4.1); a shortcut's row there is not read, so the folder shown takes it,
+  and so it does over a folder's row whose server says it isn't there.
 - When a drop would ask, the drag tip says "Copy or move to" the folder, with
   no icon (none of Windows' icons means "a menu will come"); with Ctrl, Shift
   or Alt it's Windows' own tip.
@@ -1279,7 +1282,9 @@ expected result:
     and the end of a rename each ask the server first and give up within 1.5 s,
     naming it; a file dragged over the list or a folder's row is refused within
     100 ms, and the row takes the drop once the server has answered for the
-    folder shown and then for the row, in that drag only; a program's row asks
+    folder shown and then for the row, in that drag only; once the server
+    says the row's folder isn't there, it is asked no more, the row isn't lit
+    and the folder shown takes the drop; a program's row asks
     for its own icon without holding the window.
     The reply, once Windows gives up, says why before any later step. A tab on a
     share that stopped answering refuses a drag over it within 100 ms while a

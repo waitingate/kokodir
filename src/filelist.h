@@ -42,6 +42,7 @@ public:
     bool opensHere(const std::wstring& name) const;
     std::vector<std::wstring> newNames(const Listing& listing, size_t most) const;   // up to `most` that the list lacks
     bool sameItems(const Listing& listing) const;   // the same names, sizes, dates and attributes, in the same order
+    void dropGone();   // the lit row's folder isn't there: the row goes dark and takes no drop while the drag is on it
     std::vector<std::wstring> treeNames() const;   // subfolders and shortcuts (not hidden ones), sorted: what the tree may show
 
     std::vector<int> selection() const;

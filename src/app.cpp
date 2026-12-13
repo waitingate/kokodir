@@ -285,6 +285,7 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     treeDrop_ = newDropTarget(wnd_, [this, seen = std::optional<std::wstring>(), back = std::optional<DropBack>()](
                                         const POINT* pt, const auto& dragged) mutable -> std::optional<std::wstring> {
         std::optional<std::wstring> dir = tree_.dropTarget(pt);
+        if (dir && std::ranges::find(unreached_, *dir) != unreached_.end()) dir.reset();   // not there: refused, saying why
         if (!pt) {   // the drag is over: the next one carries other paths, and asks the servers again
             seen.reset();
             back.reset();
@@ -1928,7 +1929,8 @@ void App::openNode(const std::wstring& path, bool inNewTab, bool shortcut, bool 
 bool App::mayDropOn(const std::wstring& dir) {
     dragOn_ = true;
     if (onLocalDrive(dir) || std::ranges::find(reached_, dir) != reached_.end()) return true;
-    if (std::ranges::find(reachChecks_, dir) == reachChecks_.end()) {
+    if (std::ranges::find(unreached_, dir) == unreached_.end() &&
+        std::ranges::find(reachChecks_, dir) == reachChecks_.end()) {
         reachChecks_.push_back(dir);
         inBackground([wnd = wnd_, dir] {
             bool answers = GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -1945,6 +1947,10 @@ bool App::mayDropOn(const std::wstring& dir) {
 // once, not once for each row crossed (4.1).
 std::optional<std::wstring> App::listDropTarget(const POINT* screenPt, const std::vector<std::wstring>& dragged) {
     std::optional<std::wstring> row = list_.dropFolder(screenPt, dragged);
+    if (row && std::ranges::find(unreached_, *row) != unreached_.end()) {   // its server says it isn't there: the
+        list_.dropGone();   // folder shown takes the drop, as over a shortcut whose folder is gone (5.8)
+        row.reset();
+    }
     if (!screenPt) dragEnded();
     else treeWhyGone();   // the drag is over the list now (5.5)
     if (!screenPt || list_.dir().empty() || !mayDropOn(list_.dir()) || (row && !mayDropOn(*row))) return std::nullopt;
@@ -1954,12 +1960,14 @@ std::optional<std::wstring> App::listDropTarget(const POINT* screenPt, const std
 void App::onReached(const std::wstring& dir, bool answers) {
     std::erase(reachChecks_, dir);
     // One that comes between drags is too old for the next, which asks again.
-    if (answers && dragOn_ && std::ranges::find(reached_, dir) == reached_.end()) reached_.push_back(dir);
+    std::vector<std::wstring>& known = answers ? reached_ : unreached_;
+    if (dragOn_ && std::ranges::find(known, dir) == known.end()) known.push_back(dir);
 }
 
 void App::dragEnded() {
     dragOn_ = false;
     reached_.clear();
+    unreached_.clear();
 }
 
 // The tree's why a node refuses a drop goes once the drag is over a node that takes it, the list or a tab, while the

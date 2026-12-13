@@ -3989,6 +3989,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *rowSeen = selfTest_->note = seen;
         },
         [=] { return *rowSeen == L"refused, refused, the row, refused"; });
+    // A row's folder its server says isn't there is asked about no more in that drag, and the folder shown takes the
+    // drop over that row, as over a shortcut whose folder is gone (4.1, 5.8).
+    add(L"...and a row whose folder the server says is gone is asked about no more in that drag: the folder shown "
+        L"takes the drop there, and the row isn't lit (4.1, 5.8)",
+        [=, this] {
+            POINTL over = rowPoint(L"d");
+            POINT pt{over.x, over.y};
+            const std::wstring share = L"\\\\192.0.2.17\\share", row = share + L"\\d";
+            listDropTarget(&pt, {});   // the folder shown is asked about
+            onReached(share, true);
+            listDropTarget(&pt, {});   // and now the row
+            onReached(row, false);     // as when its server says it isn't there
+            std::optional<std::wstring> to = listDropTarget(&pt, {});
+            bool askedAgain = std::ranges::find(reachChecks_, row) != reachChecks_.end();
+            *rowSeen = (to == share ? L"the folder shown" : to ? *to : L"refused") +
+                       std::wstring(askedAgain ? L", asked again" : L"") + (rowLit(L"d") ? L", the row lit" : L"");
+            listDropTarget(nullptr, {});
+            selfTest_->note = *rowSeen;
+        },
+        [=] { return *rowSeen == L"the folder shown"; });
     // Properties, a drag out of the list and the end of a rename ask the server first too: each asks Windows about the
     // folder on the window thread (4.1). Properties is for the folder the tab shows: here the tab is on that share too.
     add(L"...and so does Alt+Enter on a file there (4.1)",

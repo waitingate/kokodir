@@ -230,6 +230,13 @@ std::vector<std::wstring> FileList::newNames(const Listing& listing, size_t most
     return fresh;
 }
 
+void FileList::dropGone() {
+    int lit = litRow();
+    dropFolder_.reset();
+    dropLit_ = false;
+    if (lit >= 0) ListView_RedrawItems(lv_, lit, lit);
+}
+
 bool FileList::sameItems(const Listing& listing) const {
     return std::ranges::equal(items_, listing.items, [](const Item& a, const Item& b) {
         return a.name == b.name && a.size == b.size && CompareFileTime(&a.modified, &b.modified) == 0 && a.attrs == b.attrs;

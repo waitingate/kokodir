@@ -313,6 +313,7 @@ private:
     // drop target, asked for on the window thread, would wait for one that stopped (4.1). Once in each drag.
     std::vector<std::wstring> reachChecks_;   // folders a worker is asking about, each once at most
     std::vector<std::wstring> reached_;       // folders whose server answered while this drag is on
+    std::vector<std::wstring> unreached_;     // and those whose server said they aren't there: asked no more
     bool dragOn_ = false;                     // a drag is over the list or the tab bar
     const wchar_t* treeWhy_ = nullptr;        // why a tree node refused the drag, as the status bar says (5.5)
     int wheel_ = 0;                 // mouse wheel turned over the tab bar, not yet a whole step (WHEEL_DELTA)
