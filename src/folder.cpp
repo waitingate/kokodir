@@ -403,6 +403,12 @@ SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool desce
     return s;
 }
 
+bool windowsFileSystem(const std::wstring& name) {
+    for (const wchar_t* own : {L"NTFS", L"ReFS", L"FAT", L"FAT32", L"exFAT", L"UDF", L"CDFS"})
+        if (equalNoCase(name.c_str(), -1, own, -1)) return true;
+    return false;
+}
+
 bool leavesNetworkFolder(const std::wstring& program) {
     size_t slash = program.find_last_of(L"\\/");
     std::wstring name = toLower(program.substr(slash + 1)), ext = extensionOf(name);

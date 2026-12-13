@@ -105,7 +105,10 @@ What the user sees. Each rule must hold in every situation.
 - A file in a network folder is opened only after a worker has found it there.
 - A path through a symbolic link counts as on the network for all of the above:
   a link on this PC's drive can lead to a share (`mklink /D C:\nas
-  \\nas\share`). A junction can't, and stays this PC's.
+  \\nas\share`). A junction can't, and stays this PC's. So does a drive a
+  program serves (rclone, WinFsp, Dokan), which Windows calls a fixed disk:
+  only a drive with a file system of Windows' own (NTFS, ReFS, FAT, exFAT, UDF,
+  CDFS) is this PC's.
 - A load taking more than about a quarter second shows "Loading…" until it
   arrives or is replaced. Then the earlier message comes back ("Refreshed" after
   F5), unless the tab moved.
@@ -1159,6 +1162,8 @@ At least these, with concrete examples:
   case).
 - A file read whole from its start, wherever it was at; one of 4 GB and more
   (sparse) not at all. A lone half of a surrogate pair as "?", a pair kept.
+- File systems of Windows' own, in any case, this PC's system drive's among
+  them; one a program serves (`FUSE-rclone`) is none.
 - PowerShell's input line (`PS C:\> `) told apart from a script's question
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and

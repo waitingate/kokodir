@@ -88,6 +88,9 @@ int shellOf(const std::wstring& program);
 // file it runs) goes on in C:\Windows, wsl and WSL's bash (System32's) in a folder of their own, where the names they
 // are given are other files. Git's bash takes one as it is.
 bool leavesNetworkFolder(const std::wstring& program);
+// Whether a drive's file system, as Windows names it (GetVolumeInformation), is one Windows has itself: NTFS, ReFS,
+// FAT, exFAT, UDF, CDFS. A drive a program serves names its own ("FUSE-rclone") and may wait on a server.
+bool windowsFileSystem(const std::wstring& name);
 // Whether a program that reads its command line in a code page (CP_ACP: the system's) gets the character as itself.
 // Windows hands it the nearest one there is, which for a full-width quote is a plain one, and in Japan a backslash for
 // the yen sign: an argument would end where the text shows no end.

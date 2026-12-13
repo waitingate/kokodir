@@ -178,8 +178,9 @@ std::wstring acknowledgeChange(WPARAM wp, LPARAM lp);   // the path of the item 
 
 // ---------------------------------------------------------------- drag and drop
 
-// Whether a path is on a drive of this PC's own, not on a share or a mapped network drive, nor reached through a
-// symbolic link (which can lead to one): asking about it waits on no server.
+// Whether a path is on a drive of this PC's own, not on a share or a mapped network drive, nor on a drive a program
+// serves with a file system Windows doesn't have (rclone), nor reached through a symbolic link (which can lead to a
+// share): asking about it waits on no server.
 bool onLocalDrive(const std::wstring& path);
 // The folder a tree node or a row in the list stands for when files are dropped on it: its own, or a shortcut's target
 // (read from the .lnk alone), on this PC or the network, asking no server: whose answer the window waits for before a

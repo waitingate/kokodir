@@ -1025,6 +1025,12 @@ std::wstring acknowledgeChange(WPARAM wp, LPARAM lp) {
 
 bool onLocalDrive(const std::wstring& path) {
     if (path.size() < 3 || path[1] != L':' || GetDriveTypeW(path.substr(0, 3).c_str()) == DRIVE_REMOTE) return false;
+    // Nor on a drive a program serves (rclone, WinFsp, Dokan), which Windows calls a fixed disk though it may wait on a
+    // server: only a file system of Windows' own counts. One that can't say (a drive with no disk) fails at once.
+    wchar_t system[MAX_PATH + 1] = {};
+    if (GetVolumeInformationW(path.substr(0, 3).c_str(), nullptr, 0, nullptr, nullptr, nullptr, system, MAX_PATH + 1) &&
+        !windowsFileSystem(system))
+        return false;
     // Nor through a symbolic link, which can lead to a share ("mklink /D C:\nas \\nas\share"); a junction can't. Each
     // name on the way is looked at as itself, from the root down, before anything is looked for through it.
     for (size_t end = 3; end < path.size(); ++end) {

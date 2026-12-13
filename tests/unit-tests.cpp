@@ -699,6 +699,14 @@ int main(int argc, char** argv) {
         const wchar_t hi = 0xD83D, lo = 0xDE00;
         CHECK_EQ(pairedOnly(std::wstring{L'a', hi, L'b', lo, hi, lo, hi}),
                  (std::wstring{L'a', L'?', L'b', L'?', hi, lo, L'?'}));
+        // A drive's file system of Windows' own, in any case; one a program serves is none, and this PC's own drive is.
+        wchar_t fs[MAX_PATH + 1] = {}, windows[MAX_PATH] = {};
+        GetWindowsDirectoryW(windows, MAX_PATH);
+        GetVolumeInformationW(std::wstring(windows, 3).c_str(), nullptr, 0, nullptr, nullptr, nullptr, fs, MAX_PATH + 1);
+        CHECK(windowsFileSystem(L"NTFS") && windowsFileSystem(L"ntfs") && windowsFileSystem(L"exFAT") &&
+              windowsFileSystem(L"FAT32") && windowsFileSystem(L"ReFS") && windowsFileSystem(fs));
+        CHECK(!windowsFileSystem(L"FUSE-rclone") && !windowsFileSystem(L"WinFsp") && !windowsFileSystem(L"NTFS2") &&
+              !windowsFileSystem(L""));
         // Which can't stay in a network folder: cmd and what it runs, wsl, and WSL's bash, which is System32's.
         wchar_t sys[MAX_PATH] = {};
         std::wstring wslBash = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe");
