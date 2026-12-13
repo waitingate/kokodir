@@ -28,7 +28,7 @@ public:
     HWND hwnd() const { return tv_; }
     const std::wstring& bookmarks() const { return bookmarks_; }
     HTREEITEM lastRoot() const;   // This PC, the last root
-    void fill();   // rebuilds the roots (user folders and This PC)
+    void fill();   // rebuilds the roots (Bookmarks, the user folders and This PC)
     void refreshDrives();   // reads This PC's drives again; the rest of the tree stays as it is
     void refresh();         // F5: reads again the folders whose subfolders are shown or known to be none (5.5)
     void refreshFolder(const std::wstring& dir);   // the same for that folder's nodes alone
@@ -43,7 +43,7 @@ public:
     // Path of the node under a screen point, or of the selected node when pt is (-1,-1). 'shortcut', when given,
     // receives whether that node is a bookmark shortcut (not a folder of that name, 5.6).
     bool pathAt(POINT screenPt, std::wstring* path, bool* shortcut = nullptr) const;
-    // During a drag: the local folder under the cursor, or a bookmark shortcut's, that may take the drop (nullptr:
+    // During a drag: the folder under the cursor, or a bookmark shortcut's, that may take the drop (nullptr:
     // the drag left or ended).
     std::optional<std::wstring> dropTarget(const POINT* screenPt);
     // Returns true and sets 'open' when the user chose a folder (or a bookmark shortcut).

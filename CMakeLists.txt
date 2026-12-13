@@ -36,7 +36,7 @@ endif()
 # instead of quietly reading the wrong memory.
 add_compile_definitions(_GLIBCXX_ASSERTIONS)
 # No C++ exceptions: nothing here throws, and where the library would, crashlog.cpp logs it and stops, as an
-# exception nothing caught did. The exception runtime would be some 150 KB of the exe.
+# exception nothing caught did. The exception runtime would be some 230 KB of the exe.
 add_compile_options(-fno-exceptions)
 # A signed integer overflow stops it too, instead of giving a wrong number. The crash log then
 # shows exception 0xC000001D (an illegal instruction). In clang's test build only that check traps, so that UBSan's
@@ -86,5 +86,5 @@ add_executable(unit_tests tests/unit-tests.cpp src/crashlog.cpp)
 target_link_libraries(unit_tests PRIVATE core)
 target_include_directories(unit_tests PRIVATE src)
 add_test(NAME unit_tests COMMAND unit_tests)
-# Drives the real app in-process (opens a window briefly; never sends global keystrokes).
+# Drives the real app in-process (opens its window for a few minutes; never sends global keystrokes).
 add_test(NAME selftest COMMAND ${PROJECT_NAME}-test --selftest)

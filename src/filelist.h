@@ -50,7 +50,7 @@ public:
     std::vector<std::wstring> selectedNames() const;
     int focused() const;
     std::wstring focusedName() const;
-    // Selects the named items (case-insensitive) and returns the row of 'focus', or -1.
+    // Selects the named items (each its exact-case row, else one in any case) and returns the row of 'focus', or -1.
     int select(const std::vector<std::wstring>& names, const std::wstring& focus);
     int focusRow(int row);   // gives 'row' the keyboard focus (the selection stays); returns it, or -1 if none
     void selectAll();
@@ -85,9 +85,9 @@ public:
     // to one scrolled behind it, and none below the last row.
     int rowAt(POINT screenPt) const;
     // During a drag (5.8): the folder a drop at that screen point goes into when it is over a folder's row, or a
-    // shortcut's to a local folder; none elsewhere, nor when 'screenPt' is null (the drag left or ended). The row
-    // lights up, unless the drop would leave the 'dragged' files where they are (4.8). In a folder on the network no
-    // row takes a drop: each would be asked about on this thread as the pointer crosses it (4.1).
+    // shortcut's to a folder; none elsewhere, nor when 'screenPt' is null (the drag left or ended). The row lights
+    // up, unless the drop would leave the 'dragged' files where they are (4.8). On the network a drop goes in only
+    // once a worker has found its server answering (App::mayDropOn, 4.1).
     std::optional<std::wstring> dropFolder(const POINT* screenPt, const std::vector<std::wstring>& dragged);
 
     // Handles display-only notifications. Returns false for ones the app must handle.

@@ -523,12 +523,11 @@ void FileList::drawRow(const NMLVCUSTOMDRAW& cd) {
                             : col == 1 ? formatTime(it.modified)
                             : col == 2 ? it.typeText()
                             : it.isDir() ? L"" : formatSize(it.size);
-        // DrawText lays a text out, and cuts it with "…": done for every cell, that was most of Windows' cost. Here a
-        // text that fits, with no character that needs shaping (from U+0300 on: combining marks, scripts written right
-        // to left...), goes straight to ExtTextOut, its kerned pairs (the font's, found by readFont) spaced by
+        // A text that fits, with no character that needs shaping (from U+0300 on: combining marks, scripts written
+        // right to left...), goes straight to ExtTextOut, its kerned pairs (the font's, found by readFont) spaced by
         // GetCharacterPlacement as DrawText would. Any other is DrawText's, as Windows draws it. Such a text's width is
-        // its characters' advances added up, as GetTextExtentExPoint adds them, without that call into the kernel
-        // for each cell: a third of drawing a page.
+        // its characters' advances added up, as GetTextExtentExPoint adds them, without that call into the kernel for
+        // each cell: a third of drawing a page.
         bool simple = std::all_of(text.begin(), text.end(), [](wchar_t c) { return c < 0x300; });
         SIZE size{0, font_.height};
         bool fits = true;

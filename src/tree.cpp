@@ -353,7 +353,7 @@ bool FolderTree::onNotify(NMHDR* nm, std::wstring* open, bool* shortcut, bool* k
     switch (nm->code) {
     case TVN_ITEMEXPANDINGW: {
         auto* tv = reinterpret_cast<NMTREEVIEWW*>(nm);
-        // Not a node whose subfolders are shown: addChildren expands the node it has just filled.
+        // Not a node whose subfolders are shown: fillMore expands the node it has just filled.
         if ((tv->action & TVE_EXPAND) && !TreeView_GetChild(tv_, tv->itemNew.hItem)) startReading(tv->itemNew.hItem);
         return false;
     }

@@ -281,7 +281,7 @@ private:
     int exitCode_ = 1;   // a run that never finishes (closed by hand, no window) has not passed
 
     HWND wnd_ = nullptr, back_ = nullptr, forward_ = nullptr, up_ = nullptr, refresh_ = nullptr, home_ = nullptr,
-         view_ = nullptr,   // icons or details (5.2)
+         view_ = nullptr,   // icons or details (5.4)
          more_ = nullptr,   // "…": a menu of what has no button (5.1)
          address_ = nullptr, filter_ = nullptr, tabBar_ = nullptr, plus_ = nullptr, status_ = nullptr, tips_ = nullptr,
          lastFocus_ = nullptr;

@@ -159,7 +159,7 @@ LRESULT CALLBACK opaqueProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
 }
 
 // When a middle-click last closed a tab. One on the bar beside the tabs opens a tab, but not at once after that: it is
-// a second click on the room the closed last tab leaves, as when closing tabs from the end (5.2).
+// a second click on the room the closed last tab leaves, as when closing tabs from the end (5.7).
 static DWORD middleClosedAt = 0;
 
 bool middleOpens() { return DWORD(GetMessageTime()) - middleClosedAt > GetDoubleClickTime(); }
@@ -283,7 +283,7 @@ bool App::saveTabsAt(const std::wstring& tabsDir) {
     // window for Windows' timeout. Those servers are asked first, 3 s at most (a window is called not responding
     // after 5): one that is late keeps the window, as a failed save does (4.1).
     // The Tabs folder is asked too: Qoqdir run from a share keeps its Bookmarks there. And a save still writing there
-    // (another window's, on a server that stopped meanwhile) is waited for 3 s at most.
+    // (a Ctrl+S of this window or another, on a server that stopped meanwhile) is waited for 3 s at most.
     std::vector<std::wstring> folders = tabFolders(), asked = folders;
     asked.push_back(tabsDir);
     if (std::vector<std::wstring> late = unanswered(asked, 3000); !late.empty()) {
@@ -452,7 +452,7 @@ std::optional<std::wstring> App::tabDropTarget(const POINT* screenPt) {
 // Every tab is as wide as the others: 150 (96-DPI units), all narrower when that many don't fit, down to 80, and
 // then the bar scrolls. The tabs sit side by side after 2 pixels of margin. Each name is cut to fit inside the tab's
 // padding (6 a side), so no tab grows past the minimum width set here. The current tab's name starts with a bullet,
-// as Windows' menus mark the chosen option: Windows draws that tab white and taller, which alone is easy to miss.
+// as Windows' menus mark the chosen option.
 void App::showTabs() {
     dropTab_ = -1;   // the tabs are shown again, with the current one marked
     RECT bar{};

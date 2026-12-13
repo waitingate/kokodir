@@ -133,7 +133,7 @@ LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
 // ---------------------------------------------------------------- setup
 
 // What the program that started this one asked of its window, in STARTUPINFO: no focus, as a script's
-// SW_SHOWNOACTIVATE asks (the command-line checks use it, 5.10: the window then opens behind whatever has the focus),
+// SW_SHOWNOACTIVATE asks (the command-line checks use it, 7.3: the window then opens behind whatever has the focus),
 // and a place and size, as Open in new window gives (5.8), taken only when that is on a monitor.
 App::StartAsk App::startAsk() {
     STARTUPINFOW si{};
@@ -236,8 +236,8 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
         SendMessageW(notes_, EM_SETTEXTMODE, TM_PLAINTEXT, 0);   // no fonts, colours or pictures, typed or pasted
         SendMessageW(notes_, EM_EXLIMITTEXT, 0, 1 << 20);
         serveNotes(notes_);
-        // Over them a strip of tabs, a number for each note and "+" for a new one. The note shown last is shown again
-        // (5.11), or the last there is.
+        // Over them a strip of tabs, a title or number for each note and "+" for a new one. The note shown last is
+        // shown again (5.11), or the last there is.
         notesBar_ = make(WC_TABCONTROLW, L"", TCS_FOCUSNEVER | WS_CLIPCHILDREN, 0, ID_NOTESBAR);
         SetWindowSubclass(notesBar_, tabPaintProc, 2, 1);   // its current tab joined to the notes' white
         notePage_ = std::max(iniNumber(L"NotesPage", 1), 1) - 1;
@@ -351,7 +351,7 @@ void App::applyFont() {
     ncm.cbSize = sizeof ncm;
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0, dpi_);
     Font font(CreateFontIndirectW(&ncm.lfMessageFont));
-    LOGFONTW icons = ncm.lfMessageFont;   // Back, Forward, Up and Refresh: Explorer's icons, as tall as the text
+    LOGFONTW icons = ncm.lfMessageFont;   // the toolbar buttons: Explorer's icons, as tall as the text
     lstrcpynW(icons.lfFaceName, L"Segoe MDL2 Assets", LF_FACESIZE);
     Font arrows(CreateFontIndirectW(&icons));
     for (HWND h : {address_, filter_, tabBar_, plus_, tree_.hwnd(), list_.hwnd(), notesBar_, notes_, status_})
@@ -378,7 +378,7 @@ void App::applyFont() {
     tabHeight_ = tm.tmHeight + scale(12, dpi_);   // tab text plus the control's own padding
 }
 
-// Explorer's white and light gray, or a high-contrast theme's own colours: the theme's text could be white,
+// GitHub's white and light gray, or a high-contrast theme's own colours: the theme's text could be white,
 // unreadable on them.
 void App::applyColors(bool highContrast) {
     static HBRUSH gray = nullptr;   // lives as long as the process; made here, not in the initializer, which needs a
@@ -546,7 +546,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_SIZE:   // not while minimized: a list with no height loses its scroll position in a refresh (4.5)
         if (wp != SIZE_MINIMIZED) layout();
-        if (wp == SIZE_MAXIMIZED) keepMaximized_ = false;   // from now on its own state is saved (loadSettings)
+        if (wp == SIZE_MAXIMIZED) keepMaximized_ = false;   // from now on its own state is saved (saveSettings)
         return 0;
     case WM_GETMINMAXINFO: {
         auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
@@ -611,7 +611,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(wnd_, &ps);
         drawLines(dc);
-        RECT row{}, rc{};   // the tab row goes on behind "+" in the bar's colour (5.4)
+        RECT row{}, rc{};   // the tab row goes on behind "+" in the bar's colour (5.2)
         GetWindowRect(tabBar_, &row);
         MapWindowPoints(nullptr, wnd_, reinterpret_cast<POINT*>(&row), 2);
         GetClientRect(wnd_, &rc);
@@ -1080,7 +1080,7 @@ LRESULT App::onNotify(NMHDR* nm) {
         if (tree_.onNotify(nm, &path, &shortcut, &keyed)) openNode(path, false, shortcut, keyed);
         return 0;
     }
-    // Under the mouse a button is the blue Windows' toolbars show pressed, framed, and pressed a deeper one: the
+    // Under the mouse a button is GitHub's hover gray in a frame of its border gray, pressed all the border gray: the
     // theme's own hover blue hardly shows on the gray (5.1). A high-contrast theme keeps its own look.
     for (HWND b : {back_, forward_, up_, refresh_, home_, view_, more_, plus_}) {
         auto* cd = reinterpret_cast<NMCUSTOMDRAW*>(nm);
@@ -1275,8 +1275,9 @@ bool App::onKey(const Key& key) {
     // A held Enter repeats: what it does is done once, at the first press, and goes on into nothing that takes the focus
     // then (the list after a folder's line, the question before a line runs). In the notes Enter alone types lines (5.9).
     if (key.repeat && k == VK_RETURN && (focus != notes_ || ctrl)) return true;
-    // A held Backspace, Alt+Left, Alt+Right or Alt+Up moves on once the folder it went to is there: a repeat while that
-    // is still read would read the same folder again, a slow one at every repeat, so that it lands nowhere (4.2).
+    // A held Backspace, Alt+Left, Alt+Right, Alt+Up or Alt+Home moves on once the folder it went to is there: a repeat
+    // while that is still read would read the same folder again, a slow one at every repeat, so that it lands nowhere
+    // (4.2).
     bool move = (k == VK_BACK && (focus == list || focus == tree_.hwnd())) ||
                 (alt && (k == VK_LEFT || k == VK_RIGHT || k == VK_UP || k == VK_HOME));
     if (key.repeat && move && loading()) return true;
@@ -1890,8 +1891,7 @@ void App::openShortcut(const std::wstring& path, bool inNewTab, bool keyed) {
         return;
     }
     if (inNewTab && target->folder) newTab(target->path, false);
-    // Moved onto with the keyboard, it opens as a folder or not at all: a "folder" that turns out to be a file is not
-    // handed to Windows, so arrowing through Bookmarks starts nothing (5.6).
+    // Moved onto with the keyboard, a "folder" that turns out to be a file is not handed to Windows either (5.6).
     else open(target->path, Nav::New, {}, keyed ? Origin{} : Origin::fromShortcut(path));
 }
 

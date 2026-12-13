@@ -635,7 +635,7 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
     wchar_t url[2084];   // the longest a web address gets
     DWORD size = ARRAYSIZE(url);
     if (UrlApplySchemeW(name.c_str(), url, &size, URL_APPLY_GUESSSCHEME) == S_OK) return url;
-    return std::nullopt;   // on neither PATH nor App Paths: not the folder shown's own file (5.3)
+    return std::nullopt;
 }
 
 bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir) {

@@ -74,7 +74,7 @@ bool canPaste();   // the clipboard holds something Paste puts in a folder
 // Whether this Windows' shell takes a name for a device's, as it does "CON" (one of deviceLikeNames), and so has no
 // item for a file of that name (5.4). Asks the shell once a name, in the root of Windows' drive, not the folder shown.
 bool takenForDevice(const std::wstring& name);
-// False when nothing was deleted: the user said No to Windows' question, or it failed.
+// False when not all of it was deleted: the user said No to Windows' question, or it failed.
 bool deleteItems(HWND owner, const std::wstring& dir, const std::vector<Item>& items, bool permanently);
 // Windows' own rename, Explorer's: it asks before "b (2).txt" when b.txt is taken, where IFileOperation::RenameItem
 // fails with "The parameter is incorrect", and asks about a changed extension too. The name the item has now, which
@@ -104,8 +104,7 @@ std::optional<Terminal> terminalProgram();
 bool startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
 bool copyText(HWND owner, const std::wstring& text);   // the clipboard then holds just this text
 // The full path a typed program name runs (PATH, then App Paths), nothing when it is on neither (so a file of
-// that name in the folder shown is never run, 5.3); a path or a document name comes back unchanged. For runCommand
-// and the self-test.
+// that name in the folder shown is never run, 5.3); a path or a document name comes back unchanged.
 std::optional<std::wstring> commandProgram(const std::wstring& name);
 void dragOut(HWND owner, const std::wstring& dir, const std::vector<Item>& items);
 

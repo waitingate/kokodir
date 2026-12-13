@@ -277,7 +277,7 @@ void std::__glibcxx_assert_fail(const char* file, int line, const char* function
 }
 
 // Without exceptions, libstdc++ calls these where it would throw. Its own throw anyway, which links in the whole
-// exception runtime (~150 KB of the exe: the type-name demangler, a second string type, emulated thread-local
+// exception runtime (~230 KB of the exe: the type-name demangler, a second string type, emulated thread-local
 // storage and winpthreads with it). These log what would have been thrown, as an uncaught exception, and stop.
 void std::__throw_bad_alloc() { uncaught("std::bad_alloc", "std::bad_alloc"); }
 void std::__throw_bad_array_new_length() { uncaught("std::bad_array_new_length", "std::bad_array_new_length"); }
