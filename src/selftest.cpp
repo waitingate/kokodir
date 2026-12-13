@@ -5112,6 +5112,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             listDrop_->DragLeave();
         },
         [=, this] { return selfTest_->note == L"Only a folder takes a drop -> "; });
+    // One its server says isn't there refuses the drop and says that, not that it is no folder (4.1, 5.5). The answer
+    // is played: "two" is on this PC, where nothing is asked.
+    add(L"a tree folder whose server says it isn't there refuses the drop, and the status bar says so (5.5)",
+        [=, this] {
+            Com<IDataObject> data = dataObject(wnd_, path(L"file1.txt"));
+            if (!data) return noData();
+            DWORD effect = DROPEFFECT_COPY;
+            treeDrop_->DragEnter(data.get(), MK_LBUTTON, nodePoint(two()), &effect);
+            onReached(tree_.pathOf(two()), false);   // as when its server says it isn't there
+            effect = DROPEFFECT_COPY;
+            treeDrop_->DragOver(MK_LBUTTON, nodePoint(two()), &effect);
+            selfTest_->note = (effect == DROPEFFECT_NONE ? L"refused: " : L"taken: ") + statusMessage();
+            treeDrop_->DragLeave();
+        },
+        [=, this] { return selfTest_->note == L"refused: That folder isn't there"; });
     add(L"(the folder two opened first, as by its arrow)",
         [=, this] {
             // With the 10,000 subfolders a later step expands (made at the start), or empty.

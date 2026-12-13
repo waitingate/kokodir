@@ -285,7 +285,8 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     treeDrop_ = newDropTarget(wnd_, [this, seen = std::optional<std::wstring>(), back = std::optional<DropBack>()](
                                         const POINT* pt, const auto& dragged) mutable -> std::optional<std::wstring> {
         std::optional<std::wstring> dir = tree_.dropTarget(pt);
-        if (dir && std::ranges::find(unreached_, *dir) != unreached_.end()) dir.reset();   // not there: refused, saying why
+        bool gone = dir && std::ranges::find(unreached_, *dir) != unreached_.end();
+        if (gone) dir.reset();   // not there: refused, saying why
         if (!pt) {   // the drag is over: the next one carries other paths, and asks the servers again
             seen.reset();
             back.reset();
@@ -297,7 +298,8 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
         }
         std::wstring over;
         if ((!dir || back) && pt && tree_.pathAt(*pt, &over)) {
-            treeWhy_ = back == DropBack::source ? L"The files come from there"
+            treeWhy_ = gone                      ? L"That folder isn't there"
+                       : back == DropBack::source ? L"The files come from there"
                        : back                    ? L"A folder can't go into itself"
                                                  : L"Only a folder takes a drop";
             setMessage(treeWhy_);

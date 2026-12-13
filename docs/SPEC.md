@@ -568,10 +568,10 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   PC or, once their server has answered, on the network (4.1): not This PC, a
   shortcut to a file or web page, a folder its server says isn't there, or the
   files' own folder (4.8). Over a node that refuses, the status bar says why
-  ("Only a folder takes a drop", "The files come from there", "A folder can't go
-  into itself"). Over one that accepts, or over the list or a tab, the message
-  goes away; released over the refusing node, it stays, saying why nothing was
-  dropped.
+  ("Only a folder takes a drop", "That folder isn't there", "The files come from
+  there", "A folder can't go into itself"). Over one that accepts, or over the
+  list or a tab, the message goes away; released over the refusing node, it
+  stays, saying why nothing was dropped.
 - Backspace in the tree goes up.
 - The splitter sets the tree's width, which is remembered; dragged past the
   window's edge, it keeps the width shown.
@@ -1540,7 +1540,8 @@ expected result:
     never answers, the second bookmarked a second later while the first still
     waits: each gets its own shortcut (`logs (2).lnk`); a bookmark that can't be
     written leaves no file and says so. A drag held over This PC in the tree is
-    refused: only a folder takes a drop. A bookmark to a folder on a server
+    refused: only a folder takes a drop. A tree folder whose server says it
+    isn't there refuses the drop and says so. A bookmark to a folder on a server
     that is off stands for that folder, and a drag over it is refused within
     100 ms.
 65. The seven toolbar buttons and the filter box have the tooltips and
