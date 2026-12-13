@@ -130,6 +130,11 @@ std::string unitsInHex(const std::wstring& text) {
 // that stopped halfway can leave, goes too (5.4).
 void deleteTree(const std::wstring& dir) {
     const std::wstring named = dir.starts_with(L"\\\\") ? dir : L"\\\\?\\" + dir;
+    DWORD attrs = GetFileAttributesW(named.c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {   // a link itself: only it goes
+        RemoveDirectoryW(named.c_str());
+        return;
+    }
     Listing l = listFolder(named, true);
     for (const Item& it : l.items) {
         std::wstring p = joinPath(named, it.name);
@@ -341,7 +346,7 @@ std::wstring App::prepareSelfTest() {
     deleteTree(root);
     // What a run that stopped left beside it.
     for (const wchar_t* beside : {L"-many", L"-race", L"-icons", L"-stale", L"-named", L"-linked", L"-ends", L"-gone", L"-late",
-                                  L"-big", L"-inner"})
+                                  L"-big", L"-inner", L"-link", L"-junction"})
         deleteTree(root + beside);
     // And a drive letter it made for a folder of the test, as subst does: Windows keeps it until the user signs out.
     for (wchar_t d = L'A'; d <= L'Z'; ++d) {
@@ -6857,6 +6862,32 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             std::string text = fileText(said);
             return text.starts_with(toUtf8(path(L"sub")) + "\n") && text.ends_with(" -d .");
         }, 20000);
+    // A symbolic link on a drive of this PC's can lead to a share: a path through it is asked about on a worker first,
+    // as on the share (4.1). A junction can't, and stays this PC's. Beside the test folder, so no list shows them.
+    // Making a symbolic link takes Developer Mode or an administrator, as on GitHub's machines; elsewhere the step says
+    // that part was not checked.
+    auto throughLink = std::make_shared<int>(-1);   // -1: no link made; else 1 if a path was taken wrongly
+    add(L"a path through a symbolic link counts as on the network, through a junction and in the link's own folder as "
+        L"on this PC (4.1)",
+        [=] {
+            const std::wstring link = dir + L"-link", junction = dir + L"-junction";
+            RemoveDirectoryW(link.c_str());   // one a run that stopped left, which would refuse a new one
+            RemoveDirectoryW(junction.c_str());
+            bool local = makeJunction(junction, path(L"sub")) && onLocalDrive(junction + L"\\x") &&
+                         onLocalDrive(path(L"sub"));
+            RemoveDirectoryW(junction.c_str());   // the junction, not what it leads to
+            DWORD kind = SYMBOLIC_LINK_FLAG_DIRECTORY | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE;
+            if (!CreateSymbolicLinkW(link.c_str(), L"\\\\192.0.2.1\\share", kind)) {
+                *throughLink = local ? -1 : 1;
+                return;
+            }
+            *throughLink = onLocalDrive(link + L"\\x") || onLocalDrive(link) || !local ? 1 : 0;
+            RemoveDirectoryW(link.c_str());
+        },
+        [=, this] {
+            if (*throughLink < 0) selfTest_->note = L"no symbolic link can be made here: only the junction checked";
+            return *throughLink <= 0;
+        });
     // Windows reads each of these as the program's plain name, and looks in the folder first.
     auto strayRan = std::make_shared<bool>(false);
     add(L"a program's name typed in quotes, or with a space or a period after it, is not taken from the folder shown "

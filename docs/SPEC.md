@@ -100,6 +100,9 @@ What the user sees. Each rule must hold in every situation.
   Ctrl+S asks the same before writing, so a close, which waits up to 3 s for a
   Ctrl+S save still running, never waits on a server.
 - A file in a network folder is opened only after a worker has found it there.
+- A path through a symbolic link counts as on the network for all of the above:
+  a link on this PC's drive can lead to a share (`mklink /D C:\nas
+  \\nas\share`). A junction can't, and stays this PC's.
 - A load taking more than about a quarter second shows "Loading…" until it
   arrives or is replaced. Then the earlier message comes back ("Refreshed" after
   F5), unless the tab moved.
@@ -1304,6 +1307,9 @@ expected result:
     never answers comes back within 4 s, keeps the window open and names the
     share; Ctrl+S with such a tab writes nothing and says so within a few
     seconds; Yes at a close after that tab is closed saves the others at once.
+    A path through a symbolic link to a share counts as on the network, the
+    link's own folder as on this PC (only where a link can be made: Developer
+    Mode or an administrator; elsewhere the step says it checked nothing).
 21. Enter on a shortcut to a folder that doesn't exist: the status bar names
     it, the tab stays, no program window appears. Enter on two shortcuts to
     files that are gone, or on a file on a share of this PC's that doesn't

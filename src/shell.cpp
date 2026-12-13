@@ -1010,7 +1010,22 @@ std::wstring acknowledgeChange(WPARAM wp, LPARAM lp) {
 // ---------------------------------------------------------------- drag and drop
 
 bool onLocalDrive(const std::wstring& path) {
-    return path.size() >= 3 && path[1] == L':' && GetDriveTypeW(path.substr(0, 3).c_str()) != DRIVE_REMOTE;
+    if (path.size() < 3 || path[1] != L':' || GetDriveTypeW(path.substr(0, 3).c_str()) == DRIVE_REMOTE) return false;
+    // Nor through a symbolic link, which can lead to a share ("mklink /D C:\nas \\nas\share"); a junction can't. Each
+    // name on the way is looked at as itself, from the root down, before anything is looked for through it.
+    for (size_t end = 3; end < path.size(); ++end) {
+        end = std::min(path.find(L'\\', end), path.size());
+        std::wstring part = path.substr(0, end);
+        DWORD attrs = GetFileAttributesW(part.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES) break;   // not there: nothing beyond it is reached through it
+        if (!(attrs & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        WIN32_FIND_DATAW fd;
+        HANDLE find = FindFirstFileW(part.c_str(), &fd);   // its own entry, whose reparse tag says which kind it is
+        if (find == INVALID_HANDLE_VALUE) continue;
+        FindClose(find);
+        if (fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK) return false;
+    }
+    return true;
 }
 
 std::optional<std::wstring> dropFolderOf(std::wstring path, bool shortcut) {
