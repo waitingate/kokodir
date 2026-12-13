@@ -2456,6 +2456,38 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"(Ctrl+Shift+T brings it back)", [=, this] { selfTestKey('T', true, true); },
         [=, this] { return tabs_.size() == 3 && active_ == 0 && at(path(L"sub")) && samePath(tabs_[1].path, dir); });
+    // A double-click on the last tab's ×: its first click closes the tab, its second lands on the bar where the tab
+    // was. A double-click on the empty bar opens a tab (where the bar isn't the title bar), but not that one (5.7).
+    // Home is the test folder meanwhile: a tab opened by mistake shows no folder of the user's.
+    auto lastClose = std::make_shared<LPARAM>(0);
+    auto homeBefore = std::make_shared<std::wstring>();
+    add(L"(the last tab current, Home the test folder, and a double-click's time)",
+        [=, this] {
+            switchTab(2);
+            *homeBefore = std::exchange(chosenHome_, dir);
+        },
+        [=, this] { return active_ == 2 && idle() && GetTickCount64() - selfTest_->startTick > GetDoubleClickTime() + 100; });
+    add(L"(the first click of a double-click on its ×, which closes it)",
+        [=, this] {
+            RECT x = tabCloseBox(tabBar_, active_);
+            *lastClose = MAKELPARAM((x.left + x.right) / 2, (x.top + x.bottom) / 2);
+            SendMessageW(tabBar_, WM_LBUTTONDOWN, MK_LBUTTON, *lastClose);
+            SendMessageW(tabBar_, WM_LBUTTONUP, 0, *lastClose);
+        },
+        [=, this] { return tabs_.size() == 2; });
+    add(L"the second click of a double-click on the last tab's ×, on the bar where that tab was, opens no tab (5.7)",
+        [=, this] {
+            SendMessageW(tabBar_, WM_LBUTTONDBLCLK, MK_LBUTTON, *lastClose);
+            SendMessageW(tabBar_, WM_LBUTTONUP, 0, *lastClose);
+        },
+        [=, this] { return GetTickCount64() - selfTest_->startTick >= 300 && tabs_.size() == 2 && idle(); });
+    add(L"(Ctrl+Shift+T brings it back, Home is what it was, and the first tab current)",
+        [=, this] {
+            chosenHome_ = *homeBefore;
+            selfTestKey('T', true, true);
+            switchTab(0);
+        },
+        [=, this] { return tabs_.size() == 3 && active_ == 0 && at(path(L"sub")) && samePath(tabs_[1].path, dir); });
     add(L"the current tab's name, and only its, starts with a bullet", nullptr, [=, this] {
         for (int i = 0; i < int(tabs_.size()); ++i)
             if (caption(i).starts_with(L"• ") != (i == active_)) return false;

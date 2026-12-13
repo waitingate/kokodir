@@ -201,7 +201,8 @@ LRESULT CALLBACK tabBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
             } else if (TabCtrl_GetItemCount(h) > 1 && settled && PtInRect(&close, hit.pt)) {
                 pressedClose = index;
             }
-        } else if (msg == WM_LBUTTONDBLCLK) {
+        } else if (msg == WM_LBUTTONDBLCLK && DWORD(GetMessageTime()) - tabChangedAt > GetDoubleClickTime()) {
+            // Not a double-click whose first click closed the last tab with its ×: this bar was that tab (5.7).
             PostMessageW(GetParent(h), WM_COMMAND, MAKEWPARAM(ID_PLUS, BN_CLICKED), 0);
         }
         return 0;
