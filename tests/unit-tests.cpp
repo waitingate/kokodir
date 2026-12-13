@@ -789,6 +789,15 @@ int main(int argc, char** argv) {
                       SetFilePointerEx(big, past, nullptr, FILE_BEGIN) && SetEndOfFile(big);   // only when sparse
         CHECK(sparse && !readAll(big, bytes) && bytes.empty());
         CloseHandle(big);
+        // A folder's read ends past the most items it takes, as one that lists without end would (a loop on a server).
+        std::wstring three = joinPath(dir, L"three");
+        CreateDirectoryW(three.c_str(), nullptr);
+        for (const wchar_t* name : {L"a", L"b", L"c"})
+            CloseHandle(CreateFileW(joinPath(three, name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
+        CHECK(listFolder(three, false, nullptr, 2).error == ERROR_NOT_ENOUGH_MEMORY &&
+              listFolder(three, false, nullptr, 3).items.size() == 3);
+        for (const wchar_t* name : {L"a", L"b", L"c"}) DeleteFileW(joinPath(three, name).c_str());
+        RemoveDirectoryW(three.c_str());
         RemoveDirectoryW(dir.c_str());
     }
 

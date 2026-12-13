@@ -153,7 +153,10 @@ struct Listing {
 };
 
 // Reads a folder; blocking, so off the UI thread. Once `stop` says true it ends with ERROR_OPERATION_ABORTED.
-Listing listFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop = nullptr);
+// `most`: past that many items the read ends as Windows' "not enough memory", far past any real folder's: a server or
+// file system that lists without end (a loop) would take all the memory there is.
+Listing listFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop = nullptr,
+                   size_t most = 4'000'000);
 // The same for a tab's own folder, which may be a file (qoqdir C:\src\main.cpp): then the folder it is in, with `file`
 // naming it, as explorer /select shows it (5.10).
 Listing listTabFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop = nullptr);

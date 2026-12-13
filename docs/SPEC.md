@@ -238,6 +238,9 @@ fine):
   (with an antivirus hooking every insert, 10,000 at once held it 1.3 s).
 - A folder full of programs only reads the own icons of the rows on screen
   (5.4): reading all 700 of `C:\Windows\System32` at once took 2 s of CPU.
+- A read stops past 4,000,000 items, far past any real folder, and the folder
+  shows as not available with Windows' "not enough memory": a server or file
+  system that lists without end (a loop) would take all the memory there is.
 
 ### 4.8 Never lose data
 - Delete goes to the Recycle Bin. Shift+Delete deletes for good, after Windows'
@@ -1128,7 +1131,8 @@ At least these, with concrete examples:
   non-English letters (`資*`, `äbc*`), several patterns (`*.jpg; *.png`), and
   `*a*a*a*a*a*a*a*b` on 40 a's without slowing down.
 - Listing a real folder: no `.` or `..`; a missing folder is an error; This PC
-  lists a drive; a path that is a file says so.
+  lists a drive; a path that is a file says so; a read past the most items it
+  takes ends as "not enough memory".
 - Shortcuts by extension (`.lnk`, `.url`, any case); extensions as Windows
   reads them (none if a blank or backslash follows the period).
 - Drops: a plain drag that could move is passed on as a right-button drag;

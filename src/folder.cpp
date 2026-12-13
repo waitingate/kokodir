@@ -609,7 +609,7 @@ void listDrives(Listing& r) {
 }
 }  // namespace
 
-Listing listFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop) {
+Listing listFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop, size_t most) {
     Listing r;
     r.path = path;
     if (path.empty()) {
@@ -642,6 +642,7 @@ Listing listFolder(const std::wstring& path, bool showHidden, const std::functio
         it.modified = fd.ftLastWriteTime;
         it.size = (uint64_t(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
         r.items.push_back(std::move(it));
+        if (r.items.size() > most) return Listing{path, {}, ERROR_NOT_ENOUGH_MEMORY};
     } while (FindNextFileW(h, &fd));
     DWORD end = GetLastError();   // ERROR_NO_MORE_FILES, or why the read broke off (e.g. the network went)
     if (end != ERROR_NO_MORE_FILES) return Listing{path, {}, end};   // never half a folder as all of it
