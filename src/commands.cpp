@@ -68,8 +68,8 @@ void App::goToTyped(bool notes) {
     std::wstring dir = terminalFolder();
     if (refused(dir)) return stop();   // the program would start in another folder (5.4)
     if (std::vector<std::wstring> words = commandLineWords(fill.runs[0]);
-        dir.starts_with(L"\\\\") && !words.empty() && runsInCmd(words[0])) {
-        warn(L"Not run: cmd can't start in a network folder");
+        dir.starts_with(L"\\\\") && !words.empty() && leavesNetworkFolder(words[0])) {
+        warn(L"Not run: " + leafName(words[0]) + L" can't start in a network folder");
         return stop();
     }
     // A line of the notes was not typed just now: not without a yes. Nor one that runs more than 15 times, or works on

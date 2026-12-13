@@ -415,10 +415,12 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     `notepad file.txt`, a web address), in the current folder, with
     `%VARIABLES%` expanded. On This PC, or while the tab's folder isn't shown,
     it runs in the home folder (Windows would give it System32). If it can't
-    run: `Can't find "<text>"` and a beep. A line that cmd runs (cmd, a .bat or
-    .cmd file) doesn't run in a network folder (`\\server\share`), where cmd
-    would go on in C:\Windows, with the names it was given meaning files there
-    ("Not run: cmd can't start in a network folder").
+    run: `Can't find "<text>"` and a beep. A line for cmd (or a .bat or .cmd
+    file it runs), wsl, or WSL's bash (System32's, which comes first on the
+    PATH) doesn't run in a network folder (`\\server\share`): cmd would go on
+    in C:\Windows and WSL in a folder of its own, the names it was given
+    meaning files there ("Not run: cmd can't start in a network folder"). Git's
+    bash takes a network folder as it is.
     While a tab switch is reading the tab's folder, Enter on anything but a
     full path or `..` waits until the folder is shown (until then a subfolder's
     name can't be told from a program's), then continues. It is dropped by
@@ -1159,7 +1161,8 @@ At least these, with concrete examples:
   closing quote doubled, every word coming back whole (random folders and
   names too); nothing selected, This PC, `%F` inside a word, a code in the
   program's word, quotes not around a whole word, a line too long; which values
-  are plain, which programs are shells, which run in cmd; a word naming a whole
+  are plain, which programs are shells, which can't stay in a network folder
+  (cmd, `.bat`, wsl, System32's bash, not Git's); a word naming a whole
   drive, share or home folder from a value's start, also as an older program
   gets it (`Ｅ` is E under 1252); characters an older program gets as others
   (code pages 1252, 932, 950); a value with a quote in it; characters that

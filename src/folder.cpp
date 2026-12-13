@@ -403,9 +403,18 @@ SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool desce
     return s;
 }
 
-bool runsInCmd(const std::wstring& program) {
-    std::wstring name = toLower(program.substr(program.find_last_of(L"\\/") + 1)), ext = extensionOf(name);
-    return name == L"cmd" || name == L"cmd.exe" || ext == L".bat" || ext == L".cmd";
+bool leavesNetworkFolder(const std::wstring& program) {
+    size_t slash = program.find_last_of(L"\\/");
+    std::wstring name = toLower(program.substr(slash + 1)), ext = extensionOf(name);
+    if (ext == L".bat" || ext == L".cmd") return true;
+    if (ext == L".exe") name.resize(name.size() - 4);
+    if (name == L"cmd" || name == L"wsl") return true;
+    if (name != L"bash") return false;
+    // WSL's bash is System32's, found there before any other on the PATH; Git's takes a network folder as it is.
+    wchar_t sys[MAX_PATH] = {};
+    std::wstring wsl = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe");
+    return slash == std::wstring::npos ? GetFileAttributesW(wsl.c_str()) != INVALID_FILE_ATTRIBUTES
+                                       : samePath(program, wsl);
 }
 
 int shellOf(const std::wstring& program) {

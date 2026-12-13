@@ -678,10 +678,17 @@ int main(int argc, char** argv) {
         const wchar_t hi = 0xD83D, lo = 0xDE00;
         CHECK_EQ(pairedOnly(std::wstring{L'a', hi, L'b', lo, hi, lo, hi}),
                  (std::wstring{L'a', L'?', L'b', L'?', hi, lo, L'?'}));
-        // Which cmd runs, which can't stay in a network folder.
-        CHECK(runsInCmd(L"cmd") && runsInCmd(L"C:\\Windows\\System32\\CMD.EXE") && runsInCmd(L"D:\\x\\build.bat") &&
-              runsInCmd(L"run.CMD") && !runsInCmd(L"powershell") && !runsInCmd(L"wt") && !runsInCmd(L"cmdx.exe") &&
-              !runsInCmd(L"C:\\cmd\\notepad.exe") && !runsInCmd(L""));
+        // Which can't stay in a network folder: cmd and what it runs, wsl, and WSL's bash, which is System32's.
+        wchar_t sys[MAX_PATH] = {};
+        std::wstring wslBash = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe");
+        bool hasWslBash = GetFileAttributesW(wslBash.c_str()) != INVALID_FILE_ATTRIBUTES;
+        CHECK(leavesNetworkFolder(L"cmd") && leavesNetworkFolder(L"C:\\Windows\\System32\\CMD.EXE") &&
+              leavesNetworkFolder(L"D:\\x\\build.bat") && leavesNetworkFolder(L"run.CMD") &&
+              leavesNetworkFolder(L"wsl") && leavesNetworkFolder(L"WSL.exe") && leavesNetworkFolder(wslBash) &&
+              leavesNetworkFolder(L"bash") == hasWslBash && leavesNetworkFolder(L"bash.exe") == hasWslBash);
+        CHECK(!leavesNetworkFolder(L"powershell") && !leavesNetworkFolder(L"wt") && !leavesNetworkFolder(L"cmdx.exe") &&
+              !leavesNetworkFolder(L"C:\\cmd\\notepad.exe") && !leavesNetworkFolder(L"sh") &&
+              !leavesNetworkFolder(L"C:\\Program Files\\Git\\usr\\bin\\bash.exe") && !leavesNetworkFolder(L""));
 
         // Characters an older program would get as another: under the western code page a full-width quote, a double
         // prime and a full-width backslash, in Japan the yen sign. A letter with no place there arrives as "?".
