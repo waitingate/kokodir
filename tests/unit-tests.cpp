@@ -620,7 +620,7 @@ int main(int argc, char** argv) {
         // quotes not round a whole word. The line is then as typed.
         CHECK_EQ(runs(L"tool %d %f", dir, {}), L"error: %f needs a selected item");
         CHECK_EQ(runs(L"tool %N", dir, {}), L"error: %N needs a selected item");
-        CHECK_EQ(runs(L"tool %d", L""), L"error: %d needs a folder: This PC is none");
+        CHECK_EQ(runs(L"tool %d", L""), L"error: %d needs a folder shown");
         CHECK_EQ(runs(L"tool 50%%", L"", {}), L"tool 50%");
         CHECK_EQ(runs(L"tool x%F"), L"error: %F stands alone, as a word of its own");
         CHECK_EQ(runs(L"tool \"%N\""), L"error: %N stands alone, as a word of its own");

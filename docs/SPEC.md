@@ -962,8 +962,8 @@ is on a monitor.
   variable (`%NVM_HOME%`) stays as typed: `%b_small.mp4` has one, `%bsmall`
   has none. A name starting with `-` gets `.\` in front, so no program takes it
   for an option. With nothing selected, a line with a selection code runs
-  nothing ("%f needs a selected item"); on This PC no code is filled in ("%d
-  needs a folder: This PC is none").
+  nothing ("%f needs a selected item"); with no folder shown (This PC, a tab
+  not available) no code is filled in ("%d needs a folder shown").
   - The first word is the program, as typed: a code in it stops the line ("The
     program can't come from a code"). A word ends at a blank, or is what one
     pair of quotes holds. A value stays inside its code's word, which gets

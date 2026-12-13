@@ -472,7 +472,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         }
     if (!any) return f;   // as typed
     std::wstring name = std::wstring(L"%") + first;
-    if (first && dir.empty()) f.error = name + L" needs a folder: This PC is none";
+    if (first && dir.empty()) f.error = name + L" needs a folder shown";
     else if (selected && names.empty()) f.error = std::wstring(L"%") + selected + L" needs a selected item";
     if (!f.error.empty()) return f;
     // A selected item as a code gives it: its path, its name relative to the folder shown (where the line runs) and
