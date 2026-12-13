@@ -41,7 +41,9 @@ The layout (tabs, tree, fast detail list) is borrowed from CubicExplorer.
   ![Files dragged over the folder plans, the tab photos and the bookmark invoices: each lights up, and the tip names it](docs/drop.gif)
 
   Network folders take drops too, once their server has answered, so a
-  server that is off never freezes the window.
+  server that is off never freezes the window. A folder reached through a
+  symbolic link, or on a drive rclone or a similar program mounts, counts as
+  a network folder.
 
 - A tab on a drive that's gone stays where it was, with an empty list and the
   reason in the status bar. F5 tries again. No popups.
@@ -159,10 +161,14 @@ A command can use the files selected in the list:
     ffmpeg -i %n %b.mp4
     7z a backup.7z %F
 
-Names with blanks get quotes. A line that would run more than 15 times asks
-first, and so does one that would work on a whole drive or your home folder,
-even after "Don't ask again". cmd, PowerShell, bash and `.bat` files only get
-plain names, since a shell would read the rest as commands.
+Names with blanks get quotes, and a name that starts with a sign (`-x`,
+`+x`, `@x`) gets `.\` in front, so the program takes it as a file, never as
+an option or a command. A line that would run more than 15 times asks first,
+and so does one that would work on a whole drive or your home folder, even
+after "Don't ask again". cmd, PowerShell, bash and `.bat` files only get plain
+names, since a shell would read the rest as commands. cmd, `.bat` and `.cmd`
+files (`npm`) and WSL don't run in a network folder: they would work in
+another folder there.
 
 ## Keys
 
