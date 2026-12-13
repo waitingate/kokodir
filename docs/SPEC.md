@@ -1058,7 +1058,8 @@ is on a monitor.
   This PC drive's menu has no Pick: Move here would move all that is on it.
 - While items are picked, the status bar has its own part at the right end:
   "3 items picked" ("1 item picked"). With none picked there's no such part and
-  the status bar is as before.
+  the status bar is as before. In a narrow window the counts' part gives way,
+  so messages keep a part of their own between it and the picked items.
 - "Move picked items here" and "Copy picked items here" on a folder's
   empty-space menu put them into that folder with Windows' copy engine: its
   progress, its questions about names already taken, and its undo. It runs on a
@@ -1517,9 +1518,10 @@ expected result:
     back to the notes. A note shown again has its caret and first visible line
     as before. Ctrl+Enter on a line of a second note goes there too. Picked
     items (5.13): files picked by Pick, one of them twice, make two, "2 items
-    picked" at the right end of the status bar, the files where they were. A
-    Move or Copy that Windows' copy engine gave up (its worker's reply,
-    simulated) leaves them picked. Copy picked items here copies both, from two
+    picked" at the right end of the status bar, the files where they were; in
+    the narrowest window the messages still have a part of their own. A Move or
+    Copy that Windows' copy engine gave up (its worker's reply, simulated)
+    leaves them picked. Copy picked items here copies both, from two
     folders, into the folder shown, on a worker; then none are picked and the
     part goes away. Their menu's Copy here, opened on a folder no longer shown,
     copies nothing there. Move picked items here moves them. Through Windows'

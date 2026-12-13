@@ -457,6 +457,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (list_.at(i).name == name) return true;
         return false;
     };
+    // A row's name, "" past the list's rows: after a failed step the list can be empty, and the run goes on (7.2).
+    auto rowName = [this](int row) { return row >= 0 && row < list_.count() ? list_.at(row).name : std::wstring(); };
     auto focusRow = [this](const std::wstring& name) {   // the list given the focus, with that row selected
         SetFocus(list_.hwnd());
         return list_.select({name}, name);
@@ -1741,6 +1743,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    exists(path(L"sub\\pick2.txt"));
         });
     // The window at its least width: the counts give way, so the messages keep a part between them and the picked ones.
+    // Room for a message, not a sliver: before, it was a few pixels either side of none, by the frame's width.
     auto narrowParts = std::make_shared<int>(0);
     add(L"...and in the narrowest window the status bar's messages keep a part of their own (5.13)",
         [=, this] {
@@ -1754,7 +1757,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetWindowPos(wnd_, nullptr, 0, 0, was.right - was.left, was.bottom - was.top,
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         },
-        [=] { return *narrowParts > 0; });
+        [=, this] { return *narrowParts >= scale(100, dpi_); });
     add(L"a screen reader is given the notes' tabs by name and the status bar's \"2 items picked\" (5.12, 5.13)", nullptr,
         [=, this] {
             auto read = [](HWND h) {   // the names of a control's parts as a screen reader gets them, | between
@@ -3552,7 +3555,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // Drives can't be renamed here (5.4): no box for F2, nor for the list's own edit, as Rename on a menu would ask.
     add(L"F2 on a drive opens no rename box, and neither does the list's own rename (5.4)",
         [=, this] {
-            focusRow(list_.at(0).name);
+            focusRow(rowName(0));
             selfTestKey(VK_F2);
             selfTest_->note = list_.renaming() ? L"F2 opened a box" : L"";
             ListView_EditLabel(list_.hwnd(), 0);
@@ -3566,14 +3569,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             std::wstring told[4];
             setMessage(L"");
-            focusRow(list_.at(0).name);
+            focusRow(rowName(0));
             selfTestKey(VK_F2);
             told[0] = message();
             setMessage(L"");
             itemVerb(L"rename", menuItems());
             told[1] = message();
             setMessage(L"");
-            nodeVerb(L"rename", list_.at(0).name, false);
+            nodeVerb(L"rename", rowName(0), false);
             told[2] = message();
             setMessage(L"");
             nodeVerb(L"rename", L"", false);
@@ -3589,7 +3592,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // drop would (5.8, 5.13). A cut made all the same leaves the clipboard at once, so no later step pastes it.
     add(L"Ctrl+X on a drive cuts nothing and says drives can't be cut here, and a drive's menu has no Pick (5.8, 5.13)",
         [=, this] {
-            focusRow(list_.at(0).name);
+            focusRow(rowName(0));
             setMessage(L"");
             selfTestKey('X', true);
             std::wstring told = message();
@@ -4270,12 +4273,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     add(L"in a folder of 300 shortcuts, own icons are read only for the rows on screen (4.7)", nullptr,
         [=, this] {
-            return GetTickCount64() - selfTest_->startTick >= 1000 && list_.ownIconKnown(list_.at(0).name) &&
+            return GetTickCount64() - selfTest_->startTick >= 1000 && list_.ownIconKnown(rowName(0)) &&
                    iconsRead(1);
         });
     add(L"scrolled to the end, its last rows get their own icons too, and two screenfuls in all were read (4.7)",
         [=, this] { ListView_EnsureVisible(list_.hwnd(), list_.count() - 1, FALSE); },
-        [=, this] { return list_.ownIconKnown(list_.at(list_.count() - 1).name) && iconsRead(2); });
+        [=, this] { return list_.ownIconKnown(rowName(list_.count() - 1)) && iconsRead(2); });
     add(L"(remove them)",
         [=, this] {
             open(dir, Nav::New);
@@ -4632,7 +4635,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (!data) return noData();
             DWORD effect = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
             listDrop_->DragEnter(data.get(), MK_LBUTTON, header, &effect);
-            selfTest_->note = dragTip(data.get()) + (rowLit(list_.at(0).name) ? L", the first row lit" : L"");
+            selfTest_->note = dragTip(data.get()) + (rowLit(rowName(0)) ? L", the first row lit" : L"");
             listDrop_->DragLeave();
         },
         [=, this] { return selfTest_->note == L"Copy or move to %1 [" + displayName(dir) + L"]"; });
@@ -6269,19 +6272,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"(its last drive selected, remembered as the tab is left and shown again)",
         [=, this] {
             SetFocus(list_.hwnd());
-            *drive = list_.at(list_.count() - 1).name;   // not the first row, which takes the focus by itself
+            *drive = rowName(list_.count() - 1);   // not the first row, which takes the focus by itself
             list_.select({*drive}, *drive);
             switchTab(0);
             switchTab(1);
         },
-        [=, this] { return at(L"") && active_ == 1 && list_.focusedName() == *drive; });
+        [=, this] { return at(L"") && active_ == 1 && !drive->empty() && list_.focusedName() == *drive; });
     add(L"a This PC tab left while its list is emptied keeps its selection (4.6)",
         [=, this] {
             list_.clear();   // as while a tab switch's read is out
             switchTab(0);
             switchTab(1);
         },
-        [=, this] { return at(L"") && active_ == 1 && list_.focusedName() == *drive; });
+        [=, this] { return at(L"") && active_ == 1 && !drive->empty() && list_.focusedName() == *drive; });
     add(L"(close that tab too)", [=, this] { closeTab(1); },
         [=, this] { return at(path(L"big")) && tabs_.size() == 1; });
     // On a share that is off, a read of the tab's folder waits 20-40 s. A move that overtakes a tab switch lets the
@@ -6715,7 +6718,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             POINT pt{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
             ClientToScreen(tv, &pt);
             tree_.dropTarget(&pt);
-            if (TreeView_GetDropHilight(tv) != probeNode()) return false;   // not over it yet: Bookmarks were refreshed
+            // Not over it yet (Bookmarks were refreshed), or no such node, whose reads can't be asked about below.
+            if (!probeNode() || TreeView_GetDropHilight(tv) != probeNode()) return false;
             if (!*litAt) *litAt = GetTickCount64();
             *sawRead = *sawRead || tree_.nodes_.at(probeNode()).read != 0;
             if (GetTickCount64() - *litAt < 1000) return false;
@@ -7752,6 +7756,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             ULONGLONG(minutes + 2) * 60000);
         add(L"a leak run leaves nothing growing from its fifth minute on: handles, GDI and USER objects, memory (7.5)",
             nullptr, [=, this] {
+                if (soak->held.size() < 6) {   // the run stopped short (a load that never ended takes no sample)
+                    selfTest_->note = std::to_wstring(soak->held.size()) + L" minute(s) sampled";
+                    return false;
+                }
                 const std::array<DWORD, 4>& from = soak->held[5];
                 const std::array<DWORD, 4>& to = soak->held.back();
                 selfTest_->note = L"handles " + std::to_wstring(from[0]) + L" -> " + std::to_wstring(to[0]) + L", GDI " +
@@ -8005,13 +8013,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=] { return notesFile().empty(); });
-    // 4.10: a window that answers nothing for 5 s gets a line in the crash log saying where its thread is. Last: a
-    // hung window gets a ghost window from Windows meanwhile, which can take the focus from the steps after it.
-    // The test's own long steps (removing 10,000 files) can leave such lines too: a new one must appear.
-    static std::string crashLog;   // as it was before the stall
-    auto readCrashLog = [=] { return fileText(joinPath(dir, L"qoqdir-crash.log")); };
-    // The status bar holds a text of any length (a long typed line, a notes value): read back whole, not by a length
-    // that counts only to 65,535.
     // A day's work, checked on disk: files copied and moved between tabs keep their bytes and the time they were last
     // written, a rename keeps them too, and Delete puts the file in the Recycle Bin, as Windows' own record there says.
     // The names are in other scripts, one with an emoji (two UTF-16 units). Pastes are guarded as the first one is: a
@@ -8581,6 +8582,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return at(dir) && !exists(path(L"huge")); });
 
+    // The status bar holds a text of any length (a long typed line, a notes value): read back whole, not by a length
+    // that counts only to 65,535.
     add(L"a status text of 70,000 characters is read back whole",
         [=, this] { setMessage(std::wstring(70000, L'x')); },
         [=, this] {
@@ -8629,12 +8632,30 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                               (chosen.empty() ? L"none" : chosen[0]);
             return idle() && list_.count() == *rowsBefore + 2 && selectedExactly({L"sub"});
         });
+    // Deleted again while the shell still holds a new one, and read again once they are gone, not left to the watch:
+    // the shell's notices of the shortcuts made can keep Windows from reporting the deletes (heardAgain).
+    auto removeNewShortcuts = [=, this] {   // true once every one is gone
+        bool gone = true;
+        for (const std::wstring& name : shortcutsHere())
+            if (std::ranges::find(*shortcutsBefore, name) == shortcutsBefore->end())
+                gone = removeFile(path(name)) && gone;
+        return gone;
+    };
     add(L"(remove those shortcuts)",
+        [=, this] { if (removeNewShortcuts()) refresh(ViewState{}); },
         [=, this] {
-            for (const std::wstring& name : shortcutsHere())
-                if (std::ranges::find(*shortcutsBefore, name) == shortcutsBefore->end()) DeleteFileW(path(name).c_str());
+            if (shortcutsHere() != *shortcutsBefore) {
+                if (removeNewShortcuts()) refresh(ViewState{});
+                return false;
+            }
+            return idle() && list_.count() == *rowsBefore;
         },
-        [=, this] { return idle() && list_.count() == *rowsBefore && shortcutsHere() == *shortcutsBefore; });
+        10000);
+    // 4.10: a window that answers nothing for 5 s gets a line in the crash log saying where its thread is. Last: a
+    // hung window gets a ghost window from Windows meanwhile, which can take the focus from the steps after it.
+    // The test's own long steps (removing 10,000 files) can leave such lines too: a new one must appear.
+    static std::string crashLog;   // as it was before the stall
+    auto readCrashLog = [=] { return fileText(joinPath(dir, L"qoqdir-crash.log")); };
     // On an ARM64 PC, where the x64 exe runs under emulation, the thread waits in Windows' own code there, which the
     // walk can't unwind past: the line names that code alone (4.10).
     USHORT processMachine = 0, nativeMachine = 0;
