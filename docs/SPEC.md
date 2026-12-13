@@ -1011,8 +1011,12 @@ is on a monitor.
   start is not part of the notes. A CR, an LF or both end a line, and CR CR LF
   is two line ends (as other editors show it; the box would drop it). Saved two
   seconds after the last change, and when the window closes or Windows shuts
-  down. A file that can't be written any more is reopened once; a save that
-  still fails says "Can't save the notes". Ctrl+S in the notes saves at once,
+  down. A file that can't be written any more is reopened once, and written
+  only if it still holds what this window last read or saved; if another
+  window saved there meanwhile, that stays ("The notes' file changed
+  elsewhere: not saved over it"). A save that still fails says "Can't save the
+  notes". A write Windows reports as shorter than asked is a failed save. A
+  file of 2 GB or more can't be read. Ctrl+S in the notes saves at once,
   says "Notes saved", and doesn't save tabs (5.7). A window closed while its
   notes can't be saved stays open once: "Can't save the notes: closing again
   loses what was typed in them".
@@ -1132,6 +1136,8 @@ At least these, with concrete examples:
   0xC000001D, and reading past a vector's end with exit code 3 and the check.
 - The parent process: a program started by this one names it (its exe, lower
   case).
+- A file read whole from its start, wherever it was at; one of 4 GB and more
+  (sparse) not at all.
 - PowerShell's input line (`PS C:\> `) told apart from a script's question
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and
@@ -1673,9 +1679,10 @@ expected result:
     1001 is read-only, its first 1000 shown; reading 1000 and "+" hold the
     window well under 2 s. Locked so it can't be read, the file isn't taken for
     writing, saying why. Swapped for one that can't be written, a save reopens
-    it and writes; held elsewhere too, so it can't be opened, a close leaves the
-    window open and says the notes can't be saved, and a rename box open then
-    closes without its name.
+    it and writes, but not over what was written there meanwhile, which stays
+    and the status bar says so; held elsewhere too, so it can't be opened, a
+    close leaves the window open and says the notes can't be saved, and a
+    rename box open then closes without its name.
 70. A day's work, checked on disk: a file of 70,000 bytes and one named in
     other scripts (with an emoji), each with its own time. Ctrl+C and Ctrl+V in a
     second tab copies both with bytes and times, leaving the originals; Ctrl+X

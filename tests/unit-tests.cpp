@@ -776,6 +776,19 @@ int main(int argc, char** argv) {
         // The program this one was started from is named (main.cpp sends PowerShell, and only PowerShell, an Enter).
         CHECK(runSelf(L"--parent", dir) == 0);
         DeleteFileW(log.c_str());
+        // A file read whole from its start, wherever it was at; one of 4 GB and more, whose size Windows gives in two
+        // halves, not at all (sparse here: it takes no room on the disk).
+        HANDLE big = CreateFileW(joinPath(dir, L"big.bin").c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                                 CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        DWORD n = 0;
+        std::string bytes;
+        CHECK(WriteFile(big, "abc", 3, &n, nullptr) && readAll(big, bytes) && bytes == "abc");
+        LARGE_INTEGER past{};
+        past.QuadPart = (1LL << 32) + 3;
+        bool sparse = DeviceIoControl(big, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &n, nullptr) &&
+                      SetFilePointerEx(big, past, nullptr, FILE_BEGIN) && SetEndOfFile(big);   // only when sparse
+        CHECK(sparse && !readAll(big, bytes) && bytes.empty());
+        CloseHandle(big);
         RemoveDirectoryW(dir.c_str());
     }
 

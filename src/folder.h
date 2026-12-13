@@ -214,6 +214,9 @@ std::map<std::wstring, std::wstring> parseIniSection(std::wstring_view text);
 // mark dropped, else in the system's code page, as Windows reads it. Read in the code page, the mark would join the
 // first section's name, and that section would be lost.
 std::wstring iniText(std::string_view bytes);
+// All of a file's bytes, read from its start. False when it can't be read whole, or holds 2 GB or more: the notes and
+// the ini file are never near that, and a larger size read as its low half would read a part as all of it.
+bool readAll(HANDLE file, std::string& bytes);
 
 // ---------------------------------------------------------------- drops
 

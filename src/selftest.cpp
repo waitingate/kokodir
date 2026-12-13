@@ -7976,8 +7976,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return notesFile_ != INVALID_HANDLE_VALUE && !readOnly(); });
     // Their file can't be written any more, as a share's that went and came back: it is swapped for one that only reads.
-    auto unwritable = [=, this] {
+    // `meanwhile`: what another window that had the file while it was gone saved there.
+    auto unwritable = [=, this](const std::string& meanwhile = "") {
         CloseHandle(notesFile_);
+        if (!meanwhile.empty()) writeFile(notesAt, meanwhile);
         notesFile_ = CreateFileW(notesAt.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0,
                                  nullptr);
     };
@@ -7989,6 +7991,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=, this] { return notesFile() == "kept" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0); });
+    add(L"...but not over what another window saved there meanwhile: that stays, and the status bar says so (5.12)",
+        [=, this] {
+            unwritable("other window");
+            SetWindowTextW(notes_, L"stale");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+        },
+        [=, this] {
+            return notesFile() == "other window" && SendMessageW(notes_, EM_GETMODIFY, 0, 0) &&
+                   message() == L"The notes' file changed elsewhere: not saved over it";
+        });
     // A close that can't save them: the file is held elsewhere as well, and can't be opened afresh. A rename box open
     // in the list then is closed as Esc closes it, before anything else (4.2): whatever follows, no question can give
     // its half-typed name to the file.

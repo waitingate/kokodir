@@ -35,9 +35,7 @@ static bool unicodeIni(const std::wstring& ini) {
     if (HANDLE f = CreateFileW(ini.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                                0, nullptr);
         f != INVALID_HANDLE_VALUE) {
-        DWORD size = GetFileSize(f, nullptr), n = 0;
-        if (size != INVALID_FILE_SIZE) bytes.resize(size);
-        bool read = size != INVALID_FILE_SIZE && ReadFile(f, bytes.data(), size, &n, nullptr) && n == size;
+        bool read = readAll(f, bytes);
         CloseHandle(f);
         if (!read) return false;
     }

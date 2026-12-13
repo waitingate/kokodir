@@ -50,11 +50,9 @@ bool App::readNotes() {
         file = CreateFileW(notesPath_.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0,
                            nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
-    DWORD size = GetFileSize(file, nullptr), n = 0;
-    std::string bytes(size == INVALID_FILE_SIZE ? 0 : size, '\0');
-    bool read = size != INVALID_FILE_SIZE && ReadFile(file, bytes.data(), size, &n, nullptr);
+    std::string bytes;
+    bool read = readAll(file, bytes);
     if (file != notesFile_) CloseHandle(file);
-    bytes.resize(n);
     if (!read || bytes == notesRead_) return read;
     // Not a byte order mark, which some editors put in front: unseen, it would be the start of the first line.
     std::string_view utf8 = bytes;
@@ -196,20 +194,27 @@ void App::saveNotes() {
     auto write = [&] {
         DWORD n = 0;
         SetFilePointer(notesFile_, 0, nullptr, FILE_BEGIN);
-        return WriteFile(notesFile_, bytes.data(), DWORD(bytes.size()), &n, nullptr) && SetEndOfFile(notesFile_);
+        return WriteFile(notesFile_, bytes.data(), DWORD(bytes.size()), &n, nullptr) && n == bytes.size() &&
+               SetEndOfFile(notesFile_);
     };
-    bool saved = write();
-    // A file that can't be written any more (its share or stick went and came back) is opened afresh, once.
+    bool saved = write(), changed = false;
+    // A file that can't be written any more (its share or stick went and came back) is opened afresh, once, and written
+    // only if it holds what this window last read or saved: another window may have had it meanwhile, and saved there.
     if (HANDLE dead = notesFile_; !saved) {
-        saved = takeNotes() && write();
+        std::string now;
+        bool taken = takeNotes();
+        changed = taken && !(readAll(notesFile_, now) && now == notesRead_);
+        if (changed) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+        saved = taken && !changed && write();
         if (notesFile_ == INVALID_HANDLE_VALUE) notesFile_ = dead;   // not to be had: the old one stays this window's
         else CloseHandle(dead);
     }
     if (saved) {
+        notesRead_ = std::move(bytes);   // what the file holds now
         SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
         lossTold_ = false;
     } else {
-        warn(L"Can't save the notes");
+        warn(changed ? L"The notes' file changed elsewhere: not saved over it" : L"Can't save the notes");
     }
 }
 

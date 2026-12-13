@@ -868,6 +868,17 @@ std::wstring iniText(std::string_view bytes) {
     return text;
 }
 
+bool readAll(HANDLE file, std::string& bytes) {
+    LARGE_INTEGER size{};
+    DWORD n = 0;
+    bool fits = GetFileSizeEx(file, &size) && size.QuadPart < MAXLONG;
+    bytes.assign(fits ? size_t(size.QuadPart) : 0, '\0');
+    bool read = fits && SetFilePointer(file, 0, nullptr, FILE_BEGIN) == 0 &&
+                ReadFile(file, bytes.data(), DWORD(bytes.size()), &n, nullptr) && n == bytes.size();
+    bytes.resize(n);
+    return read;
+}
+
 // ---------------------------------------------------------------- drops
 
 DWORD dropKeys(DWORD keys, DWORD allowed) {
