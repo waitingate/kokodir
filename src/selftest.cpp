@@ -1740,6 +1740,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return picked_.size() == 2 && pickedSays() == L"2 items picked" && exists(path(L"pick1.txt")) &&
                    exists(path(L"sub\\pick2.txt"));
         });
+    // The window at its least width: the counts give way, so the messages keep a part between them and the picked ones.
+    auto narrowParts = std::make_shared<int>(0);
+    add(L"...and in the narrowest window the status bar's messages keep a part of their own (5.13)",
+        [=, this] {
+            RECT was{};
+            GetWindowRect(wnd_, &was);
+            SetWindowPos(wnd_, nullptr, 0, 0, 1, 1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);   // its least size
+            int edges[3] = {};
+            SendMessageW(status_, SB_GETPARTS, 3, reinterpret_cast<LPARAM>(edges));
+            *narrowParts = edges[1] - edges[0];
+            selfTest_->note = L"parts end at " + std::to_wstring(edges[0]) + L" and " + std::to_wstring(edges[1]);
+            SetWindowPos(wnd_, nullptr, 0, 0, was.right - was.left, was.bottom - was.top,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        },
+        [=] { return *narrowParts > 0; });
     add(L"a screen reader is given the notes' tabs by name and the status bar's \"2 items picked\" (5.12, 5.13)", nullptr,
         [=, this] {
             auto read = [](HWND h) {   // the names of a control's parts as a screen reader gets them, | between

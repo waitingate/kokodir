@@ -404,8 +404,11 @@ void App::layout() {
     RECT sr;
     GetWindowRect(status_, &sr);
     int statusH = sr.bottom - sr.top;
-    // Counts, messages, and while there are picked items, those at the right end (5.13).
-    int parts[3] = {scale(380, dpi_), picked_.empty() ? -1 : w - scale(130, dpi_), -1};
+    // Counts, messages, and while there are picked items, those at the right end (5.13). In a narrow window the counts
+    // give way, or the messages would have no room left between them.
+    int picks = w - scale(130, dpi_), counts = scale(380, dpi_);
+    if (!picked_.empty()) counts = std::min(counts, picks / 2);
+    int parts[3] = {counts, picked_.empty() ? -1 : picks, -1};
     SendMessageW(status_, SB_SETPARTS, picked_.empty() ? 2 : 3, reinterpret_cast<LPARAM>(parts));
 
     int pad = scale(4, dpi_), btn = std::max(rowHeight_, scale(30, dpi_)), gap = scale(2, dpi_);
