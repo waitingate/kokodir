@@ -141,7 +141,7 @@ About five minutes, mostly the self-test.
 - The self-test drives the real program from inside its own process through
   every scenario in SPEC 7.2. Its window never takes the focus and it sends no
   keys to other windows. It works in its own folder in `%TEMP%`, not your
-  `qoqdir.ini` or Bookmarks, but it does replace the clipboard and leaves two
+  `qoqdir.ini` or Bookmarks, but it does replace the clipboard and leaves three
   small files and an empty folder in the Recycle Bin. Each step has a timeout;
   a folder load that never ends stops the run after a minute. Results go to
   `%TEMP%\qoqdir-selftest.log`, one `ok` or `FAIL` line per step. You can't

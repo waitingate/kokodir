@@ -1193,7 +1193,7 @@ code 0 only if every step passed. It must:
   Windows can hold up, such as copying a program that a virus scanner reads,
   are done first on a separate thread before the timed step: a busy PC is not
   the window's fault;
-- leave nothing behind except the test folder and log in `%TEMP%` (two small
+- leave nothing behind except the test folder and log in `%TEMP%` (three small
   files and an empty folder in the Recycle Bin from the delete tests are fine).
   It may replace the clipboard.
 
