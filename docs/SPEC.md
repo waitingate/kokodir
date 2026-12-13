@@ -906,7 +906,8 @@ is on a monitor.
     with its title, taking at most 20 characters so the tab stays short. Enter,
     or the focus moving elsewhere (a click on another tab), keeps what is
     typed, and so do Ctrl+S (which then saves the notes, not the tabs), hiding
-    the notes (the list gets the focus), closing the window and signing out;
+    the notes (the list gets the focus), closing the window, signing out and
+    another window coming to the front (the focus comes back to the notes);
     Esc keeps the old title; only blanks removes the title and brings the
     number back. Where the notes can only be read, the menu item is grayed
     out.
@@ -1517,7 +1518,8 @@ expected result:
     number back, and a note's own first line `title: tea` stays text. Ctrl+S
     in the box keeps the title and says "Notes saved"; Ctrl+M there keeps it,
     hides the notes and gives the list the focus; a sign-out (WM_ENDSESSION)
-    keeps it in the file. A note
+    keeps it in the file; so does another window coming to the front, after
+    which the focus is to come back to the notes. A note
     shown again has its caret and first visible line as before. Ctrl+Enter on a
     line of a second note goes there too.
     Picked items (5.13): files picked by Pick, one of them twice, make two, "2

@@ -1647,6 +1647,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(wnd_, WM_ENDSESSION, TRUE, 0);
         },
         [=, this] { return !titleBox_ && notesFile() == "title: Signed out\r\ntitle: tea"; });
+    add(L"a title being typed as another window comes to the front is kept, and the focus is to come back to the notes, "
+        L"not the box that went (4.6, 5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Away");
+            SendMessageW(wnd_, WM_ACTIVATE, WA_INACTIVE, 0);   // the window remembers where the focus is
+            endNoteTitle(true, false);                         // as the box losing the focus then ends it
+        },
+        [=, this] { return !titleBox_ && lastFocus_ == notes_ && notesFile() == "title: Away\r\ntitle: tea"; });
     add(L"(the title taken away again)",
         [=, this] {
             openTitleBox();

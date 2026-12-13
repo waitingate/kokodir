@@ -236,6 +236,7 @@ void App::editNoteTitle() {
 void App::endNoteTitle(bool keep, bool focusNotes) {
     HWND box = std::exchange(titleBox_, nullptr);   // its own WM_KILLFOCUS, as it goes, finds none
     if (!box) return;
+    if (lastFocus_ == box) lastFocus_ = notes_;   // the focus comes back to the notes, not to a box that went (4.6)
     std::wstring title(trimmed(windowText(box), L" \t"));
     if (focusNotes) SetFocus(notes_);
     DestroyWindow(box);
