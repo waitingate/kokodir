@@ -486,9 +486,12 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         return given.starts_with(L'-') ? L".\\" + given : given;
     };
     // A value's checks: how plain it is to a shell, and whether an older program would get a character of it as another
-    // (a full-width quote as a plain one: the word would end there).
+    // (a full-width quote as a plain one: the word would end there). A quote itself, which only a server could put in a
+    // name, would end it for every program.
     auto check = [&](const std::wstring& v) {
         f.plain = std::min(f.plain, plainness(v));
+        if (f.error.empty() && v.find(L'"') != v.npos)
+            f.error = L"A quote in " + v.substr(0, 60) + L" would end the word it is in";
         if (f.error.empty() && !std::all_of(v.begin(), v.end(), [&](wchar_t c) { return fitsCodePage(c, codePage); }))
             f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another";
     };

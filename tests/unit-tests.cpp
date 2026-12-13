@@ -632,6 +632,8 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"tool /D:\"%d\""), L"error: In a line with codes, quotes go round a whole word");
         CHECK_EQ(runs(L"tool \"a\\\" %d\""), L"error: In a line with codes, quotes go round a whole word");
         CHECK_EQ(runs(L"tool %d \"open"), L"error: In a line with codes, quotes go round a whole word");
+        // No name Windows makes has a quote, but a server could send one: the word it is in would end there.
+        CHECK_EQ(runs(L"tool %n", dir, {L"a\" --x \"b"}), L"error: A quote in a\" --x \"b would end the word it is in");
         Filled wrong = fillCodes(L"tool x%F", dir, three, home);
         CHECK(!wrong.used && wrong.runs == std::vector<std::wstring>{L"tool x%F"});
         // How plain the values are that went in: the least of them counts.

@@ -985,7 +985,9 @@ is on a monitor.
   - No value is passed with a character that Windows would hand an older
     program as a plain sign (in the system code page a full-width quote becomes
     a plain one: "An older program would get a character of ... as another"). A
-    letter with no equivalent there passes, arriving as "?".
+    letter with no equivalent there passes, arriving as "?". Nor is a value with
+    a quote in it, which only a server could send ("A quote in ... would end
+    the word it is in").
   - A line that runs more than 15 times asks first, typed lines too ("Run this
     line 16 times, once for each selected item?", showing the first run); a
     notes line that runs more than once asks that instead of its own question.
@@ -1138,7 +1140,7 @@ At least these, with concrete examples:
   are plain, which programs are shells; a word naming a whole drive, share or
   home folder from a value's start, also as an older program gets it (`Ｅ` is E
   under 1252); characters an older program gets as others (code pages 1252,
-  932, 950); characters that don't show.
+  932, 950); a value with a quote in it; characters that don't show.
 - Several notes (5.12): split at page breaks (none: one note; one at the end:
   an empty note after it) and joined back, a page break inside a note becoming a
   blank; a note's title as a first line `title: ` only for a note that has one,
