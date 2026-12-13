@@ -8739,7 +8739,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = std::to_wstring(list_.count() - *rowsBefore) + L" new, selected " +
                               (chosen.empty() ? L"none" : chosen[0]);
             return idle() && list_.count() == *rowsBefore + 2 && selectedExactly({L"sub"});
-        });
+        }, 10000);   // as long as the first: on a busy PC Windows' Create shortcut took more than 5 s
     // Deleted again while the shell still holds a new one, and read again once they are gone, not left to the watch:
     // the shell's notices of the shortcuts made can keep Windows from reporting the deletes (heardAgain).
     auto removeNewShortcuts = [=, this] {   // true once every one is gone
