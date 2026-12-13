@@ -139,8 +139,14 @@ public class QoqdirHelp {
 }
 '@
 
-# A copy an earlier run left open keeps its exe in use: then stop, rather than check that old exe in place of -Exe.
+# A copy an earlier run left open keeps its exe in use. One that run started, from this folder, is ended first (Ctrl+C
+# stops a run before it closes its copies); if the folder can't be cleared all the same, stop, rather than check that
+# old exe in place of -Exe.
 $dir = Join-Path $env:TEMP 'qoqdir-cli-checks'
+$tempWas = $env:TEMP, $env:TMP
+Get-CimInstance Win32_Process -Filter "Name like 'qoqdir%'" |
+  Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$dir\", 'OrdinalIgnoreCase') } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 try {
   if (Test-Path $dir) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop }
   New-Item -ItemType Directory $dir -ErrorAction Stop | Out-Null
@@ -643,4 +649,5 @@ if ($crashed) {
 } else {
   Remove-Item -LiteralPath $dir -Recurse -Force
 }
+$env:TEMP, $env:TMP = $tempWas   # run with & rather than -File, the shell keeps a folder that is gone otherwise
 FinishChecks

@@ -154,8 +154,9 @@ About five minutes, mostly the self-test.
   can't write to, and a PATH and Home on servers that never answer (those wait
   10 to 30 s for Windows to give up).
 - `tests\watch-windows.ps1` runs the self-test and lists every window that
-  pops up meanwhile, from any program. It only reports. A run still going
-  after 30 minutes is stopped and fails.
+  pops up meanwhile, from any program. It closes none. A dialog of the
+  self-test's own, or a window of a program it started, fails the run; so does
+  a run still going after 30 minutes, which is stopped.
 
 By hand:
 

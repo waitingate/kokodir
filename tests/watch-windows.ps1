@@ -48,6 +48,7 @@ if (-not $p) { "could not start $Exe"; exit 1 }   # a bad path or a quarantined 
 [void]$p.Handle   # opened while it runs, so that its exit code can be read after it ends (else a failed run passes)
 $seen = [ordered]@{}
 $busy = 0
+$started = @()
 # A step whose action waits on a box (a dialog of the test's own) never ends, nor does the run: such a box is named as
 # it comes, and a run still going after $Minutes minutes (about 5 is usual) is ended, so that the report below still
 # comes.
@@ -59,6 +60,11 @@ while (-not $p.HasExited) {
     $seen[$w.Key] = $w.Value
     if ($w.Value -match '\[Ghost\] ') { $busy++ }   # Windows' stand-in for a window busy 5+ s (titled as the folder shown)
     elseif ($w.Value -match "^pid $($p.Id) \[#32770\]") { "a dialog of the self-test's own came up: $($w.Value)" }
+    elseif ($w.Value -match '^pid (\d+) ' -and
+            (Get-CimInstance Win32_Process -Filter "ProcessId = $($Matches[1])").ParentProcessId -eq $p.Id) {
+      $started += @($w.Value)   # a program the self-test started shows a window: its probes show none
+      "a window of a program the self-test started came up: $($w.Value)"
+    }
   }
   if ($clock.Elapsed.TotalMinutes -ge $Minutes) {
     $stuck = $true
@@ -73,10 +79,12 @@ if ($stuck) { "FAIL  the self-test was still running after $Minutes minutes, and
 if ($busy) { "Qoqdir's window was busy for 5+ seconds $busy time(s) (the self-test's own setup of 10,000 files, and of 10,000 folders, does this)" }
 $others = @($seen.Values | Where-Object { $_ -notmatch '\[Ghost\] ' })
 if ($others) { 'new windows during the run:'; $others | ForEach-Object { "  $_" } } else { 'no new windows' }
-if (Test-Path $Log) { Get-Content -Encoding UTF8 $Log | Select-String 'FAIL|passed' }
-# A dialog or message box from the test's own process is a step that touched the desktop (7.2): the run fails on it,
-# as it does on a failed step. Other programs' windows can't be told from the user's own and are only listed.
+if (Test-Path $Log) { Get-Content -Encoding UTF8 $Log | Select-String 'FAIL|passed|paste may|symbolic link can' }
+# A dialog or message box from the test's own process, or any window of a program it started, is a step that touched
+# the desktop (7.2): the run fails on it, as it does on a failed step. Other programs' windows can't be told from the
+# user's own and are only listed.
 $dialogs = @($others | Where-Object { $_ -match "^pid $($p.Id) \[#32770\]" })
 if ($dialogs) { "FAIL  the self-test opened $($dialogs.Count) dialog(s) of its own"; if (-not $p.ExitCode) { exit 1 } }
+if ($started) { "FAIL  $($started.Count) window(s) of programs the self-test started"; if (-not $p.ExitCode) { exit 1 } }
 if ($stuck) { exit 1 }
 exit $p.ExitCode

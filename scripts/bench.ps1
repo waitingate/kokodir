@@ -131,6 +131,7 @@ $starts = [ordered]@{ '3000' = @('3000', $false); '30000' = @('30000', $false); 
 # One start of a program on a folder: the time until its list holds every item, what the window holds a moment later
 # (icons and type names in), and on the big folder the paint timings. $null if the window was minimized meanwhile, or
 # showed no icons when asked for them.
+$tempWas = $env:TEMP, $env:TMP   # put back at the end: run with & rather than -File, the shell keeps them
 function Run([string]$exe, [string]$folder, [int]$items, [bool]$paint, [bool]$icons) {
     $env:TEMP = Join-Path (Split-Path $exe) 'temp'; $env:TMP = $env:TEMP
     $view = if ($icons) { '1' } else { '0' }   # in its settings (5.11)
@@ -215,3 +216,4 @@ foreach ($line in $lines) {
     '{0,-26}{1,16}{2,16}{3,10}' -f $name, (& $show $a), (& $show $b), $change
 }
 '{0,-26}{1,16}{2,16}' -f 'rounds counted', $results["$($labels[0]) 30000"].Count, $results["$($labels[1]) 30000"].Count
+$env:TEMP, $env:TMP = $tempWas

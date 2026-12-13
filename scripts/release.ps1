@@ -33,11 +33,11 @@ $out = Join-Path $PWD 'release'
 # are still in release\). Rebuilding the same number would make a different exe carry it and replace the debug copy.
 $zip = Join-Path $out "qoqdir-$version.zip"
 $tag = git tag --list "v$version"
-if ((Test-Path $zip) -or ($tag -and (git rev-parse "v$version^{commit}") -ne (git rev-parse HEAD))) {
+if ((Test-Path -LiteralPath $zip) -or ($tag -and (git rev-parse "v$version^{commit}") -ne (git rev-parse HEAD))) {
     throw "Version $version already built: raise it first (it is in release\, or tagged on another commit)."
 }
 $work = Join-Path $out 'work'
-if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }   # literal: [ ] are no wildcards
 $tests = "$work\src\tests"
 function Check([string]$step) { if ($LASTEXITCODE) { throw "$step failed" } }
 
@@ -56,12 +56,12 @@ RunScript "$tests\cli-checks.ps1" -Exe $exe; Check 'CLI checks'
 RunScript "$tests\watch-windows.ps1" -Exe "$work\build\qoqdir-test.exe"; Check 'self-test'
 
 # The zip holds the exe, README, LICENSE and the notices for what else is in the exe.
-Compress-Archive -Force -DestinationPath $zip -Path "$work\src\README.md", "$work\src\LICENSE", $exe,
+Compress-Archive -Force -DestinationPath $zip -LiteralPath "$work\src\README.md", "$work\src\LICENSE", $exe,
     "$work\src\THIRD-PARTY-NOTICES.txt"
-Copy-Item "$work\build\qoqdir.exe" "$out\qoqdir-$version-debug.exe" -Force
-Remove-Item $work -Recurse -Force
+Copy-Item -LiteralPath "$work\build\qoqdir.exe" "$out\qoqdir-$version-debug.exe" -Force
+Remove-Item -LiteralPath $work -Recurse -Force
 # The SHA-256 for the release notes, as Get-FileHash shows it, and in a file to publish beside the zip, as sha256sum
 # reads it ("<hash>  <name>").
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 [IO.File]::WriteAllText("$zip.sha256", "$($hash.ToLower())  qoqdir-$version.zip`n")
 "$zip"; "SHA-256: $hash"

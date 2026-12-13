@@ -5334,9 +5334,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             GetModuleFileNameW(nullptr, exe, MAX_PATH);
             GetSystemDirectoryW(sys, MAX_PATH);
             const std::wstring planted = joinPath(parentPath(exe), L"qoqdir-planted.dll");
-            CopyFileW(joinPath(sys, L"version.dll").c_str(), planted.c_str(), FALSE);
+            bool made = CopyFileW(joinPath(sys, L"version.dll").c_str(), planted.c_str(), FALSE);
             HMODULE loaded = LoadLibraryW(L"qoqdir-planted.dll");
-            *plantedLoaded = loaded != nullptr;
+            *plantedLoaded = !made || loaded != nullptr;   // none planted proves nothing: that fails too
             if (loaded) FreeLibrary(loaded);
             DeleteFileW(planted.c_str());
         },
@@ -5990,12 +5990,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // A share can answer from Windows' cache for minutes after it told of a change (Samba's directory leases): a read
     // after a notice about an item that shows nothing new is done again, from 2 s on, till one shows a change (4.5).
     auto noticeReads = std::make_shared<int>(0);
+    const std::wstring late = path(L"big\\late.txt");   // the list shows big: never a file in another folder
     add(L"a notice about an item in the folder whose read shows nothing new reads the folder again 2 s later, as a "
         L"share can answer from Windows' cache for minutes after it told of a change (4.5)",
         [=, this] {
             changedAt_ = 0;   // no read showed a change just before
             *noticeReads = loadsDone_;
-            onFolderChanged(joinPath(list_.dir(), L"late.txt"));
+            onFolderChanged(late);
         },
         [=, this] {   // the notice's read and the one 2 s later each showed nothing new: a further one waits
             selfTest_->note = std::to_wstring(loadsDone_ - *noticeReads) + L" read(s), " +
@@ -6003,7 +6004,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return idle() && staleReads_ >= 2 && noticedAt_;
         },
         8000);
-    add(L"...till a read shows the change", [=, this] { writeFile(joinPath(list_.dir(), L"late.txt")); },
+    add(L"...till a read shows the change", [=, this] { writeFile(late); },
         [=, this] { return idle() && listed(L"late.txt") && !noticedAt_; }, kNoticeMs);
     auto noticeWasted = std::make_shared<int>(0);
     auto noticeStarted = std::make_shared<UINT>(0);
@@ -6039,7 +6040,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *noticeReads = loadsDone_;
             *noticeWasted = loadsWasted_;
             *noticeStarted = generation_;
-            onFolderChanged(joinPath(list_.dir(), L"late.txt"));
+            onFolderChanged(late);
         },
         [=, this] {
             noticeNote();
@@ -6059,14 +6060,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *noticeReads = loadsDone_;
             *noticeWasted = loadsWasted_;
             *noticeStarted = generation_;
-            onFolderChanged(joinPath(list_.dir(), L"late.txt"));
+            onFolderChanged(late);
         },
         [=, this] {
             noticeNote();
             return idle() && generation_ > *noticeStarted && staleReads_ >= 1 && noticedAt_;
         });
     add(L"(that read again stopped)", [=, this] { noticedAt_ = 0; KillTimer(wnd_, kCatchUpTimer); }, nullptr);
-    add(L"(remove that file)", [=, this] { DeleteFileW(joinPath(list_.dir(), L"late.txt").c_str()); },
+    add(L"(remove that file)", [=, this] { DeleteFileW(late.c_str()); },
         [=, this] { return idle() && !listed(L"late.txt"); }, kNoticeMs);
     add(L"a scroll the program asks for, as when a tab comes back, jumps there instead of gliding (4.6)",
         [=, this] {
@@ -8127,6 +8128,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         if (all) DeleteFileW(pasteMark(dir).c_str());
         return all;
     };
+    // Ctrl+V only while the clipboard holds just the test's files, as the first paste checks, and no paste before left
+    // its mark: a cut made elsewhere meanwhile would bring someone's files in, and the folder is removed after (7.2).
+    auto pasteTests = [=, this](std::vector<std::wstring> mine) {
+        std::vector<std::wstring> files = clipboardFiles();
+        std::sort(files.begin(), files.end());
+        std::sort(mine.begin(), mine.end());
+        if (files != mine || exists(pasteMark(dir))) {
+            selfTest_->note = L"the clipboard was not the test's, or a paste before kept its mark: no paste";
+            return;
+        }
+        writeFile(pasteMark(dir));
+        SetFocus(list_.hwnd());
+        selfTestKey('V', true);
+    };
     add(L"(a folder of the day's work: a file of 70,000 bytes and one named in other scripts, and tabs on its b and c)",
         [=, this] {
             for (const std::wstring& d : {daily, dayA, dayB, dayC}) CreateDirectoryW(d.c_str(), nullptr);
@@ -8159,11 +8174,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"(the tab on b)", [=, this] { switchTab(tabOn(dayB)); }, [=, this] { return at(dayB); });
     add(L"Ctrl+V in another tab copies both files there, each with its bytes and the time it was last written, and "
         L"leaves them where they were (5.8)",
-        [=, this] {
-            writeFile(pasteMark(dir));
-            SetFocus(list_.hwnd());
-            selfTestKey('V', true);
-        },
+        [=] { pasteTests({joinPath(dayA, dayBig), joinPath(dayA, dayUni)}); },
         [=, this] {
             return pastedHere(dayB, {dayBig, dayUni}) &&
                    sameOnDisk(joinPath(dayA, dayBig), dayBytes->first, dayTimes->first) &&
@@ -8179,11 +8190,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"(the tab on c)", [=, this] { switchTab(tabOn(dayC)); }, [=, this] { return at(dayC); });
     add(L"Ctrl+V in a third tab moves the file: gone from the second tab's folder, in the third with its bytes and "
         L"time (5.8)",
-        [=, this] {
-            writeFile(pasteMark(dir));
-            SetFocus(list_.hwnd());
-            selfTestKey('V', true);
-        },
+        [=] { pasteTests({joinPath(dayB, dayBig)}); },
         [=, this] { return pastedHere(dayC, {dayBig}) && !exists(joinPath(dayB, dayBig)) && exists(joinPath(dayB, dayUni)); },
         15000);
     add(L"a new name in other scripts, typed with F2 and Enter, renames the file on disk: the old name is gone, the new "
@@ -8235,7 +8242,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             for (int k = int(tabs_.size()) - 1; k >= 1; --k) closeTab(k);
             open(dir, Nav::New);
-            deleteTree(daily);
+            if (!exists(pasteMark(dir))) deleteTree(daily);   // else what a paste brought in stays, with the mark (7.2)
         },
         [=, this] { return oneTabHome() && !exists(daily); });
 

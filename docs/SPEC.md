@@ -36,7 +36,10 @@ Priorities, in order:
   these.
 - Tests never touch the desktop: no global keystrokes or mouse input, no taking
   the focus, no dialogs, no sounds. They drive the app from inside its own
-  process, and never close windows or delete files they didn't create.
+  process, and never close windows or delete files they didn't create. The one
+  exception is the command-line checks' two message boxes (the help box and
+  `-x`'s, 7.3), which only a box can show: each comes up with Windows' sound and
+  is closed at once.
 - Run every check (8) before calling a change done. For a bug, first add a test
   that fails, then fix it.
 
