@@ -1654,14 +1654,16 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     // leases). A read after such a notice that shows nothing new is done again after 2, 4, 8 and 16 s and then every
     // 30 s, till one shows a change or 10 minutes have passed: unless a read again showed one in the 2 s before the
     // notice, which then came after the read that showed its change (4.5). A folder's first read comes before its
-    // watch, so before any notice of its own: it doesn't count. Any other folder shown ends it.
+    // watch, so before any notice of its own: neither it nor a read of the folder shown before counts. Any other
+    // folder shown ends it.
     ULONGLONG tick = GetTickCount64();
     bool same = reload && list_.sameItems(listing);
     if (same && noticedAt_ > changedAt_ + 2000 && tick - noticedAt_ < 600000)
         SetTimer(wnd_, kCatchUpTimer, std::min(2000u << std::min(staleReads_++, 4), 30000u), nullptr);
     else
         noticedAt_ = 0;
-    if (reload && !same) changedAt_ = tick;
+    if (!reload) changedAt_ = 0;   // a folder shown afresh
+    else if (!same) changedAt_ = tick;
     list_.setListing(std::move(listing));
     if (inTree && treeNames != list_.treeNames()) tree_.refreshFolder(t.path);
     int row = list_.select(view.select, view.focus);

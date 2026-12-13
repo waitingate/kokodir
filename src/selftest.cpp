@@ -5967,11 +5967,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             noticeNote();
             return idle() && loadsDone_ > *noticeReads && !noticedAt_;
         });
-    // A folder's first read comes before its watch, so before any notice of its own: it doesn't count as a read that
-    // showed a change, or a share's change right after the folder opened would wait out Windows' cache (4.5).
-    add(L"(the folder opened afresh, not read again, with no change shown before)",
+    // A folder's first read comes before its watch, so before any notice of its own: neither it nor a read of the
+    // folder shown before counts as a read that showed a change, or a share's change right after the folder opened
+    // would wait out Windows' cache (4.5).
+    add(L"(the folder opened afresh, not read again, just after a read again showed a change)",
         [=, this] {
-            changedAt_ = 0;
+            changedAt_ = GetTickCount64();
             open(list_.dir(), Nav::New);
         },
         idle);

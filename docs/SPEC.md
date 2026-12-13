@@ -195,8 +195,8 @@ What the user sees. Each rule must hold in every situation.
   every 30 s, until a read shows a change or 10 minutes have passed; showing
   another folder ends it. A notice about the parent folder, or one that comes
   within 2 s of a read again that showed a change (that read showed it),
-  starts none. A folder's first read comes before its watch, so it doesn't
-  count.
+  starts none. A folder's first read comes before its watch, so neither it
+  nor a read of the folder shown before counts.
 - If another program deletes or renames the shown folder itself, the tab
   notices and shows the "not available" state (4.3).
 - Plugging in or removing a drive updates the tree and This PC.
@@ -1241,8 +1241,8 @@ expected result:
     after the last one. A notice about an item whose read shows nothing new
     reads the folder again 2 s later, until a read shows the file made then;
     a notice about the parent folder, or one within 2 s of a read again that
-    showed a change, reads it once; one within 2 s of the folder opened afresh
-    has it read again.
+    showed a change, reads it once; one within 2 s of the folder opened afresh,
+    even just after a read again showed a change, has it read again.
 11. The folder shown is deleted by another program: the tab stays, empty, with
     "not available … (F5 tries again)"; once it's back, F5 shows it without the
     message. The same with the folder renamed.
