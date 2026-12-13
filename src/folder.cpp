@@ -801,6 +801,13 @@ std::string toUtf8(const std::wstring& text) {
     return utf8;
 }
 
+std::wstring pairedOnly(std::wstring text) {
+    for (size_t i = 0; i < text.size(); ++i)
+        if (IS_HIGH_SURROGATE(text[i]) && i + 1 < text.size() && IS_LOW_SURROGATE(text[i + 1])) ++i;   // a pair stays
+        else if (text[i] >= 0xD800 && text[i] <= 0xDFFF) text[i] = L'?';
+    return text;
+}
+
 std::wstring toLower(std::wstring s) {
     if (!s.empty()) CharLowerBuffW(s.data(), DWORD(s.size()));
     return s;

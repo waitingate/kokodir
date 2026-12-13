@@ -1686,6 +1686,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTestKey(VK_RETURN);
         },
         [=, this] { return !titleBox_ && label(0) == L"1" && notesFile() == "title: \r\ntitle: tea"; });
+    // A lone half of a surrogate pair (a name can hold one, dropped in as a path) has no UTF-8 form: written as U+FFFD,
+    // which the box makes a blank, it would leave the notes only to read from the next start.
+    add(L"a lone half of a surrogate pair in the notes is saved as \"?\", and the notes read again stay writable "
+        L"(5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, (L"x" + std::wstring(1, wchar_t(0xD800)) + L"y").c_str());
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+            notesRead_.clear();   // read again, as at the next start
+            readNotes();
+        },
+        [=, this] {
+            std::string file = notesFile();
+            selfTest_->note = L"file " + std::to_wstring(file.size()) + L" bytes" +
+                              (notesKept_ ? L"" : L", only to read");
+            return notesKept_ && file.find("\xEF\xBF\xBD") == std::string::npos;
+        });
     auto notePlace = std::make_shared<std::pair<DWORD, LRESULT>>();   // a note's caret and first line in view, as left
     add(L"a note shown again has its caret and the lines in view where they were (5.12)",
         [=, this] {

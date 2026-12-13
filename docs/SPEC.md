@@ -1027,7 +1027,8 @@ is on a monitor.
   window saved there meanwhile, that stays ("The notes' file changed
   elsewhere: not saved over it"). A save that still fails says "Can't save the
   notes". A write Windows reports as shorter than asked is a failed save. A
-  file of 2 GB or more can't be read. Ctrl+S in the notes saves at once,
+  file of 2 GB or more can't be read. A lone half of a surrogate pair, which
+  UTF-8 can't hold, is saved as "?". Ctrl+S in the notes saves at once,
   says "Notes saved", and doesn't save tabs (5.7). A window closed while its
   notes can't be saved stays open once: "Can't save the notes: closing again
   loses what was typed in them".
@@ -1149,7 +1150,7 @@ At least these, with concrete examples:
 - The parent process: a program started by this one names it (its exe, lower
   case).
 - A file read whole from its start, wherever it was at; one of 4 GB and more
-  (sparse) not at all.
+  (sparse) not at all. A lone half of a surrogate pair as "?", a pair kept.
 - PowerShell's input line (`PS C:\> `) told apart from a script's question
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and
@@ -1544,7 +1545,8 @@ expected result:
     gives the list the focus; a sign-out (WM_ENDSESSION) keeps it in the file;
     so does another window coming to the front, after which the focus is to come
     back to the notes. A title with U+2028 and a bell is kept as the notes' box
-    keeps them, and the notes read again stay writable. A note shown again has
+    keeps them, and the notes read again stay writable; so do notes with a lone
+    half of a surrogate pair, saved as "?". A note shown again has
     its caret and first visible line
     as before. Ctrl+Enter on a line of a second note goes there too. Picked
     items (5.13): files picked by Pick, one of them twice, make two, "2 items

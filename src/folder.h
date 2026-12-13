@@ -189,6 +189,9 @@ int rowAfterDeleting(const std::vector<int>& rows, int count);
 // What the shell says about a path (or an extension probe with SHGFI_USEFILEATTRIBUTES): none when it fails.
 std::optional<SHFILEINFOW> fileInfo(const std::wstring& path, DWORD attrs, UINT flags);
 std::string toUtf8(const std::wstring& text);
+// The text with a half of a surrogate pair that has no other half as "?": UTF-8 has no form for one, and would get
+// U+FFFD in its place, which the notes' box makes a blank as their file is read (5.12).
+std::wstring pairedOnly(std::wstring text);
 // A whole number in plain digits, as std::to_wstring writes it: without the printf that pulls in, 12 KB of the exe.
 template <class N>
 std::wstring digits(N n) {

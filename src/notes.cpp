@@ -190,7 +190,7 @@ void App::sortNotes(bool descending) {
 void App::saveNotes() {
     KillTimer(wnd_, kNotesTimer);
     if (notesFile_ == INVALID_HANDLE_VALUE || !SendMessageW(notes_, EM_GETMODIFY, 0, 0)) return;   // not ours, or as saved
-    std::string bytes = toUtf8(notesText());
+    std::string bytes = toUtf8(pairedOnly(notesText()));
     auto write = [&] {
         DWORD n = 0;
         SetFilePointer(notesFile_, 0, nullptr, FILE_BEGIN);
