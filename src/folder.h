@@ -84,6 +84,9 @@ Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::v
 // PowerShell, Windows Terminal, a .bat, .cmd or .ps1 file), 2 one that does not (bash, sh, wsl). A value less plain
 // than that is not for it (Filled::plain).
 int shellOf(const std::wstring& program);
+// Whether cmd runs it (cmd itself, a .bat or .cmd file): started in a network folder, cmd says it can't stay there and
+// goes on in C:\Windows, where the names it is given are other files.
+bool runsInCmd(const std::wstring& program);
 // Whether a program that reads its command line in a code page (CP_ACP: the system's) gets the character as itself.
 // Windows hands it the nearest one there is, which for a full-width quote is a plain one, and in Japan a backslash for
 // the yen sign: an argument would end where the text shows no end.

@@ -67,6 +67,11 @@ void App::goToTyped(bool notes) {
     // program Qoqdir's own working folder, System32 (5.3).
     std::wstring dir = terminalFolder();
     if (refused(dir)) return stop();   // the program would start in another folder (5.4)
+    if (std::vector<std::wstring> words = commandLineWords(fill.runs[0]);
+        dir.starts_with(L"\\\\") && !words.empty() && runsInCmd(words[0])) {
+        warn(L"Not run: cmd can't start in a network folder");
+        return stop();
+    }
     // A line of the notes was not typed just now: not without a yes. Nor one that runs more than 15 times, or works on
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();

@@ -674,6 +674,10 @@ int main(int argc, char** argv) {
         CHECK(shellOf(L"C:\\Windows\\System32\\bash.exe") == 2 && shellOf(L"sh") == 2 && shellOf(L"wsl.exe") == 2);
         CHECK(shellOf(L"robocopy.exe") == 0 && shellOf(L"C:\\cmd\\notepad.exe") == 0 && shellOf(L"cmdx") == 0 &&
               shellOf(L"my cmd.exe") == 0 && shellOf(L"notes.txt") == 0 && shellOf(L"") == 0);
+        // Which cmd runs, which can't stay in a network folder.
+        CHECK(runsInCmd(L"cmd") && runsInCmd(L"C:\\Windows\\System32\\CMD.EXE") && runsInCmd(L"D:\\x\\build.bat") &&
+              runsInCmd(L"run.CMD") && !runsInCmd(L"powershell") && !runsInCmd(L"wt") && !runsInCmd(L"cmdx.exe") &&
+              !runsInCmd(L"C:\\cmd\\notepad.exe") && !runsInCmd(L""));
 
         // Characters an older program would get as another: under the western code page a full-width quote, a double
         // prime and a full-width backslash, in Japan the yen sign. A letter with no place there arrives as "?".

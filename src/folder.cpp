@@ -403,6 +403,11 @@ SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool desce
     return s;
 }
 
+bool runsInCmd(const std::wstring& program) {
+    std::wstring name = toLower(program.substr(program.find_last_of(L"\\/") + 1)), ext = extensionOf(name);
+    return name == L"cmd" || name == L"cmd.exe" || ext == L".bat" || ext == L".cmd";
+}
+
 int shellOf(const std::wstring& program) {
     std::wstring name = toLower(program.substr(program.find_last_of(L"\\/") + 1)), ext = extensionOf(name);
     if (ext == L".exe" || ext == L".com") name.resize(name.size() - 4);
