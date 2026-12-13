@@ -89,9 +89,11 @@ function Copied([string]$label, [string]$from) {
     $exe = Join-Path $dir 'qoqdir.exe'
     if ($from.EndsWith('.zip')) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
+        Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue   # an earlier run's, never timed in its place
         $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $from).Path)
         try { $zip.Entries | Where-Object Name -eq 'qoqdir.exe' | ForEach-Object { [IO.Compression.ZipFileExtensions]::ExtractToFile($_, $exe, $true) } }
         finally { $zip.Dispose() }
+        if (-not (Test-Path -LiteralPath $exe)) { throw "No qoqdir.exe in $from." }
     } else {
         Copy-Item -LiteralPath $from $exe -Force
     }
