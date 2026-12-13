@@ -231,7 +231,10 @@ function HelpBox([string]$arg) {   # starts the copy as a shortcut would, with n
   if (-not $p) { return @{ Shown = $false; Code = 'none: it did not run' } }
   [void]$p.Handle   # opened while it runs, so that its exit code can be read after it ends
   $r = CloseBox $p
-  [void]$p.WaitForExit(5000)
+  if (-not $p.WaitForExit(5000)) {   # left running, it would hold the exe and its folder against the next run
+    $p.Kill(); [void]$p.WaitForExit(5000)
+    return $r + @{ Code = 'none: it did not end, and was ended' }
+  }
   $r + @{ Code = $p.ExitCode }
 }
 
@@ -303,9 +306,11 @@ Check ($r.Shown -and $r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x')
 # allow (a busy PC is slower). Not this copy's first start: a virus scanner reads a new exe first.
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $p = StartQuiet $copy '--tab=C:\Users\Public'
-$shownMs = WaitFor { $p.Refresh(); if ($p.HasExited -or $p.MainWindowHandle -ne [IntPtr]::Zero) { $clock.ElapsedMilliseconds } } 5000
+# One that stops instead shows no window: that is no time.
+$shownMs = WaitFor { $p.Refresh(); if ($p.HasExited) { 'none: it stopped' } elseif ($p.MainWindowHandle -ne [IntPtr]::Zero) { $clock.ElapsedMilliseconds } } 5000
 CloseIt $p
-Check ($shownMs -and $shownMs -lt 2000) "its window shows up within 2 s of the start, twice the 1 s it should take ($shownMs ms)"
+$took = if ($shownMs -is [long]) { "$shownMs ms" } else { "$shownMs" }
+Check ($shownMs -is [long] -and $shownMs -lt 2000) "its window shows up within 2 s of the start, twice the 1 s it should take ($took)"
 # A damaged qoqdir.ini: a number far off any screen gives the default (x + width must not overflow and stop it), 0
 # for X, and the rest is taken as saved. A column width below zero, or of zero (what a window closed in icons once
 # saved), gives that column's default too (5.11): the Name column (the list's first, control 108) is 320 wide at
