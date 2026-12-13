@@ -177,8 +177,8 @@ int main(int argc, char** argv) {
     CHECK_EQ(normalizePath(L"C:\\a\\..\\b"), L"C:\\b");
     CHECK_EQ(normalizePath(L"This PC"), L"");
     CHECK_EQ(normalizePath(L"   "), L"");
-    wchar_t cwd[MAX_PATH];
-    GetCurrentDirectoryW(MAX_PATH, cwd);
+    std::wstring cwd(GetCurrentDirectoryW(0, nullptr), L'\0');   // as long as it is, past MAX_PATH too
+    cwd.resize(GetCurrentDirectoryW(DWORD(cwd.size()), cwd.data()));
     CHECK_EQ(resolveArgument(L"."), normalizePath(cwd));   // "qoqdir ." from a terminal
     CHECK_EQ(resolveArgument(L"C:\\Windows\\"), L"C:\\Windows");
     CHECK_EQ(resolveArgument(L"C:"), L"C:\\");   // a drive alone is its root, as in Explorer
@@ -304,10 +304,12 @@ int main(int argc, char** argv) {
         CHECK(parseCommandLine({L"-h"}).help && parseCommandLine({L"-?"}).help);
         CHECK(parseCommandLine({L"--selftest"}).selfTest);
         CHECK_EQ(parseCommandLine({L"-x"}).error, L"Unknown option: -x");
-        // A network folder comes out as itself, and a name that starts with "-" is a folder too.
-        CHECK_EQ(parseCommandLine({L"--tab=\\\\nas\\share\\"}).folders.at(0), L"\\\\nas\\share");
+        // A network folder comes out as itself, and a name that starts with "-" is a folder too. No folder fails the
+        // check, not the run.
+        auto first = [](const CommandLine& line) { return line.folders.empty() ? std::wstring() : line.folders[0]; };
+        CHECK_EQ(first(parseCommandLine({L"--tab=\\\\nas\\share\\"})), L"\\\\nas\\share");
         // cmd turns `qoqdir "C:\"` into the argument C:" (trailing quote): cleaned to the drive root, not C:'s cwd.
-        CHECK_EQ(parseCommandLine({L"C:\""}).folders.at(0), L"C:\\");
+        CHECK_EQ(first(parseCommandLine({L"C:\""})), L"C:\\");
         CommandLine dash = parseCommandLine({L"--tab=-h"});
         CHECK(dash.error.empty() && !dash.help && dash.folders.size() == 1 && dash.folders[0].ends_with(L"\\-h"));
         // A trailing backslash is the same folder (one tab), and -t= takes a name starting with "-" as a folder too.
@@ -602,8 +604,9 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"7z a backup.7z %F"),
                  L"7z a backup.7z \"D:\\my work\\a b.txt\" \"D:\\my work\\c.mp4\" \"D:\\my work\\-x\"");
         CHECK_EQ(runs(L"tool %N --all"), L"tool \"a b.txt\" c.mp4 .\\-x --all");
-        CHECK(commandLineWords(fillCodes(L"tool %F", dir, three, home).runs[0]) ==
-              (std::vector<std::wstring>{L"tool", L"D:\\my work\\a b.txt", L"D:\\my work\\c.mp4", L"D:\\my work\\-x"}));
+        Filled all = fillCodes(L"tool %F", dir, three, home);
+        const std::vector<std::wstring> allWords{L"tool", L"D:\\my work\\a b.txt", L"D:\\my work\\c.mp4", L"D:\\my work\\-x"};
+        CHECK(!all.runs.empty() && commandLineWords(all.runs[0]) == allWords);
         // %d needs no selection; %% is a percent sign; a code that a letter or digit follows is none, so that a
         // Windows variable that is not set stays as it is.
         CHECK_EQ(runs(L"tool %d", dir, {}), L"tool \"D:\\my work\"");
@@ -829,7 +832,7 @@ int main(int argc, char** argv) {
             std::wstring path = rng() % 4 ? L"C:" + any({L"\\a", L"\\b c", L"\\報", L"\\x1"}, 4) : L"C:\\";
             std::wstring name = L"n" + any({L"a", L"1", L"_", L"-", L"."}, 5);
             Filled f = fillCodes(L"prog.exe %f \"x %n y\" a%n_b --o=%d", path, {name}, L"C:\\Users\\me", CP_UTF8);
-            std::wstring run = f.runs.at(0);
+            std::wstring run = f.runs.empty() ? std::wstring() : f.runs[0];
             std::vector<std::wstring> want = {L"prog.exe", joinPath(path, name), L"x " + name + L" y", L"a" + name + L"_b",
                                               L"--o=" + path};
             if (split.empty() && (!f.error.empty() || commandLineWords(run) != want)) split = f.error.empty() ? run : f.error;
