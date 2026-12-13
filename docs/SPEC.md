@@ -422,8 +422,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     (`Mr. Smith` is a program name). With several words, if the first word names
     something (a PATH program, a document), it is that and the rest are its
     arguments (`notepad my notes.txt`). Only otherwise is the whole line one
-    name in the folder (`my notes.txt`), and never one containing `\` or `/`
-    (Windows would run a `tool sub\x.exe` from a folder `tool sub`). A PATH
+    name in the folder (`my notes.txt`), and never one containing `\` or `/`,
+    in quotes too (Windows would run a `tool sub\x.exe` from a folder
+    `tool sub`). A PATH
     program that doesn't start ends it there (`regedit import.reg` opens no file
     of that name). A web address is one, blanks and all. A folder in the current
     folder, or a shortcut to one, is never a command's name, first word or whole
@@ -1630,7 +1631,8 @@ expected result:
     character that doesn't show.
     With the test folder on the PATH: the copy's name followed by a word holding
     a folder runs the copy with that word, not a copy in a folder named after
-    the line's first words; a word with a lone surrogate goes as typed; a PATH
+    the line's first words, nor that one when the line is typed in quotes
+    ("Can't find"); a word with a lone surrogate goes as typed; a PATH
     program that doesn't start opens no shortcut the whole line names; on This
     PC it runs in the home folder. When another tab comes up while a notes line
     asks, the line continues from where it was taken: the copy runs in the test

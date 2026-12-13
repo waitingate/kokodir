@@ -663,6 +663,8 @@ bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workD
         if (program && run(program, command.c_str() + space + 1)) return true;
         // A program found by its name that did not start (a no to Windows' question for it) ends it there too.
         if ((program && *program != first) || command.find_first_of(L"\\/") != std::wstring::npos) return false;
+    } else if (quoted && !PathIsURLW(command.c_str()) && command.find_first_of(L"\\/") != std::wstring::npos) {
+        return false;   // in quotes all of it is one name, and the same holds: Windows would add .exe there too
     }
     return run(commandProgram(command), nullptr);
 }

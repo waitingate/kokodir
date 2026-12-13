@@ -7148,6 +7148,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             goTo(probe + L" sub\\qoqdir-probe");
         },
         [=] { return fileText(said).ends_with(" sub\\qoqdir-probe") && !exists(decoy + L".said"); }, 20000);
+    // In quotes the line is one name, and still never one with a folder in it: Windows would add .exe there too.
+    add(L"...nor, typed in quotes, a program that line names in a folder there (5.3)",
+        [=, this] {
+            DeleteFileW((decoy + L".said").c_str());
+            setMessage(L"");
+            goTo(L'"' + probe + L" sub\\qoqdir-probe\"");
+        },
+        [=, this] {
+            return commandsDone_ == commands_ && message().starts_with(L"Can't find") && !exists(decoy + L".said");
+        });
     add(L"(remove that folder)",
         [=, this] {
             deleteTree(decoyDir);
