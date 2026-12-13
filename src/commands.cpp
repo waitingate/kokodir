@@ -67,11 +67,6 @@ void App::goToTyped(bool notes) {
     // program Qoqdir's own working folder, System32 (5.3).
     std::wstring dir = terminalFolder();
     if (refused(dir)) return stop();   // the program would start in another folder (5.4)
-    if (std::vector<std::wstring> words = commandLineWords(fill.runs[0]);
-        dir.starts_with(L"\\\\") && !words.empty() && leavesNetworkFolder(words[0])) {
-        warn(L"Not run: " + leafName(words[0]) + L" can't start in a network folder");
-        return stop();
-    }
     // A line of the notes was not typed just now: not without a yes. Nor one that runs more than 15 times, or works on
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();
@@ -83,7 +78,7 @@ void App::goToTyped(bool notes) {
                   plain = fill.plain, hold = holdProcess()] {
         Ran ran = Ran::yes;   // each in turn, until one does not start
         for (size_t i = 0; i < runs.size() && ran == Ran::yes; ++i)
-            ran = used ? runFilled(wnd, runs[i], dir, plain) : runCommand(wnd, runs[i], dir) ? Ran::yes : Ran::no;
+            ran = used ? runFilled(wnd, runs[i], dir, plain) : runCommand(wnd, runs[i], dir);
         post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, ran, text}));
     });
 }

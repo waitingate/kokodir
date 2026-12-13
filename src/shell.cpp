@@ -638,7 +638,15 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
     return std::nullopt;
 }
 
-bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir) {
+namespace {
+// A program found that cmd runs, or WSL, can't stay in a network folder: it would go on in another, where the names it
+// is given are other files (5.3). Asked once the program is found: "npm" or "code" is a .cmd on the PATH.
+bool leavesShare(const std::wstring& program, const std::wstring& workDir) {
+    return workDir.starts_with(L"\\\\") && leavesNetworkFolder(program);
+}
+}  // namespace
+
+Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir) {
     // Blanks around what was typed are no part of it, and nor is one pair of quotes around all of it, as around a
     // path. Quotes anywhere else stay: commandProgram finds such a name nowhere.
     std::wstring_view all = trimmed(typed, L" \t");
@@ -649,8 +657,9 @@ bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workD
     auto run = [&](std::optional<std::wstring> file, const wchar_t* args) {
         // A program name on neither PATH nor App Paths is never run from the folder (5.3), nor is a folder there or a
         // shortcut to one, which Windows would open in Explorer (4.4).
-        if (!file || namesFolder(workDir, *file)) return false;
-        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir);
+        if (!file || namesFolder(workDir, *file)) return Ran::no;
+        if (leavesShare(*file, workDir)) return Ran::network;
+        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir) ? Ran::yes : Ran::no;
     };
     // "notepad file.txt": a first word that names something is that, with the rest as its arguments: a program on the
     // PATH, or a document that opens. Only else is all of the line one name in the folder shown ("my notes.txt",
@@ -660,11 +669,11 @@ bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workD
     if (space != std::wstring::npos && !quoted && !PathIsURLW(command.c_str())) {
         std::wstring first = command.substr(0, space);
         std::optional<std::wstring> program = commandProgram(first);
-        if (program && run(program, command.c_str() + space + 1)) return true;
+        if (Ran ran = program ? run(program, command.c_str() + space + 1) : Ran::no; ran != Ran::no) return ran;
         // A program found by its name that did not start (a no to Windows' question for it) ends it there too.
-        if ((program && *program != first) || command.find_first_of(L"\\/") != std::wstring::npos) return false;
+        if ((program && *program != first) || command.find_first_of(L"\\/") != std::wstring::npos) return Ran::no;
     } else if (quoted && !PathIsURLW(command.c_str()) && command.find_first_of(L"\\/") != std::wstring::npos) {
-        return false;   // in quotes all of it is one name, and the same holds: Windows would add .exe there too
+        return Ran::no;   // in quotes all of it is one name, and the same holds: Windows would add .exe there too
     }
     return run(commandProgram(command), nullptr);
 }
@@ -677,6 +686,7 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     size_t space = quoted && end != line.npos ? line.find(L' ', end) : end;
     std::optional<std::wstring> program = commandProgram(quoted ? line.substr(1, end - 1) : line.substr(0, end));
     if (!program || namesFolder(workDir, *program)) return Ran::no;   // as in runCommand (4.4, 5.3)
+    if (leavesShare(*program, workDir)) return Ran::network;
     if (plain < shellOf(*program)) return Ran::shell;
     const wchar_t* args = space == line.npos ? nullptr : line.c_str() + space + 1;
     const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();

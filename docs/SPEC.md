@@ -415,12 +415,12 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     `notepad file.txt`, a web address), in the current folder, with
     `%VARIABLES%` expanded. On This PC, or while the tab's folder isn't shown,
     it runs in the home folder (Windows would give it System32). If it can't
-    run: `Can't find "<text>"` and a beep. A line for cmd (or a .bat or .cmd
-    file it runs), wsl, or WSL's bash (System32's, which comes first on the
-    PATH) doesn't run in a network folder (`\\server\share`): cmd would go on
-    in C:\Windows and WSL in a folder of its own, the names it was given
-    meaning files there ("Not run: cmd can't start in a network folder"). Git's
-    bash takes a network folder as it is.
+    run: `Can't find "<text>"` and a beep. A line whose program, as found on
+    the PATH, is cmd, a .bat or .cmd file (`npm` is one), wsl or WSL's bash
+    (System32's) doesn't run in a network folder (`\\server\share`): cmd would
+    go on in C:\Windows and WSL in a folder of its own, the names it was given
+    meaning files there ("Not run: cmd and WSL can't start in a network
+    folder"). Git's bash takes a network folder as it is.
     While a tab switch is reading the tab's folder, Enter on anything but a
     full path or `..` waits until the folder is shown (until then a subfolder's
     name can't be told from a program's), then continues. It is dropped by
@@ -1667,7 +1667,9 @@ expected result:
     that is the program's path asks before it's opened; Yes with "Don't ask
     again" opens it and the next line runs without asking, but not one with a
     character that doesn't show.
-    With the test folder on the PATH: the copy's name followed by a word holding
+    With the test folder on the PATH: a line for cmd, or for a .cmd file there
+    by its name, isn't run in a network folder, nothing asked of the share; the
+    copy's name followed by a word holding
     a folder runs the copy with that word, not a copy in a folder named after
     the line's first words, nor that one when the line is typed in quotes
     ("Can't find"); a word with a lone surrogate goes as typed; a PATH

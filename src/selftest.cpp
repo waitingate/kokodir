@@ -6915,20 +6915,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             DeleteFileW(said.c_str());
             std::wstring name = kProbe;
             for (const std::wstring& typed : {name + L" ", name + L".", name + L" .", L'"' + name + L'"'})
-                *strayRan = runCommand(wnd_, typed, dir) || *strayRan;
+                *strayRan = (runCommand(wnd_, typed, dir) == Ran::yes) || *strayRan;
         },
         [=, this] { return !*strayRan && fileText(said).empty(); });
     // A shortcut to that program is a document, and one that opens with no window to show.
     add(L"a document's name of two words, typed with a space after it, still opens (5.3)",
         [=, this] {
             makeShortcut(path(L"my probe.lnk"), path(kProbe));
-            *strayRan = runCommand(wnd_, L"my probe.lnk ", dir);
+            *strayRan = (runCommand(wnd_, L"my probe.lnk ", dir) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
     add(L"...and in quotes, with blanks around them, as a path is taken (5.3)",
         [=, this] {
             DeleteFileW(said.c_str());
-            *strayRan = runCommand(wnd_, L" \"my probe.lnk\" ", dir);
+            *strayRan = (runCommand(wnd_, L" \"my probe.lnk\" ", dir) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
     // Its first word looks like a document's name, but there is none of that name: all of it is the name then.
@@ -6936,7 +6936,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             DeleteFileW(said.c_str());
             makeShortcut(path(L"v1.2 probe.lnk"), path(kProbe));
-            *strayRan = runCommand(wnd_, L"v1.2 probe.lnk", dir);
+            *strayRan = (runCommand(wnd_, L"v1.2 probe.lnk", dir) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
     removeListed(L"(remove that shortcut)", L"v1.2 probe.lnk");
@@ -6954,13 +6954,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a line whose first word names a folder there opens what all of it names, not that folder (4.4)",
         [=, this] {
             DeleteFileW(said.c_str());
-            *strayRan = runCommand(wnd_, L"v1.2 probe.lnk", named);
+            *strayRan = (runCommand(wnd_, L"v1.2 probe.lnk", named) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
     add(L"a folder there, or a shortcut there to one, is never run by its name, alone or with arguments (4.4)",
         [=, this] {
-            *strayRan = runCommand(wnd_, L"v1.2", named) || runCommand(wnd_, L"v1.2.lnk", named) ||
-                        runCommand(wnd_, L"v1.2.lnk x", named) || runFilled(wnd_, L"v1.2 x", named, 2) != Ran::no;
+            *strayRan = runCommand(wnd_, L"v1.2", named) != Ran::no || runCommand(wnd_, L"v1.2.lnk", named) != Ran::no ||
+                        runCommand(wnd_, L"v1.2.lnk x", named) != Ran::no || runFilled(wnd_, L"v1.2 x", named, 2) != Ran::no;
         },
         [=, this] { return !*strayRan; });
     add(L"(remove that folder)", [=] { deleteTree(named); },
@@ -6974,7 +6974,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             DeleteFileW(said.c_str());
             std::wstring url = L"file:///" + path(L"my probe.lnk");
             std::replace(url.begin(), url.end(), L'\\', L'/');
-            *strayRan = runCommand(wnd_, url, dir);
+            *strayRan = (runCommand(wnd_, url, dir) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
     // A line of the notes asks before it runs a command or opens a file (5.12). A test answers in the user's place:
@@ -7091,6 +7091,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
         },
         [=] { return commandProgram(probe).has_value(); });
+    // cmd, and a .cmd file it runs found on the PATH by its name ("npm"), can't stay in a network folder: refused once
+    // found, before anything is asked of the share (5.3). Nothing answers at 192.0.2.1.
+    auto onShare = std::make_shared<std::pair<Ran, Ran>>(Ran::yes, Ran::yes);
+    add(L"a line for cmd, or for a .cmd file found on the PATH by its name, is not run in a network folder (5.3)",
+        [=, this] {
+            writeFile(path(L"qoqdir-tool.cmd"), "@rem");
+            const std::wstring share = L"\\\\192.0.2.1\\share";
+            ULONGLONG refusedAt = GetTickCount64();
+            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, 2), runCommand(wnd_, L"cmd /c rem x", share)};
+            selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - refusedAt) + L" ms";
+            DeleteFileW(path(L"qoqdir-tool.cmd").c_str());
+        },
+        [=, this] {
+            return onShare->first == Ran::network && onShare->second == Ran::network && idle() &&
+                   !listed(L"qoqdir-tool.cmd");
+        });
     // A command's codes (5.12), filled in with the list's selection: here files with a blank, a "-" and an "&" in their
     // names, and 16 in all. The probe writes a row for each start while its .runs file is there (launchProbe).
     const std::wstring runs = path(kProbe) + L".runs";
@@ -7266,7 +7282,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             writeFile(path(L"bad.exe"));   // "x": found by its name, and Windows starts nothing of it
             makeShortcut(path(L"bad.exe probe.lnk"), path(kProbe));
             DeleteFileW(said.c_str());
-            *strayRan = runCommand(wnd_, L"bad.exe probe.lnk", dir);
+            *strayRan = (runCommand(wnd_, L"bad.exe probe.lnk", dir) == Ran::yes);
         },
         [=, this] { return !*strayRan && fileText(said).empty(); });
     removeListed(L"(remove that program)", L"bad.exe");

@@ -410,11 +410,9 @@ bool leavesNetworkFolder(const std::wstring& program) {
     if (ext == L".exe") name.resize(name.size() - 4);
     if (name == L"cmd" || name == L"wsl") return true;
     if (name != L"bash") return false;
-    // WSL's bash is System32's, found there before any other on the PATH; Git's takes a network folder as it is.
-    wchar_t sys[MAX_PATH] = {};
-    std::wstring wsl = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe");
-    return slash == std::wstring::npos ? GetFileAttributesW(wsl.c_str()) != INVALID_FILE_ATTRIBUTES
-                                       : samePath(program, wsl);
+    wchar_t sys[MAX_PATH] = {};   // WSL's bash is System32's; Git's takes a network folder as it is
+    return slash != std::wstring::npos &&
+           samePath(program, joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe"));
 }
 
 int shellOf(const std::wstring& program) {

@@ -84,9 +84,9 @@ Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::v
 // PowerShell, Windows Terminal, a .bat, .cmd or .ps1 file), 2 one that does not (bash, sh, wsl). A value less plain
 // than that is not for it (Filled::plain).
 int shellOf(const std::wstring& program);
-// Whether the program can't stay in a network folder it is started in: cmd (and a .bat or .cmd file it runs) goes on in
-// C:\Windows, wsl and WSL's bash in a folder of their own, where the names they are given are other files. Git's bash
-// takes one as it is: a bare "bash" is WSL's only where System32 has one, as it comes first on the PATH.
+// Whether the program, as found on the PATH, can't stay in a network folder it is started in: cmd (and a .bat or .cmd
+// file it runs) goes on in C:\Windows, wsl and WSL's bash (System32's) in a folder of their own, where the names they
+// are given are other files. Git's bash takes one as it is.
 bool leavesNetworkFolder(const std::wstring& program);
 // Whether a program that reads its command line in a code page (CP_ACP: the system's) gets the character as itself.
 // Windows hands it the nearest one there is, which for a full-width quote is a plain one, and in Japan a backslash for

@@ -685,11 +685,9 @@ int main(int argc, char** argv) {
         // Which can't stay in a network folder: cmd and what it runs, wsl, and WSL's bash, which is System32's.
         wchar_t sys[MAX_PATH] = {};
         std::wstring wslBash = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe");
-        bool hasWslBash = GetFileAttributesW(wslBash.c_str()) != INVALID_FILE_ATTRIBUTES;
         CHECK(leavesNetworkFolder(L"cmd") && leavesNetworkFolder(L"C:\\Windows\\System32\\CMD.EXE") &&
-              leavesNetworkFolder(L"D:\\x\\build.bat") && leavesNetworkFolder(L"run.CMD") &&
-              leavesNetworkFolder(L"wsl") && leavesNetworkFolder(L"WSL.exe") && leavesNetworkFolder(wslBash) &&
-              leavesNetworkFolder(L"bash") == hasWslBash && leavesNetworkFolder(L"bash.exe") == hasWslBash);
+              leavesNetworkFolder(L"D:\\x\\build.bat") && leavesNetworkFolder(L"C:\\nodejs\\npm.CMD") &&
+              leavesNetworkFolder(L"wsl") && leavesNetworkFolder(L"WSL.exe") && leavesNetworkFolder(wslBash));
         CHECK(!leavesNetworkFolder(L"powershell") && !leavesNetworkFolder(L"wt") && !leavesNetworkFolder(L"cmdx.exe") &&
               !leavesNetworkFolder(L"C:\\cmd\\notepad.exe") && !leavesNetworkFolder(L"sh") &&
               !leavesNetworkFolder(L"C:\\Program Files\\Git\\usr\\bin\\bash.exe") && !leavesNetworkFolder(L""));

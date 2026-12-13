@@ -822,8 +822,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         if (c->seq != commands_) return 0;   // one typed since decides what the address bar shows
         bool untouched = windowText(address_) == c->text;
         if (c->ran != Ran::yes) {
-            warn(c->ran == Ran::shell ? L"Not run: a shell gets only plain names from a code"
-                                      : L"Can't find \"" + c->text + L"\"");
+            warn(c->ran == Ran::shell     ? L"Not run: a shell gets only plain names from a code"
+                 : c->ran == Ran::network ? L"Not run: cmd and WSL can't start in a network folder"
+                                          : L"Can't find \"" + c->text + L"\"");
             // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
             // on the PATH that doesn't answer makes the reply late.
             if (untouched && GetFocus() == address_) focusEdit(address_);

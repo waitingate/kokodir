@@ -89,11 +89,13 @@ bool startProgram(HWND owner, const std::wstring& lnk);
 // Explorer on the folder, or Windows Search scoped to it: what Qoqdir leaves to Explorer (thumbnails, searching
 // inside subfolders).
 void openInExplorer(HWND owner, const std::wstring& dir, bool search);
-bool runCommand(HWND owner, const std::wstring& command, const std::wstring& workDir);
+// How a typed command went: not started, started, refused as a shell given values less plain than it takes, or as cmd
+// or WSL in a network folder, which they can't stay in (5.3).
+enum class Ran { no, yes, shell, network };
+Ran runCommand(HWND owner, const std::wstring& command, const std::wstring& workDir);
 // The same for a line with codes filled in (5.12): its first word is the program and the rest its arguments, whatever
 // all of it could be the name of. A shell is not started on values less plain than it takes (shellOf; `plain` is
 // Filled's).
-enum class Ran { no, yes, shell };
 Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain);
 // What Ctrl+` starts in a folder (5.3): Windows Terminal ("wt -d ."), found as a typed name is, or else cmd. Finding
 // it reads the PATH, so both run on a worker.
