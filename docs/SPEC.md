@@ -977,8 +977,10 @@ is on a monitor.
 
   A code followed by a letter or digit is not a code, so an unset Windows
   variable (`%NVM_HOME%`) stays as typed: `%b_small.mp4` has one, `%bsmall`
-  has none. A name starting with `-` gets `.\` in front, so no program takes it
-  for an option. With nothing selected, a line with a selection code runs
+  has none. A name starting with anything but a letter, a digit, `.` or `_`
+  gets `.\` in front, so no program takes it for an option or a command
+  (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads as its
+  arguments). With nothing selected, a line with a selection code runs
   nothing ("%f needs a selected item"); with no folder shown (This PC, a tab
   not available) no code is filled in ("%d needs a folder shown").
   - The first word is the program, as typed: a code in it stops the line ("The
@@ -1156,7 +1158,9 @@ At least these, with concrete examples:
 - PowerShell's input line (`PS C:\> `) told apart from a script's question
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and
-  never taken as an option, `%b` of a name that's all extension, `%%`, a code
+  never taken as an option or a command (`-`, `+`, `@`, `~` first; not a letter
+  in any script, a digit, `.` or `_`), `%b` of a name that's all extension,
+  `%%`, a code
   followed by a letter; a value with a blank in quotes, a backslash before a
   closing quote doubled, every word coming back whole (random folders and
   names too); nothing selected, This PC, `%F` inside a word, a code in the

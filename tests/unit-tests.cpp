@@ -600,6 +600,10 @@ int main(int argc, char** argv) {
                  L"ffmpeg -i \"D:\\my work\\-x\" \"D:\\my work\\out.mp4\"");
         CHECK_EQ(runs(L"ffmpeg -i %n %b.mkv"),
                  L"ffmpeg -i \"a b.txt\" \"a b.mkv\"|ffmpeg -i c.mp4 c.mkv|ffmpeg -i .\\-x .\\-x.mkv");
+        // Nor a name another sign starts: nvim runs "+!cmd" as a command, gcc reads "@file" as its arguments. A letter
+        // in any script, a digit, "." and "_" start names that stay as they are.
+        CHECK_EQ(runs(L"tool %N", dir, {L"+!calc", L"@x", L"~y", L"資料.txt", L"_a", L".gitignore", L"7z"}),
+                 L"tool .\\+!calc .\\@x .\\~y 資料.txt _a .gitignore 7z");
         // %F and %N: one run, each item a word of its own.
         CHECK_EQ(runs(L"7z a backup.7z %F"),
                  L"7z a backup.7z \"D:\\my work\\a b.txt\" \"D:\\my work\\c.mp4\" \"D:\\my work\\-x\"");

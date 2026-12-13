@@ -489,15 +489,17 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     if (first && dir.empty()) f.error = name + L" needs a folder shown";
     else if (selected && names.empty()) f.error = std::wstring(L"%") + selected + L" needs a selected item";
     if (!f.error.empty()) return f;
-    // A selected item as a code gives it: its path, its name relative to the folder shown (where the line runs) and
-    // never taken for an option, or that name without its extension.
+    // A selected item as a code gives it: its path, its name relative to the folder shown (where the line runs), or
+    // that name without its extension. A name is never taken for an option or a command: one that starts with anything
+    // but a letter, a digit, "." or "_" gets ".\" in front ("-x", "+!cmd" to nvim, "@file" to gcc).
     auto value = [&](wchar_t code, size_t i) {
         if (code == L'd') return dir;
         const std::wstring& item = names[i];
         if (code == L'f' || code == L'F') return joinPath(dir, item);
         size_t stem = item.size() - wcslen(extPtr(item));   // ".gitignore" is all name
         std::wstring given = code == L'b' && stem ? item.substr(0, stem) : item;
-        return given.starts_with(L'-') ? L".\\" + given : given;
+        bool plain = given.empty() || IsCharAlphaNumericW(given[0]) || given[0] == L'.' || given[0] == L'_';
+        return plain ? given : L".\\" + given;
     };
     // A value's checks: how plain it is to a shell, and whether an older program would get a character of it as another
     // (a full-width quote as a plain one: the word would end there). A quote itself, which only a server could put in a
