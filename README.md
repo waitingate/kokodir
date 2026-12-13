@@ -4,6 +4,10 @@ A small file explorer for Windows 10 and 11: tabs, a folder tree, a detail
 list. One portable exe of about 400 KB, C++ and plain Win32, no installer, no
 network code.
 
+Download: `qoqdir-<version>.zip` from [Releases](../../releases), for Windows
+10 and 11, x64. The exe isn't signed, so see [Download](#download) for the
+first start.
+
 ![The Qoqdir window: tabs, a folder tree with bookmarks and the notes under it, and the file list with two files selected](docs/screenshot.png)
 
 ## Why
@@ -67,10 +71,11 @@ The layout (tabs, tree, fast detail list) is borrowed from CubicExplorer.
 - Pick files in several folders, then move or copy them all at once.
 - Changes from other programs show up within about half a second.
 - Everything it writes stays next to the exe, so it runs from a USB stick.
-  Nothing in the registry or AppData.
 
-Speed, on a normal laptop with an SSD: a folder of 10,000 files loads in under
-0.1 s; System32 is on screen 0.1 to 0.2 s after start, using about 30 MB.
+Speed, measured with [scripts/bench.ps1](scripts/bench.ps1) on a laptop with an
+Intel Core i5-1035G1, 8 GB and an NVMe SSD, Windows 11, 2026-12-14: from the
+start to a folder of 3,000 files on screen 0.20 s, and 0.20 s for 30,000
+files, the window then using 33 MB.
 
 Not included, on purpose: thumbnails, previews, search across subfolders, dark
 mode, archives, dual panes, plugins. The right-click menu has Open in Explorer
@@ -200,16 +205,24 @@ move, Alt for shortcuts. The current tab's × or a middle-click closes a tab,
 and a tab's right-click menu has Duplicate tab and Close other tabs. "…" at the
 toolbar's right end lists what has no button, with its key.
 
-## Files
+## Files and privacy
 
-Next to `qoqdir.exe`: `qoqdir.ini` (window and view settings, never paths but
-Home), `qoqdir-notes.txt` and the `Bookmarks` folder. If it crashes or hangs,
-it writes `%TEMP%\qoqdir-crash.log`.
+- Next to `qoqdir.exe`: `qoqdir.ini` (window and view settings, never paths
+  but Home), `qoqdir-notes.txt` and the `Bookmarks` folder. Nothing goes to the
+  registry or AppData.
+- No network code: Qoqdir itself never connects to the internet, checks for
+  updates or sends anything. Network folders are read through Windows, as
+  Explorer reads them.
+- If it crashes or hangs, it writes `%TEMP%\qoqdir-crash.log`, which stays on
+  your PC. It holds the time, the version and where in the code it stopped
+  (module names and offsets), nothing about your files.
+- A notes line asks before it runs a command or opens a file (see
+  [Notes](#notes)).
 
 ## Bugs
 
 Open an issue with the last line of `%TEMP%\qoqdir-crash.log` (it has the
-version) and your Windows version.
+version) and your Windows version. Read the line before you post it.
 
 ## Build
 
