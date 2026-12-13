@@ -670,8 +670,12 @@ bool runCommand(HWND owner, const std::wstring& typed, const std::wstring& workD
 }
 
 Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain) {
-    size_t space = line.find(L' ');   // fillCodes puts one between the words
-    std::optional<std::wstring> program = commandProgram(line.substr(0, space));
+    // The program is the first word, up to a blank or all that one pair of quotes holds ("my tool"); fillCodes puts one
+    // blank between the words, and a pair round every word with a blank.
+    bool quoted = line.starts_with(L'"');
+    size_t end = quoted ? line.find(L'"', 1) : line.find(L' ');
+    size_t space = quoted && end != line.npos ? line.find(L' ', end) : end;
+    std::optional<std::wstring> program = commandProgram(quoted ? line.substr(1, end - 1) : line.substr(0, end));
     if (!program || namesFolder(workDir, *program)) return Ran::no;   // as in runCommand (4.4, 5.3)
     if (plain < shellOf(*program)) return Ran::shell;
     const wchar_t* args = space == line.npos ? nullptr : line.c_str() + space + 1;

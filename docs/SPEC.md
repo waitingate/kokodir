@@ -1670,7 +1670,8 @@ expected result:
     typed too, and with No runs nothing and stays in the address bar, selected;
     typed with U+202E it isn't run, and the status bar doesn't mention the
     notes; with nothing selected, `%b` runs nothing and says why; cmd isn't
-    given the name with the `&`. Run this line on the notes' menu goes to the
+    given the name with the `&`; a copy whose name has a blank, typed in quotes
+    (`"qoqdir probe" %n`), runs. Run this line on the notes' menu goes to the
     folder on the caret's line.
     A copy that faults inside a DLL, in its window procedure, logs exception
     0xC0000005 outside the exe. A DLL loaded by name is never taken from next to

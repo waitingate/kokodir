@@ -48,6 +48,7 @@ struct App::SelfTest {
 namespace {
 
 constexpr wchar_t kProbe[] = L"qoqdir-probe.exe";   // this exe under another name is what a step starts (launchProbe)
+constexpr wchar_t kSpacedProbe[] = L"qoqdir probe.exe";   // the same, for a program name with a blank in it
 
 std::wstring testRoot() {
     wchar_t temp[MAX_PATH] = {};
@@ -386,7 +387,7 @@ std::wstring App::prepareSelfTest() {
 // with its crash log in the folder it was started in (4.10).
 bool App::launchProbe() {
     std::wstring exe = exePath();
-    if (leafName(exe) != kProbe) return false;
+    if (leafName(exe) != kProbe && leafName(exe) != kSpacedProbe) return false;
     wchar_t folder[MAX_PATH] = {};
     GetCurrentDirectoryW(MAX_PATH, folder);
     std::wstring line = GetCommandLineW();
@@ -7171,13 +7172,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return commandsDone_ == commands_ && asked->size() == 1 &&
                    message() == L"Not run: a shell gets only plain names from a code";
         });
+    // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
+    const std::wstring spaced = path(kSpacedProbe);
+    add(L"a typed line with a code runs a program on the PATH whose name has a blank, given in quotes (5.12)",
+        [=, this] {
+            CopyFileW(path(kProbe).c_str(), spaced.c_str(), FALSE);
+            list_.select({codeA}, codeA);
+            notesHold(L"", 1);
+            goTo(L"\"qoqdir probe\" %n");
+        },
+        [=] { return !fileText(spaced + L".said").empty(); }, 20000);
     add(L"(those files gone)",
         [=, this] {
             for (const std::wstring& name : sixteen) DeleteFileW(path(name).c_str());
+            for (const std::wstring& file : {spaced, spaced + L".said"}) DeleteFileW(file.c_str());
             DeleteFileW(runs.c_str());
             refresh();
         },
-        [=, this] { return idle() && !listed(codeA) && !listed(L"code 16.txt") && !exists(runs); });
+        [=, this] {
+            DeleteFileW(spaced.c_str());   // again, while the program that ran from it is still going
+            return idle() && !listed(codeA) && !listed(L"code 16.txt") && !exists(runs) && !exists(spaced);
+        });
     // A typed line whose later word holds a folder: Windows would take all of it as a file's name in the folder shown,
     // and add .exe ("qoqdir-probe.exe sub\qoqdir-probe" is "<folder>\qoqdir-probe.exe sub\qoqdir-probe.exe").
     const std::wstring decoyDir = path(probe + L" sub"), decoy = joinPath(decoyDir, kProbe);
