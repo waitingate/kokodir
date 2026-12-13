@@ -27,8 +27,8 @@ Priorities, in order:
 
 - Keep it small. One clear mechanism beats several special cases. If a rule here
   would take a lot of code, look for a simpler rule first.
-- No features that aren't in this document (no themes, plugins, previews,
-  search indexes, tabs that come back by themselves).
+- No features that aren't in this document (section 6 lists what is left out
+  on purpose).
 - Let Windows do the file work. Copy, move, delete, rename, paste, context
   menus, Properties, Open With, icons and type names all come from the Windows
   shell, so they behave exactly as in Explorer: progress windows, conflict
@@ -64,13 +64,9 @@ Priorities, in order:
   far as Windows allows (its long-path setting is off by default, and Explorer
   can't open such folders either).
 
-### 3.1 Notes from two earlier builds
-Qoqdir was first built twice, in C++ and in Rust, with the same features and
-tests, both kept level until 1 December 2026. Since then only the C++ version
-is kept (the Rust one was also taken out of the git history). Where C++ misused
-memory, Rust stopped cleanly on the same bug, so the C++ build must stop loudly
-on such mistakes: GCC's library checks (`_GLIBCXX_ASSERTIONS`) and its signed
-overflow trap stay on.
+### 3.1 Runtime checks
+The build stops loudly on a memory mistake instead of running on: GCC's library
+checks (`_GLIBCXX_ASSERTIONS`) and its signed overflow trap stay on.
 
 ## 4. Behavior rules
 
@@ -89,11 +85,11 @@ What the user sees. Each rule must hold in every situation.
   folder isn't on one of this PC's own drives are accepted only once a worker
   has found that server answering. It's asked the first time the drag comes
   over; until it answers, or if it never does, the drop is refused; one its
-  server says isn't there is asked no more in that drag. In the
-  list the folder shown is asked first and a row after it, so a drag over a
-  share that is off asks it once, not once per row crossed. The folder's drop
-  target, which must answer a drag at once, is fetched on the window thread. A
-  shortcut on the network is never read for a drop (that waits on its server).
+  server says isn't there is asked no more in that drag. In the list the folder
+  shown is asked first and a row after it, so a drag over a share that is off
+  asks it once, not once per row crossed. The folder's drop target, which must
+  answer a drag at once, is fetched on the window thread. A shortcut on the
+  network is never read for a drop (that waits on its server).
 - Paste, Copy, Cut, the menus, Properties, a drag out and the end of a rename
   talk to the shell on the window thread. For a folder not on this PC's drives,
   a worker asks its server first, 1 s at most; if it's late, the status bar
@@ -168,9 +164,10 @@ What the user sees. Each rule must hold in every situation.
   short beep. The only dialogs are Windows' own for file operations the user
   started (progress, overwrite questions, confirming a permanent delete,
   Properties, Open With), the help (F1's keys and the command line's), and
-  three questions: before closing a window with four or more tabs (5.7), before
-  opening many files (5.4), and before a line of the notes runs a command or
-  opens a file (5.12).
+  these questions: before closing a window with four or more tabs (5.7), before
+  opening many files (5.4), before a line of the notes runs a command or opens
+  a file, and before any line runs more than 15 times or works on a whole drive
+  (5.12).
 - An unreachable place never brings up a Windows "can't access" window. For
   example, a shortcut to a folder on a server that is off gives the status
   message and is not handed to Windows.
@@ -302,20 +299,19 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
    Windows' icon font, as tall as the text; Refresh does what F5 does), the
    address bar (stretches), the filter box (120 pixels wide at 100% scaling),
    the view button, icons or details (5.4), and at the right end "…" (More).
-   More opens a menu of what has no button, for those who don't know the
-   keys: New tab, Reopen closed tab, Save tabs, Open saved tabs; New folder,
-   Copy as path, Open a terminal here; Hidden files, Folder tree, Notes, each
-   with a check while shown; Keyboard shortcuts. Each line shows its key and
-   does just what the key does, on the list. The buttons
-   are flat like Windows' toolbars: just the icon on the window's gray. Under
-   the mouse a button is GitHub's hover gray, RGB(239, 242, 245), in a frame of
-   its border gray, RGB(209, 217, 224), and pressed it is all the border gray
-   (a high-contrast theme keeps its own look). While empty, the filter box
-   shows a small pale funnel from the same icon font at its right end,
-   quieter than a word; typing hides it.
-   Home (and Alt+Home) opens the Home folder in this tab: the user folder,
-   unless another was chosen on the Home button's right-click menu. "Make this
-   folder Home" takes the folder shown (not This PC, nor a tab whose folder is
+   More opens a menu of what has no button, for those who don't know the keys:
+   New tab, Reopen closed tab, Save tabs, Open saved tabs; New folder, Copy as
+   path, Open a terminal here; Hidden files, Folder tree, Notes, each with a
+   check while shown; Keyboard shortcuts. Each line shows its key and does just
+   what the key does, on the list. The buttons are flat like Windows' toolbars:
+   just the icon on the window's gray. Under the mouse a button is GitHub's
+   hover gray, RGB(239, 242, 245), in a frame of its border gray, RGB(209, 217,
+   224), and pressed it is all the border gray (a high-contrast theme keeps its
+   own look). While empty, the filter box shows a small pale funnel from the
+   same icon font at its right end, quieter than a word; typing hides it. Home
+   (and Alt+Home) opens the Home folder in this tab: the user folder, unless
+   another was chosen on the Home button's right-click menu. "Make this folder
+   Home" takes the folder shown (not This PC, nor a tab whose folder is
    unavailable); "Reset Home to user folder" goes back (grayed out when it
    already is). The status bar says what Home is now. The choice is saved in
    `qoqdir.ini` at once (5.11); other windows open at the time keep their own
@@ -328,10 +324,10 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
 
 The window title is just the folder's name (`This PC` for This PC), as in
 Explorer; the window's icon says which program it is. Both show on the taskbar
-and in Alt+Tab, and when the tabs are in the title bar, only there.
-Back, Forward and Up are disabled when they can't do anything. Each of the seven
-buttons and the filter box has a tooltip with its name and key ("Back
-(Alt+Left)", "Filter (Ctrl+F)"), and screen readers read the same name.
+and in Alt+Tab, and when the tabs are in the title bar, only there. Back,
+Forward and Up are disabled when they can't do anything. Each of the seven
+buttons and the filter box has a tooltip with its name and key, if it has one
+("Back (Alt+Left)", "Filter (Ctrl+F)"), and screen readers read the same name.
 
 ### 5.2 Look
 - GitHub's light colours: the list, the tree and the notes are white, and
@@ -361,17 +357,17 @@ buttons and the filter box has a tooltip with its name and key ("Back
   the two names the bullet moves between, and the bar scrolls only as far as
   needed to show that tab whole. No other tab moves or is redrawn, so a fast
   wheel leaves the names readable.
-- Qoqdir draws its two tab bars (folders and notes) itself, in Explorer's
-  style; Windows' plain tabs drew the current one hardly whiter than the
-  others. The bar is a darker gray, RGB(230, 234, 239), and continues behind
-  "+". The other tabs sit on it with their names in GitHub's muted gray,
-  RGB(89, 99, 110), lighter than the current tab's black and still clear on
-  the bar. The current tab is outlined in GitHub's border gray,
-  RGB(209, 217, 224), and joined to what is below it, in that
-  colour: the toolbar's gray for folder tabs, the notes' white for note tabs.
-  Its name starts with a bullet ("•"), the way Windows' menus mark the chosen
-  option. A high-contrast theme's colours replace these. While files are
-  dragged over another tab, that tab shows as current, to show where they'll go.
+- Qoqdir draws its two tab bars (folders and notes) itself, in Explorer's style;
+  Windows' plain tabs drew the current one hardly whiter than the others. The
+  bar is a darker gray, RGB(230, 234, 239), and continues behind "+". The other
+  tabs sit on it with their names in GitHub's muted gray, RGB(89, 99, 110),
+  lighter than the current tab's black and still clear on the bar. The current
+  tab is outlined in GitHub's border gray, RGB(209, 217, 224), and joined to
+  what is below it, in that colour: the toolbar's gray for folder tabs, the
+  notes' white for note tabs. Its name starts with a bullet ("•"), the way
+  Windows' menus mark the chosen option. A high-contrast theme's colours replace
+  these. While files are dragged over another tab, that tab shows as current, to
+  show where they'll go.
 - Tab captions are folder names, left-aligned; long ones are cut with "…".
 - The list and tree use Explorer's visual style and the system font at the
   current DPI. Everything scales correctly when the window moves to a monitor
@@ -568,14 +564,14 @@ buttons and the filter box has a tooltip with its name and key ("Back
 - Files dropped on a tree folder are copied or moved there as Explorer would,
   asking as 5.8 says. On a bookmark to an existing folder they go into that
   folder (read from the shortcut alone). The node under the pointer lights up,
-  and a closed folder opens after about 0.7 s. Only folders take drops, on
-  this PC or, once their server has answered, on the network (4.1): not This
-  PC, a shortcut to a file or web page, a folder its server says isn't there,
-  or the files' own folder (4.8). Over a
-  node that refuses, the status bar says why ("Only a folder takes a drop",
-  "The files come from there", "A folder can't go into itself"). Over one that
-  accepts, or over the list or a tab, the message goes away; released over the
-  refusing node, it stays, saying why nothing was dropped.
+  and a closed folder opens after about 0.7 s. Only folders take drops, on this
+  PC or, once their server has answered, on the network (4.1): not This PC, a
+  shortcut to a file or web page, a folder its server says isn't there, or the
+  files' own folder (4.8). Over a node that refuses, the status bar says why
+  ("Only a folder takes a drop", "The files come from there", "A folder can't go
+  into itself"). Over one that accepts, or over the list or a tab, the message
+  goes away; released over the refusing node, it stays, saying why nothing was
+  dropped.
 - Backspace in the tree goes up.
 - The splitter sets the tree's width, which is remembered; dragged past the
   window's edge, it keeps the width shown.
@@ -635,17 +631,14 @@ buttons and the filter box has a tooltip with its name and key ("Back
   folder again. A double-click on a tab only clicks it. New tabs always go at
   the end of the bar.
 - Ctrl+W, a middle-click, the tab's menu or the current tab's × closes a tab;
-  the last one can't be closed, and shows no ×. A second quick middle-click
-  where a closed last tab was opens nothing, nor does the second click of a
-  double-click whose first closed the last tab with its ×. Only the current
-  tab has a ×, at its right end, its name cut short of it; a tab that files
-  are dragged over looks current meanwhile but gets none, and the current
-  tab, which doesn't look it then, shows none either. A slip can't close a
-  tab with it:
-  the × closes only when the button goes down and comes up on it, and not
-  for a double-click's time after the current tab changed, so neither the
-  click that made a tab current nor a second click after a close (the next
-  tab's × slid under the pointer) closes one. A press on it moves no tab.
+  the only tab left can't be closed and shows no ×. Only the current tab has a
+  ×, at its right end, its name cut short of it; while files are dragged over
+  another tab, no tab shows one. The × closes only when the button goes down
+  and comes up on it, and not within a double-click's time after the current
+  tab changed, so neither the click that made a tab current nor a second click
+  after a close (the next tab's × slid under the pointer) closes one. A press
+  on it moves no tab. Where the rightmost tab was closed, a second quick
+  middle-click, or the second click of a double-click on its ×, opens no tab.
 - Ctrl+Shift+T reopens the tab closed last, where it was, with its folder,
   history and view, and shows it. The ten closed last are kept while the
   window is open, also those Close other tabs closed. After a close the
@@ -1048,8 +1041,8 @@ is on a monitor.
   of), or all of the note's lines, and orders them as Explorer orders file names
   (`item2` before `item10`, ignoring case); blank lines last either way; equal
   lines keep their order. It's one step that Ctrl+Z undoes, and the lines stay
-  selected. Esc goes to the list, Tab moves on (5.9), Ctrl+PgUp/PgDn show the
-  previous and next note, and the window's keys work here, except Ctrl+S.
+  selected. Esc goes to the list, Tab moves on (5.9), and the window's keys
+  work here, except Ctrl+S.
 - Dragging out of the notes, the menu and the question box are checked by hand
   (7.6): the self-test moves no mouse, opens no menu or box, and answers the
   question itself.
@@ -1175,7 +1168,7 @@ code 0 only if every step passed. It must:
 - use the documentation address `192.0.2.1` for an unreachable network (nothing
   ever answers there), and start the steps that cancel such a load while it is
   still running. A step that must wait on such a server uses one that no
-  earlier step has asked (`192.0.2.2` to `192.0.2.17`): for half a minute or so
+  earlier step has asked (`192.0.2.2` to `192.0.2.19`): for half a minute or so
   after Windows gives up on a server, it answers for that server at once;
 - give each step a timeout and carry on after a failed step, but stop before a
   step if the list shows the folder the test folder is in: after a failed step
@@ -1278,22 +1271,21 @@ expected result:
 20. In a tab whose network folder is unavailable (set directly), Ctrl+V,
     Ctrl+Shift+N and a file dragged over the tab return within 100 ms. With the
     list on a network folder that stopped answering after it was read:
-    Ctrl+Shift+N keeps the window answering (no tick waits half a second for
-    1 s); Ctrl+V, Ctrl+C on a file, the empty-space menu, Alt+Enter, a drag out
+    Ctrl+Shift+N keeps the window answering (no tick waits half a second for 1
+    s); Ctrl+V, Ctrl+C on a file, the empty-space menu, Alt+Enter, a drag out
     and the end of a rename each ask the server first and give up within 1.5 s,
     naming it; a file dragged over the list or a folder's row is refused within
     100 ms, and the row takes the drop once the server has answered for the
-    folder shown and then for the row, in that drag only; once the server
-    says the row's folder isn't there, it is asked no more, the row isn't lit
-    and the folder shown takes the drop; a program's row asks
-    for its own icon without holding the window.
-    The reply, once Windows gives up, says why before any later step. A tab on a
-    share that stopped answering refuses a drag over it within 100 ms while a
-    worker asks the server, and takes the drop once it has answered, in that
-    drag only. Yes to saving the tabs with one on a share that never answers
-    comes back within 4 s, keeps the window open and names the share; Ctrl+S with
-    such a tab writes nothing and says so within a few seconds; Yes at a close
-    after that tab is closed saves the others at once.
+    folder shown and then for the row, in that drag only; once the server says
+    the row's folder isn't there, it is asked no more, the row isn't lit and the
+    folder shown takes the drop; a program's row asks for its own icon without
+    holding the window. The reply, once Windows gives up, says why before any
+    later step. A tab on a share that stopped answering refuses a drag over it
+    within 100 ms while a worker asks the server, and takes the drop once it has
+    answered, in that drag only. Yes to saving the tabs with one on a share that
+    never answers comes back within 4 s, keeps the window open and names the
+    share; Ctrl+S with such a tab writes nothing and says so within a few
+    seconds; Yes at a close after that tab is closed saves the others at once.
 21. Enter on a shortcut to a folder that doesn't exist: the status bar names
     it, the tab stays, no program window appears. Enter on two shortcuts to
     files that are gone, or on a file on a share of this PC's that doesn't
@@ -1445,7 +1437,7 @@ expected result:
     100%); with more than fit at that width, all share one narrower width that
     ends at the bar's end; below 80, all are 80 and the bar shows its arrows.
     With three tabs, the current one has the toolbar's gray low inside it and its
-    outline color at its top, the next one the bar's gray (5.2).
+    outline colour at its top, the next one the bar's gray (5.2).
 50. A tab the control selects by itself (as assistive tools do) switches to its
     folder, like a click.
 51. Windows' message for a monitor with different scaling (4/3, with the new
@@ -1477,54 +1469,53 @@ expected result:
     `new\inside` is created, the Refresh button shows it under `new`.
 58. Ctrl+Backspace in the address bar deletes the last word (5.3); Esc puts the
     path back and returns to the list.
-59. The splitter dragged 1000 pixels past the window's right edge makes the
-    tree as wide as the layout allows, never past the edge; dragged back, the
-    old width. Ctrl+B in the tree hides it: the list is full width and focused,
-    and Tab and Shift+Tab go between it and the filter box; pressed again, the
-    tree is as wide as before.
-    The notes (5.12): under the tree, 190 pixels high at 100% with their strip,
-    empty at start. The line above them dragged to the window's top leaves the
-    tree its minimum height; dragged back, theirs. They have the tree's colour,
-    a pale one-pixel line in each gap, and a slow drag redraws both the old and
-    the new line. Typed text is in their file, UTF-8, two seconds after the last
-    key, not before. Esc goes to the list; Tab goes from the tree to the notes
-    and on. A file dragged onto them (also with Shift) leaves its path as a line
-    and is answered with a copy; text is copied the same way; a right-button
-    drop leaves the path with no menu; a name ending in a period keeps it. What
-    was dropped is saved, and another program can read the file but not write
-    it. Ctrl+M in the notes hides them (the tree takes their place, the list
-    gets the focus); with the tree hidden too, Ctrl+M brings both back. Ctrl+S
-    saves at once, says so and creates no `Bookmarks\Tabs`. Two lines dropped on
-    the address bar leave the first there, focused, answered with a copy. Empty,
-    the notes show their pale name; with a space in them, they don't. Ctrl+Enter
-    on the second of three lines, `sub`'s path, opens `sub`; on a tab and
-    quotes, nothing. The test's file pasted in leaves its path as a line, after
-    text on a line of its own. WM_ENDSESSION saves the notes before it returns.
-    Sort A to Z with nothing selected sorts all lines, numbers first and the
-    blank one last, selects them, and one Undo takes it back; Sort Z to A with a
-    selection across two lines sorts only those. After typing, "+" shows a new
-    empty note with nothing to undo; the strip reads 1, 2, + and the file holds
-    the first note and a page break right away. The current note's tab is white
-    down to the strip's bottom, the other gray. The wheel over the strip and
-    Ctrl+PgUp/PgDn show the note before and after, each with its text;
-    Ctrl+PgDn past the last shows a new one, and on that empty one makes none
-    and writes nothing. A note left empty is removed when another is shown, and
-    the next moves up. Change note title (sent the way the menu sends it) opens
-    a box over the note's tab with the focus, the title, and room for 20
-    characters; Enter keeps "Shopping & more", which the tab shows instead of its
-    number, the note's text unchanged and the file starting `title: Shopping &
-    more`; Esc keeps the old title. A click on another tab while the box is open
-    keeps the typed title, and that note, emptied, stays; only blanks brings the
-    number back, and a note's own first line `title: tea` stays text. Ctrl+S
-    in the box keeps the title and says "Notes saved"; Ctrl+M there keeps it,
-    hides the notes and gives the list the focus; a sign-out (WM_ENDSESSION)
-    keeps it in the file; so does another window coming to the front, after
-    which the focus is to come back to the notes. A note
-    shown again has its caret and first visible line as before. Ctrl+Enter on a
-    line of a second note goes there too.
-    Picked items (5.13): files picked by Pick, one of them twice, make two, "2
-    items picked" at the right end of the status bar, the files where they were.
-    A Move or Copy that Windows' copy engine gave up (its worker's reply,
+59. The splitter dragged 1000 pixels past the window's right edge makes the tree
+    as wide as the layout allows, never past the edge; dragged back, the old
+    width. Ctrl+B in the tree hides it: the list is full width and focused, and
+    Tab and Shift+Tab go between it and the filter box; pressed again, the tree
+    is as wide as before. The notes (5.12): under the tree, 190 pixels high at
+    100% with their strip, empty at start. The line above them dragged to the
+    window's top leaves the tree its minimum height; dragged back, theirs. They
+    have the tree's colour, a pale one-pixel line in each gap, and a slow drag
+    redraws both the old and the new line. Typed text is in their file, UTF-8,
+    two seconds after the last key, not before. Esc goes to the list; Tab goes
+    from the tree to the notes and on. A file dragged onto them (also with
+    Shift) leaves its path as a line and is answered with a copy; text is copied
+    the same way; a right-button drop leaves the path with no menu; a name
+    ending in a period keeps it. What was dropped is saved, and another program
+    can read the file but not write it. Ctrl+M in the notes hides them (the tree
+    takes their place, the list gets the focus); with the tree hidden too,
+    Ctrl+M brings both back. Ctrl+S saves at once, says so and creates no
+    `Bookmarks\Tabs`. Two lines dropped on the address bar leave the first
+    there, focused, answered with a copy. Empty, the notes show their pale name;
+    with a space in them, they don't. Ctrl+Enter on the second of three lines,
+    `sub`'s path, opens `sub`; on a tab and quotes, nothing. The test's file
+    pasted in leaves its path as a line, after text on a line of its own.
+    WM_ENDSESSION saves the notes before it returns. Sort A to Z with nothing
+    selected sorts all lines, numbers first and the blank one last, selects
+    them, and one Undo takes it back; Sort Z to A with a selection across two
+    lines sorts only those. After typing, "+" shows a new empty note with
+    nothing to undo; the strip reads 1, 2, + and the file holds the first note
+    and a page break right away. The current note's tab is white down to the
+    strip's bottom, the other gray. The wheel over the strip and Ctrl+PgUp/PgDn
+    show the note before and after, each with its text; Ctrl+PgDn past the last
+    shows a new one, and on that empty one makes none and writes nothing. A note
+    left empty is removed when another is shown, and the next moves up. Change
+    note title (sent the way the menu sends it) opens a box over the note's tab
+    with the focus, the title, and room for 20 characters; Enter keeps "Shopping
+    & more", which the tab shows instead of its number, the note's text
+    unchanged and the file starting `title: Shopping & more`; Esc keeps the old
+    title. A click on another tab while the box is open keeps the typed title,
+    and that note, emptied, stays; only blanks brings the number back, and a
+    note's own first line `title: tea` stays text. Ctrl+S in the box keeps the
+    title and says "Notes saved"; Ctrl+M there keeps it, hides the notes and
+    gives the list the focus; a sign-out (WM_ENDSESSION) keeps it in the file;
+    so does another window coming to the front, after which the focus is to come
+    back to the notes. A note shown again has its caret and first visible line
+    as before. Ctrl+Enter on a line of a second note goes there too. Picked
+    items (5.13): files picked by Pick, one of them twice, make two, "2 items
+    picked" at the right end of the status bar, the files where they were. A
+    Move or Copy that Windows' copy engine gave up (its worker's reply,
     simulated) leaves them picked. Copy picked items here copies both, from two
     folders, into the folder shown, on a worker; then none are picked and the
     part goes away. Their menu's Copy here, opened on a folder no longer shown,
@@ -1552,25 +1543,24 @@ expected result:
 65. The seven toolbar buttons and the filter box have the tooltips and
     accessible names of 5.1. The buttons and "+" are flat: their corners show
     the gray behind them. The "…" menu has its 11 lines in four groups, each
-    with its key (Reopen closed tab, Ctrl+Shift+T), a check by Folder tree
-    while the tree is shown and none by Hidden files; its Hidden files shows
-    them as Ctrl+H does and then has a check, and a second time hides them.
-    Told by a draw notification that the mouse is over Back, the window draws
-    it 239, 242, 245 in a frame of 209, 217, 224, and
-    pressed all 209, 217, 224; with neither, Back draws itself. The empty filter
-    box shows its funnel and no word; with text, no funnel. The list has a line
-    under each row except the selected one, none below the last, and the same
-    line under its column header, which is GitHub's gray with no white left
-    (5.2), drawn into a bitmap the way Windows prints them; a name's darkest
-    pixel is near black, and none of a date's is darker than its gray. With
-    focus frames hidden, the focused row keeps its line. Its rows are 5 pixels (at
-    100%) taller than Windows makes them, and the tree's nodes too (rounded down
-    to an even height). Its rows drawn by Qoqdir and by Windows (a switch makes
-    Windows draw them, given its icons and so its own row height) are identical
-    pixel for pixel: plain, selected, list unfocused, hovered, hovered and
-    selected, framed, highlighted by a drag, and cut with "…" in columns 40 to 85
-    pixels wide; the same in a second list at 100% scaling (a window that isn't
-    DPI aware).
+    with its key (Reopen closed tab, Ctrl+Shift+T), a check by Folder tree while
+    the tree is shown and none by Hidden files; its Hidden files shows them as
+    Ctrl+H does and then has a check, and a second time hides them. Told by a
+    draw notification that the mouse is over Back, the window draws it 239, 242,
+    245 in a frame of 209, 217, 224, and pressed all 209, 217, 224; with
+    neither, Back draws itself. The empty filter box shows its funnel and no
+    word; with text, no funnel. The list has a line under each row except the
+    selected one, none below the last, and the same line under its column
+    header, which is GitHub's gray with no white left (5.2), drawn into a bitmap
+    the way Windows prints them; a name's darkest pixel is near black, and none
+    of a date's is darker than its gray. With focus frames hidden, the focused
+    row keeps its line. Its rows are 5 pixels (at 100%) taller than Windows
+    makes them, and the tree's nodes too (rounded down to an even height). Its
+    rows drawn by Qoqdir and by Windows (a switch makes Windows draw them, given
+    its icons and so its own row height) are identical pixel for pixel: plain,
+    selected, list unfocused, hovered, hovered and selected, framed, highlighted
+    by a drag, and cut with "…" in columns 40 to 85 pixels wide; the same in a
+    second list at 100% scaling (a window that isn't DPI aware).
 66. Shown by a tab switch, This PC gets its own change watch and the folder
     shown before loses its: This PC loads once, and a file created in that
     folder reloads nothing. A drive arriving while This PC is read gets it read
@@ -1789,12 +1779,8 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   mouse, other programs' windows (7.2 may not show them), the crash handlers and
   COM methods Windows requires.
 - AddressSanitizer and UBSan: the unit tests, the command-line checks and the
-  self-test built by clang with them. 2026-12-11: nothing found. Checks that
-  fail there by design: the unit test that reads past a vector's end (twice),
-  the sorts of 10,000 and 100,000 files (too slow there), the fault inside a
-  DLL (caught before the crash log sees it), and the command-line check with a
-  server that never answers first on the PATH (the sanitizer's runtime ends it
-  with 0xC00000BE).
+  self-test built by clang with them. 2026-12-13: nothing found. Checks that
+  fail there by design are listed in BUILDING.md, section 3.
 - Warnings: 24 more of GCC's warnings and its static analyzer (-fanalyzer),
   2026-12-11: no bug; the 18 that gave no warning are on (CMakeLists.txt), and
   the analyzer's 14 findings were all library code it misreads.
@@ -1888,6 +1874,8 @@ Write down what goes wrong, with the step:
     Maximized, the tabs are whole at the top of the screen and a hidden taskbar
     still comes up. On a monitor with other scaling the row is as tall as its
     caption buttons.
+18. The "…" button opens its menu under it, and each line does what its key
+    does. A click on the current tab's × closes the tab.
 
 ## 8. Build order
 

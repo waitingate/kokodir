@@ -196,8 +196,8 @@ plain names, since a shell would read the rest as commands.
 | F1 | key list |
 
 The mouse's back and forward buttons work. Drop with Ctrl to copy, Shift to
-move, Alt for shortcuts. The current tab has a × that closes it, and a tab's
-right-click menu has Duplicate tab and Close other tabs. "…" at the
+move, Alt for shortcuts. The current tab's × or a middle-click closes a tab,
+and a tab's right-click menu has Duplicate tab and Close other tabs. "…" at the
 toolbar's right end lists what has no button, with its key.
 
 ## Files

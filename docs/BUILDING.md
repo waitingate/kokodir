@@ -44,7 +44,7 @@ g++ --version
 Any other folder works if its path has no spaces; put its `bin` on the PATH
 yourself. If your user name has a space and you use `C:\mingw64`, take away
 other accounts' write access first, or anyone on the PC could plant a `g++`
-that runs in your build:
+that runs in your build (in cmd):
 `icacls C:\mingw64 /inheritance:r /grant "%USERNAME%:(OI)(CI)F" "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F"`.
 MSYS2's UCRT64 GCC works too (one of the GitHub builds uses it).
 
@@ -133,7 +133,7 @@ After the build it runs, stopping at the first failure:
 2. the command-line checks;
 3. the self-test, with the popup watch.
 
-Three to four minutes, mostly the self-test.
+About five minutes, mostly the self-test.
 
 - Unit tests (`tests\unit-tests.cpp`): paths, command line, sorting,
   filtering, folder reads, the notes and the crash log. One `main()` of `CHECK`
@@ -169,8 +169,8 @@ powershell -File tests\watch-windows.ps1 -Exe build\qoqdir-test.exe
 (`ctest --test-dir build --output-on-failure` runs the unit tests and the
 self-test, without the popup watch.)
 
-Run one self-test at a time. Its timing steps can fail on a busy PC; rerun a
-failed step before blaming the code.
+Run one self-test at a time. Its timing steps can fail on a busy PC; rerun the
+self-test before blaming the code.
 
 ### Speed
 
@@ -311,9 +311,9 @@ To check a download: `Get-FileHash` should match the release notes, and
 it was built.
 
 `powershell -File scripts\release.ps1` also works locally, to try a release.
-It refuses if the two lines of `version.h` disagree, the version is already
-built or tagged, a build variable like `CXXFLAGS` is set, or the repository
-path has a space. It builds the last commit in a clean copy, runs the unit
+It refuses if there are uncommitted changes, the two lines of `version.h`
+disagree, the version is already in `release\` or tagged on another commit, a
+build variable like `CXXFLAGS` is set, or the repository path has a space. It builds the last commit in a clean copy, runs the unit
 tests, exe checks and command-line checks on the exe that ships and the
 self-test on `qoqdir-test.exe`, and leaves the three files in `release\`
 (about five minutes). Delete them to build the same version again.

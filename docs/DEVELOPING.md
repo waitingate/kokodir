@@ -9,9 +9,9 @@ building and testing.
 - A change is done when `scripts\build.ps1 -Test` passes: no warnings, every
   check green.
 - For a bug, first add a test that fails, then fix it.
-- Tests never touch the desktop: no global keys or mouse, no taking the focus,
-  no dialogs, no beeps. The self-test calls `App::onKey` directly and works in
-  its own folder in `%TEMP%` (never the real `qoqdir.ini` or Bookmarks).
+- Tests never touch the desktop (SPEC 2). The self-test calls `App::onKey`
+  directly and works in its own folder in `%TEMP%` (never the real
+  `qoqdir.ini` or Bookmarks).
   `\\192.0.2.1\share` is its network path that never answers.
 - When Windows really has to start something, the self-test starts a copy of
   the test exe under another name, which shows no window, reports how it was
@@ -72,9 +72,10 @@ building and testing.
   `qoqdir.exe` (CMake's `app` object library), so the self-test checks the
   code that ships.
 - `main.cpp`: command line, the two help texts (F1 and `--help`), message
-  loop. It turns off Windows' "No Disk" box and, after reading the command
-  line, changes the working folder to System32 so the start folder can still be
-  renamed or ejected.
+  loop. It makes DLLs loaded by name come from System32 only, turns off
+  Windows' "No Disk" box and, after reading the command line, changes the
+  working folder to System32 so the start folder can still be renamed or
+  ejected.
 - `crashlog.cpp`: writes `%TEMP%\qoqdir-crash.log` on a crash, a failed library
   check, a library error that would throw or `abort()`, and a line saying where
   the UI thread is when it stops answering.
@@ -96,10 +97,12 @@ Threads:
   reply with no object, only a result, has `kFromWorker` in lParam.
 - `FolderTree::fill()` asks Windows nothing that can block. Even Desktop and
   Documents come from a worker, since either can live on a dead server.
-- The one place that waits for workers: Yes to "Save these tabs?" asks each
-  network tab's server on a worker and waits 3 s at most (`unanswered`); the
-  window can't close before the save. A worker still waiting keeps what it
-  shares alive through a `shared_ptr`.
+- The window waits for workers in two places, both through `unanswered`:
+  before a command on a network folder's items (paste, copy, the menus,
+  Properties, a drag out, a rename's end) `reaches` asks its server, 1 s at
+  most; and Yes to "Save these tabs?" asks each network tab's server, 3 s at
+  most, as the window can't close before the save. A worker still waiting
+  keeps what it shares alive through a `shared_ptr`.
 - A drag over a tab, the list, a folder's row or a tree folder whose folder
   isn't on a local drive asks a worker first (`mayDropOn`, `WM_APP_REACHED`).
   Only a server that answered during this drag gets its drop target asked for
@@ -153,12 +156,23 @@ Watching for changes:
   and `onTimer` drops one for a folder no longer shown (except a watch's, when
   going up to the folder it was in). `onLoaded` replaces the watch only if it
   doesn't already watch the folder shown (`FolderWatch::watches`).
+- A notice about an item in the folder shown sets `noticedAt_`. A reload that
+  still shows the same items (`FileList::sameItems`) reads again on
+  `kCatchUpTimer` after 2, 4, 8 and 16 s, then every 30 s, for 10 minutes at
+  most (4.5): a share can answer from Windows' cache. `changedAt_` keeps a
+  notice that a read again already showed from starting one.
 - A second watch on the Bookmarks folder posts `WM_APP_BOOKMARKS`, which
   re-reads that tree node at once. A drive coming or going re-reads only This
   PC in the tree.
 
 Other parts:
 
+- A closing tab goes to `closed_` (the last ten, `keepClosed`), which
+  Ctrl+Shift+T takes back (`reopenTab`). `tabCloseBox` places the current
+  tab's ×; `tabBarProc` closes only on a press and release on it, not within
+  a double-click's time after the current tab changed.
+- The "…" menu (`kMore`, `moreMenu`) has no code of its own: `moreChoice`
+  sends the line's key to `onKey`, as typed in the list.
 - The right-click menu is modal, so Qoqdir's own commands in it only act if the
   folder and the selection are still what they were when it opened.
 - Tree nodes keep their path and read state in `FolderTree::nodes_`, removed
@@ -170,7 +184,8 @@ Other parts:
   Qoqdir's own windows. `App::onKey` is the one shortcut table. A key counts
   for the window it was typed in, not where the focus is when it's read: an
   input method's word arrives as several characters at once.
-- `qoqdir.ini` is saved on close and at shutdown. A saved position on a monitor
+- `qoqdir.ini` is saved on close and at shutdown (Home and `AskNotes` when
+  chosen). A saved position on a monitor
   that's gone falls back to the default.
 - Open in new window starts the exe again with `--tab=` (`tabArgument`) and
   passes the new window's place and size in its `STARTUPINFO`; `create` uses
@@ -226,18 +241,14 @@ The notes (5.12):
 
 Picked items (5.13):
 
-- Kept as shell IDs in `picked_` (`itemIds` in `shell.cpp` reads them from a
-  drop or the selection), so listing and dragging them asks no disk or server.
-- The status bar takes drops (`newPickDrop`, which answers with a link, never a
-  move) and, while items are picked, has a third part that `statusProc` turns
-  into a drag (`dragItems`) or the menu. Its click carries `kFromStatusBar`, so
-  a broadcast of that number opens no menu and starts no drag.
+- Kept as shell IDs in `picked_` (`itemIds` in `shell.cpp` reads them from the
+  selection), so keeping them asks no disk or server.
+- While items are picked, the status bar has a third part; `statusProc` turns a
+  click on it into `pickedMenu`. The click carries `kFromStatusBar`, so a
+  broadcast of that number opens no menu.
 - `putPicked` hands Move and Copy here to one `IFileOperation` (`putItems`) on a
   worker, like Delete, with copies of the IDs; the reply (`WM_APP_PUT`, through
-  `taken`) unpicks what was put. After a drag they're only unpicked if the
-  target says it took them: Cancel in Windows' menu is a drop that does nothing
-  (`dropTaken`). The self-test drops the drag's data (`itemsObject`) on the
-  list's drop target, the way Windows ends a drag.
+  `taken`) unpicks what was put.
 
 Tabs in the title bar (5.1):
 
@@ -263,8 +274,6 @@ Tabs in the title bar (5.1):
   the spec without asking first.
 - No error boxes of our own: errors go to the status bar with a beep
   (`warn(text)`), never during the self-test.
-- Anything that can block (reading a folder, `SHGetFileInfoW` on a real path,
-  any network path) runs on a worker thread.
 - No exceptions: nothing is thrown or caught, and the build turns them off
   (`-fno-exceptions`). Where the library would throw (`bad_alloc`,
   `out_of_range`), `crashlog.cpp` replaces its throw functions and
