@@ -688,7 +688,8 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 ### 5.8 File operations (all done by Windows)
 - Ctrl+C, Ctrl+X, Ctrl+V: the clipboard works with Explorer both ways; paste is
   Windows' own (progress, conflicts, undo). The status bar says "N item(s)
-  copied" or "N item(s) cut".
+  copied" or "N item(s) cut". A This PC drive is copied, never cut ("Drives
+  can't be cut here"): Windows' paste would move all that is on it.
 - Delete goes to the Recycle Bin without asking. Shift+Delete deletes for good
   after Windows' question, and so does Delete where there's no Recycle Bin (a
   share, some USB sticks).
@@ -1053,7 +1054,8 @@ is on a monitor.
   each place.
 - "Pick" on the right-click menu of files picks the selection. Picking moves
   and copies nothing: it remembers where each item is, by Windows' shell ID,
-  each only once (the same path in another letter case is the same item).
+  each only once (the same path in another letter case is the same item). A
+  This PC drive's menu has no Pick: Move here would move all that is on it.
 - While items are picked, the status bar has its own part at the right end:
   "3 items picked" ("1 item picked"). With none picked there's no such part and
   the status bar is as before.
@@ -1307,7 +1309,8 @@ expected result:
     sizes and dates largest and newest first, names and types A to Z; a second
     click reverses the order. On This PC, F2 on a drive opens no rename box, nor
     does the list's own rename; F2 and Rename there, and Rename on a drive or
-    This PC in the tree, say they can't be renamed here.
+    This PC in the tree, say they can't be renamed here. Ctrl+X on a drive cuts
+    nothing and says it can't be cut here, and a drive's menu has no Pick.
 27. The Bookmarks folder exists and is the tree's first root, "Bookmarks";
     empty, it keeps its arrow, and F5 lists a folder made in it.
 28. Context menus can be built for This PC, a drive and a file. A shortcut's

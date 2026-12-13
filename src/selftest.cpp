@@ -3570,6 +3570,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                   L"', This PC's '" + told[3] + L"'";
         },
         [=, this] { return at(L"") && selfTest_->note.empty() && !list_.renaming(); });
+    // A drive is copied, never cut or picked: Windows' paste, or Move picked items here, would move all of it, as a
+    // drop would (5.8, 5.13). A cut made all the same leaves the clipboard at once, so no later step pastes it.
+    add(L"Ctrl+X on a drive cuts nothing and says drives can't be cut here, and a drive's menu has no Pick (5.8, 5.13)",
+        [=, this] {
+            focusRow(list_.at(0).name);
+            setMessage(L"");
+            selfTestKey('X', true);
+            std::wstring told = message();
+            if (told != L"Drives can't be cut here") OleSetClipboard(nullptr);
+            bool picks = false;
+            for (const OwnItem& own : itemOwnItems(menuItems(), list_.selectedItems()))
+                picks = picks || std::wstring_view(own.text) == L"Pick";
+            selfTest_->note = L"Ctrl+X '" + told + L"'" + (picks ? L", Pick on the menu" : L"");
+        },
+        [=, this] { return at(L"") && selfTest_->note == L"Ctrl+X 'Drives can't be cut here'"; });
     add(L"typing . on This PC says Can't find (not handed to Windows, which opens Explorer)",
         [=, this] { setMessage(L""); goTo(L"."); },
         [=, this] {

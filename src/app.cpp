@@ -1179,7 +1179,9 @@ void App::onContextMenu(HWND from, POINT pt) {
 std::vector<OwnItem> App::itemOwnItems(const MenuItems& m, const std::vector<Item>& items) {
     std::vector<OwnItem> own;
     if (m.opensHere) own.push_back({L"Open in new tab\tCtrl+Enter", true, [this, m] { itemVerb(L"opennewtab", m); }});
-    own.push_back({L"Pick", true, [this, m, items] { pick(dataObject(wnd_, m.dir, items).get()); }});
+    // Not a drive of This PC's: Move picked items here would move all of it (5.13).
+    if (!m.dir.empty())
+        own.push_back({L"Pick", true, [this, m, items] { pick(dataObject(wnd_, m.dir, items).get()); }});
     return own;
 }
 
@@ -1417,6 +1419,11 @@ bool App::onKey(const Key& key) {
         if (ctrl && shift && k == 'C') { copyPaths(); return true; }
         if (ctrl && (k == 'C' || k == 'X')) {
             std::vector<Item> items = list_.selectedItems();
+            // A drive of This PC's is copied, never cut, as in a drag (dragOut): Windows' paste would move all of it.
+            if (k == 'X' && !items.empty() && list_.dir().empty()) {
+                setMessage(L"Drives can't be cut here");
+                return true;
+            }
             if (items.empty() || refused(list_.dir(), items) || !reaches(list_.dir())) return true;
             if (copyToClipboard(wnd_, list_.dir(), items, k == 'X')) {
                 setMessage(digits(items.size()) + (k == 'X' ? L" item(s) cut" : L" item(s) copied"));
