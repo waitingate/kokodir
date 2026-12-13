@@ -5962,7 +5962,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             noticeNote();
-            return idle() && loadsDone_ > *noticeReads && !noticedAt_;
+            return idle() && generation_ > *noticeStarted && !noticedAt_;
         });
     add(L"...nor one within 2 s of a read that showed a change: it came after the read that showed its change (4.5)",
         [=, this] {
@@ -5974,7 +5974,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             noticeNote();
-            return idle() && loadsDone_ > *noticeReads && !noticedAt_;
+            return idle() && generation_ > *noticeStarted && !noticedAt_;
         });
     // A folder's first read comes before its watch, so before any notice of its own: neither it nor a read of the
     // folder shown before counts as a read that showed a change, or a share's change right after the folder opened
@@ -5994,7 +5994,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             noticeNote();
-            return idle() && staleReads_ >= 1 && noticedAt_;
+            return idle() && generation_ > *noticeStarted && staleReads_ >= 1 && noticedAt_;
         });
     add(L"(that read again stopped)", [=, this] { noticedAt_ = 0; KillTimer(wnd_, kCatchUpTimer); }, nullptr);
     add(L"(remove that file)", [=, this] { DeleteFileW(joinPath(list_.dir(), L"late.txt").c_str()); },
