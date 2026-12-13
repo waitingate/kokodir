@@ -53,7 +53,7 @@ $exe = "$work\qoqdir.exe"
 strip -o $exe "$work\build\qoqdir.exe"; Check 'strip'
 RunScript "$tests\exe-checks.ps1" -Exe $exe; Check 'exe checks'
 RunScript "$tests\cli-checks.ps1" -Exe $exe; Check 'CLI checks'
-RunScript "$tests\watch-windows.ps1" -Exe "$work\build\qoqdir-test.exe" -Log $selfTestLog; Check 'self-test'
+RunScript "$tests\watch-windows.ps1" -Exe "$work\build\qoqdir-test.exe"; Check 'self-test'
 
 # The zip holds the exe, README, LICENSE and the notices for what else is in the exe.
 Compress-Archive -Force -DestinationPath $zip -Path "$work\src\README.md", "$work\src\LICENSE", $exe,

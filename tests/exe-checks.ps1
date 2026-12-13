@@ -55,7 +55,7 @@ $named = @(foreach ($t in $texts) {
   $userDirs | Where-Object { $t.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
 })
 Check ($named.Count -eq 0) 'no path in it names the user folder (%USERPROFILE%)'
-Check ($imports.Count -gt 0) "objdump lists its imports ($($imports.Count); none means MinGW is not on the PATH)"
+Check ($imports.Count -gt 0) "objdump lists its imports ($($imports.Count))"
 $taken = @($others | Where-Object { -not (StartsWithStandIn $_) })   # imports Windows took from beside the exe
 $what = 'it imports only DLLs Windows protects'
 if ($others) { $what += ", and $($others -join ', '), which Windows takes from System32 even with one beside the exe" }

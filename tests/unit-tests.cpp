@@ -412,9 +412,9 @@ int main(int argc, char** argv) {
     }
 
     // sortItems by Type uses the type name shown in the list (when known), like Explorer
+    auto type = [](const wchar_t* name) { return std::make_shared<const std::wstring>(name); };
     {
         std::vector<Item> v = {file(L"b.txt"), file(L"a.zip"), file(L"c.docx"), file(L"a.txt"), file(L"c.txt")};
-        auto type = [](const wchar_t* name) { return std::make_shared<const std::wstring>(name); };
         v[0].type = type(L"Text Document");
         v[1].type = type(L"Compressed (zipped) Folder");
         v[2].type = type(L"Microsoft Word Document");
@@ -429,7 +429,6 @@ int main(int argc, char** argv) {
     // A type the shell names as blank is known too: it sorts first, not by its extension among the others
     {
         std::vector<Item> v = {file(L"z.cfg"), file(L"y.bat"), file(L"x.zip")};
-        auto type = [](const wchar_t* name) { return std::make_shared<const std::wstring>(name); };
         v[0].type = type(L"");
         v[1].type = type(L"Windows Batch File");
         v[2].type = type(L"Compressed (zipped) Folder");

@@ -21,5 +21,5 @@ if (-not $Test) { return }
 Step 'unit tests' { build\unit_tests.exe }
 Step 'exe checks' { RunScript tests\exe-checks.ps1 -Exe build\qoqdir.exe }
 Step 'command-line checks' { RunScript tests\cli-checks.ps1 -Exe build\qoqdir.exe }
-Step 'self-test' { RunScript tests\watch-windows.ps1 -Exe build\qoqdir-test.exe -Log $selfTestLog }
+Step 'self-test' { RunScript tests\watch-windows.ps1 -Exe build\qoqdir-test.exe }
 'all checks passed'

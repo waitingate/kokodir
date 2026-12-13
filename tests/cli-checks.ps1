@@ -28,8 +28,8 @@ public class QoqdirHelp {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetDlgItemText(IntPtr h, int id, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
-  // What a control of the window says, and what to say instead: the notes (111). By WM_GETTEXT and WM_SETTEXT:
-  // GetDlgItemText and SetDlgItemText don't reach into another program's edit box.
+  // What a control of the window says, and what to say instead: the notes (111) or the address bar (103). By WM_GETTEXT
+  // and WM_SETTEXT: GetDlgItemText and SetDlgItemText don't reach into another program's edit box.
   public static string ItemText(IntPtr window, int id) {
     var s = new StringBuilder(8192); SendMessage(GetDlgItem(window, id), 0x000D, new IntPtr(s.Capacity), s); return s.ToString();
   }
