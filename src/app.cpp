@@ -230,6 +230,10 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     // written to shows them to read only, if they are there (followNotes).
     notesPath_ = cmd.selfTest ? cmd.folders.at(0) + L"-notes.txt"
                               : joinPath(parentPath(exe), toLower(kAppName) + L"-notes.txt");
+    // Programs kept with Qoqdir, found by their names before the PATH (5.3); a self-test's beside its test folder. Named
+    // after Qoqdir, as its other files are: no folder an unpacked download brings ("tools") passes for it.
+    setToolsFolder(cmd.selfTest ? cmd.folders.at(0) + L"-tools"
+                                : joinPath(parentPath(exe), toLower(kAppName) + L"-tools"));
     bool notesMade = takeNotes();
     if (notesMade) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
     if ((notesMade || exists(notesPath_)) && LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
@@ -544,7 +548,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
     // (4.10).
     if ((msg == WM_APP_LOADED || msg == WM_APP_ICONS || msg == WM_APP_TREE || msg == WM_APP_TREE_ICONS ||
          msg == WM_APP_TABS_READ || msg == WM_APP_DELETED || msg == WM_APP_COMMAND || msg == WM_APP_LINKS ||
-         msg == WM_APP_NEWFOLDER || msg == WM_APP_REACHED || msg == WM_APP_PUT) &&
+         msg == WM_APP_NEWFOLDER || msg == WM_APP_REACHED || msg == WM_APP_PUT || msg == WM_APP_ENDED) &&
         !taken(msg, lp))
         return 0;
     if (msg >= WM_APP_CHANGED && msg < WM_APP_CHANGED + kWatchMessages) {
@@ -847,6 +851,28 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
+    case WM_APP_ENDED: {   // a line's console runs are over, and something about them is to be told (goToTyped)
+        // Said without a beep: the user made no mistake (4.9). A program may end with 1 when all went well (robocopy).
+        // Errors before a run that stopped the rest are told with it.
+        std::unique_ptr<ProgramsEnded> e(reinterpret_cast<ProgramsEnded*>(lp));
+        auto codeIn = [&](size_t of) {   // the first error's code, and in how many of `of` runs
+            return L"code " + exitCodeText(e->code) +
+                   (of > 1 ? L" in " + digits(e->failed) + L" of " + digits(of) + L" runs" : L"");
+        };
+        if (e->cut)
+            setMessage(e->program + (e->stopped ? L" was stopped at run " : L" didn't start for run ") + digits(e->cut) +
+                       L" of " + digits(e->runs) + L": the rest were not started" +
+                       (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
+        else
+            setMessage(e->program + L" ended with " + codeIn(e->ran));
+        return 0;
+    }
+    case WM_APP_QUEUE:   // a line began running a console program file by file, or started its last run (goToTyped)
+        if (lp == kFromWorker) {
+            queues_ = std::max(0, queues_ + (wp ? 1 : -1));
+            if (wp || !queues_) queueTold_ = false;   // a line begun since a close was held is held for once more
+        }
+        return 0;
     case WM_APP_TABS_READ: {
         std::unique_ptr<std::vector<std::wstring>> folders(reinterpret_cast<std::vector<std::wstring>*>(lp));
         addSavedTabs(*folders);
@@ -950,6 +976,12 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // A window going with many tabs offers to save them, so a set isn't lost by one click (5.7). Saved here and
         // now: when that fails the window stays and says so (closeWith). A self-test never asks.
         if (asking_) return 0;   // a second close while the question is up (a script's WinClose) would save twice
+        // A line running a console program file by file stops with the window, its runs not started yet with it: said
+        // once, so that a close doesn't cut it short unseen (5.3). The run going on goes on by itself.
+        if (queues_ && !std::exchange(queueTold_, true)) {
+            setMessage(L"A line is still running file by file: closing again stops the runs not started yet");
+            return 0;
+        }
         // A rename box open then is closed as Esc closes it, dropping the name typed so far (4.2), whatever follows:
         // the question below would take the focus and so give that name to the file, even when the answer is Cancel,
         // and with no question the name went with the window.

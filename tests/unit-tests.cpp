@@ -637,6 +637,28 @@ int main(int argc, char** argv) {
                                                  L"tool .\\-x_small.mp4 .\\-x.");
         // %b keeps a name that is all extension, and takes only the last one.
         CHECK_EQ(runs(L"tool %b", dir, {L".gitignore", L"a.tar.gz", L"folder"}), L"tool .gitignore|tool a.tar|tool folder");
+        // %e (Nemo's): the first selected item's name without its extension, in one run, as Send to names a zip after one of
+        // them; in a line that runs once for each, the first's in each. Never an option either.
+        CHECK_EQ(runs(L"7zr a %e.7z %N", dir, {L"a-1.txt", L"a-2.txt", L"a-3.txt"}), L"7zr a a-1.7z a-1.txt a-2.txt a-3.txt");
+        CHECK_EQ(runs(L"tool %e.7z %n", dir, {L"a b.txt", L"c.mp4"}), L"tool \"a b.7z\" \"a b.txt\"|tool \"a b.7z\" c.mp4");
+        CHECK_EQ(runs(L"tool %e.7z", dir, {L"-x.txt"}), L"tool .\\-x.7z");
+        CHECK_EQ(runs(L"tool %e.7z", dir, {}), L"error: %e needs a selected item");
+        CHECK_EQ(runs(L"tool %ex %e2"), L"tool %ex %e2");
+        // A folder has no extension: its name stays whole in %b and %e ("v1.2"), as Send to keeps it in the zip's.
+        Filled folder = fillCodes(L"tool %e %b", dir, {L"v1.2", L"a.txt"}, home, CP_ACP, nullptr, {true, false});
+        const std::vector<std::wstring> folderRuns{L"tool v1.2 v1.2", L"tool v1.2 a"};
+        CHECK(folder.runs == folderRuns);
+        // %p (Nemo's): the folder shown's name, whole (photos.7z inside photos), needing no selection; a share's own name; a
+        // drive's letter for its top folder, whose name as shown ("USB (E:)") has a ":" that no file name can.
+        CHECK_EQ(runs(L"7zr a %p.7z %N", L"D:\\work\\photos", {L"a.jpg", L"b.jpg"}), L"7zr a photos.7z a.jpg b.jpg");
+        CHECK_EQ(runs(L"tool %p.7z", L"D:\\my work\\v1.2 -x", {}), L"tool \"v1.2 -x.7z\"");
+        CHECK_EQ(runs(L"tool %p", L"D:\\w\\-x", {}), L"tool .\\-x");
+        CHECK_EQ(runs(L"tool %p", L"\\\\srv\\photos", {}), L"tool photos");
+        CHECK_EQ(runs(L"tool %p.7z", L"E:\\", {}), L"tool E.7z");
+        CHECK_EQ(runs(L"tool %p", L"", {}), L"error: %p needs a folder shown");
+        CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}\\", {}), L"error: %p: \\\\?\\Volume{1}\\ has no name of its own");
+        CHECK_EQ(runs(L"tool %%p %d", L"\\\\?\\Volume{1}\\", {}), L"tool %p \\\\?\\Volume{1}\\");
+        CHECK_EQ(runs(L"7zr a %d.7z %N", L"D:\\work\\photos", {L"a.jpg"}), L"7zr a D:\\work\\photos.7z a.jpg");
         // Quotes typed round a word stay one pair round it, the backslashes it ends in doubled; a value that ends in
         // a backslash takes the one typed after it.
         CHECK_EQ(runs(L"tool \"%d\" %d %d\\x \"\"", L"E:\\", {}), L"tool \"E:\\\\\" E:\\ E:\\x \"\"");
@@ -674,20 +696,42 @@ int main(int argc, char** argv) {
             for (const std::wstring& run : f.runs) joined += (joined.empty() ? L"" : L"|") + run;
             return f.error.empty() ? joined : L"error: " + f.error;
         };
-        CHECK_EQ(dated(L"ffmpeg -i %n %b_%{YYYY-MM-DD}.mp4", dir, {L"clip.mov"}), L"ffmpeg -i clip.mov clip_2026-03-07.mp4");
-        CHECK_EQ(dated(L"7z a backup_%{YYYYMMDD-hhmm}.7z x"), L"7z a backup_20260307-0905.7z x");
-        CHECK_EQ(dated(L"md %{DD.MM.YYYY_hh-mm-ss}", L""), L"md 07.03.2026_09-05-04");
-        CHECK_EQ(dated(L"tool %n_%{ss}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
-        CHECK_EQ(dated(L"tool \"%{YYYY} x\" %{MM}x %%{YYYY}"), L"tool \"2026 x\" 03x %{YYYY}");
-        CHECK(fillCodes(L"cmd /c md %{YYYY-MM-DD}", L"D:\\w", {}, home, CP_ACP, &at).plain == 2);
-        const std::wstring takes = L"} is not a date: it takes YYYY, MM, DD, hh, mm, ss and - _ .";
-        CHECK_EQ(dated(L"tool %{YYYY/MM}"), L"error: %{YYYY/MM" + takes);
-        CHECK_EQ(dated(L"tool %{yyyy}"), L"error: %{yyyy" + takes);
-        CHECK_EQ(dated(L"tool %{YYYY MM}"), L"error: %{YYYY MM" + takes);
+        CHECK_EQ(dated(L"ffmpeg -i %n %b_%{%Y-%m-%d}.mp4", dir, {L"clip.mov"}), L"ffmpeg -i clip.mov clip_2026-03-07.mp4");
+        CHECK_EQ(dated(L"7z a backup_%{%Y%m%d-%H%M}.7z x"), L"7z a backup_20260307-0905.7z x");
+        CHECK_EQ(dated(L"md %{%d.%m.%y_%H-%M-%S}", L""), L"md 07.03.26_09-05-04");
+        CHECK_EQ(dated(L"tool %n_%{%S}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
+        CHECK_EQ(dated(L"tool \"%{%Y} x\" %{%m}x %%{%Y} %{%F}"), L"tool \"2026 x\" 03x %{%Y} 2026-03-07");
+        CHECK(fillCodes(L"cmd /c md %{%F}", L"D:\\w", {}, home, CP_ACP, &at).plain == 2);
+        // "%%{...}" stays as typed up to its "}": the conversions in it ("%d", "%F") are no codes then.
+        CHECK_EQ(dated(L"tool %%{%Y-%m-%d} %%{%F} %%{x"), L"tool %{%Y-%m-%d} %{%F} %{x");
+        // Windows' variables of one letter don't reach into a date's pattern ("%Y%" in "%{%Y%m}").
+        // Only in a typed command, and only where a pattern could be (no blank before its "}"): a shortcut's fields
+        // expand as Windows expands them.
+        SetEnvironmentVariableW(L"Y", L"boom");
+        CHECK_EQ(expandVars(L"%{%Y%m%d} %Y%", true), L"%{%Y%m%d} boom");
+        CHECK_EQ(expandVars(L"%{ %Y% }", true), L"%{ boom }");
+        CHECK_EQ(expandVars(L"%{%Y%}"), L"%{boom}");
+        SetEnvironmentVariableW(L"Y", nullptr);
+        // An exit code as people know it: Windows' own in hex, exit(-1) as -1.
+        CHECK_EQ(exitCodeText(2), L"2");
+        CHECK_EQ(exitCodeText(0xC000013A), L"0xC000013A");
+        CHECK_EQ(exitCodeText(0xFFFFFFFF), L"-1");
+        // A window kept open to be read (cmd /k, powershell -NoExit), whose closing is no stop of the runs after it.
+        CHECK(keepsWindowOpen(L"cmd /k certutil -hashfile a.txt SHA256") &&
+              keepsWindowOpen(L"C:\\Windows\\System32\\CMD.EXE /q /K dir") &&
+              keepsWindowOpen(L"powershell -NoExit -Command Get-FileHash a.txt") && keepsWindowOpen(L"pwsh -noexit"));
+        CHECK(!keepsWindowOpen(L"cmd /c dir") && !keepsWindowOpen(L"7zr a x.7z /k") &&
+              !keepsWindowOpen(L"powershell -Command x") && !keepsWindowOpen(L""));
+        const SYSTEMTIME early{2005, 1, 6, 1, 0, 0, 0, 0};   // %y keeps its leading zero, as date's does
+        CHECK_EQ(fillCodes(L"tool %{%y%m%d_%H%M%S}", L"D:\\w", {}, home, CP_ACP, &early).runs.at(0), L"tool 050101_000000");
+        const std::wstring takes = L"} is not a date: it takes %Y %y %m %d %H %M %S %F and - _ .";
+        CHECK_EQ(dated(L"tool %{%Y/%m}"), L"error: %{%Y/%m" + takes);
+        CHECK_EQ(dated(L"tool %{%T}"), L"error: %{%T" + takes);
+        CHECK_EQ(dated(L"tool %{%Y %m}"), L"error: %{%Y %m" + takes);
         CHECK_EQ(dated(L"tool %{}"), L"error: %{" + takes);
-        CHECK_EQ(dated(L"tool %{YYYY"), L"error: %{ has no } to end it");
+        CHECK_EQ(dated(L"tool %{%Y"), L"error: %{ has no } to end it");
         CHECK_EQ(dated(L"tool %{"), L"error: %{ has no } to end it");
-        CHECK_EQ(dated(L"%{YYYY}.exe x"), L"error: The program can't come from a code");
+        CHECK_EQ(dated(L"%{%Y}.exe x"), L"error: The program can't come from a code");
         // A word that names a whole drive, share or home folder, from where a value in it starts.
         auto whole = [&](const wchar_t* line, const wchar_t* in, std::vector<std::wstring> names = {}, UINT cp = CP_ACP) {
             return fillCodes(line, in, names, home, cp).whole;
@@ -710,7 +754,14 @@ int main(int argc, char** argv) {
         // A run for each of many items; and %F of more than Windows takes.
         CHECK(fillCodes(L"tool %f", dir, std::vector<std::wstring>(20, L"x"), home).runs.size() == 20);
         CHECK_EQ(fillCodes(L"tool %F", dir, std::vector<std::wstring>(2000, std::wstring(20, L'x')), home).error,
-                 L"Too long for Windows: %F has too many items");
+                 L"Too long for Windows: %F has too many items; select their folder instead");
+        // ...which the message names, not a code before it that adds little (%d).
+        CHECK_EQ(fillCodes(L"7zr a %d.7z %N", dir, std::vector<std::wstring>(2000, std::wstring(20, L'x')), home).error,
+                 L"Too long for Windows: %N has too many items; select their folder instead");
+        // "%%{...}" with a blank in it ends its kept text at the blank, as a date's pattern can have none: what follows
+        // is read for codes, in the whole line and in its word alike.
+        CHECK_EQ(runs(L"tool %%{%d x}", L"D:\\w", {}), L"tool %{D:\\w x}");
+        CHECK_EQ(runs(L"tool %%{%d x}", L"", {}), L"error: %d needs a folder shown");
 
         // Which programs read their arguments as commands, and how much of a value they take.
         CHECK(shellOf(L"C:\\Windows\\System32\\cmd.exe") == 1 && shellOf(L"CMD") == 1 && shellOf(L"pwsh.EXE") == 1 &&

@@ -236,10 +236,31 @@ std::vector<std::wstring> deviceLikeNames(const std::wstring& path) {
 
 // ---------------------------------------------------------------- typed text and the command line
 
-std::wstring expandVars(const std::wstring& text) {
+std::wstring expandVars(const std::wstring& text, bool dates) {
+    // A typed command's date patterns (5.12) are left alone: "%{%Y%m%d}" holds "%Y%" and "%m%", which a Windows variable
+    // of one letter would take. Only what could be one, with no blank, tab or quote before its "}" (as codeSize reads
+    // it). Their percent signs wait as U+FFFF, a noncharacter no text has, until the rest is expanded.
+    std::wstring in = text;
+    for (size_t open = 0; dates && (open = in.find(L"%{", open)) != std::wstring::npos;) {
+        size_t close = in.find_first_of(L"} \t\"", open + 2);
+        if (close == std::wstring::npos) break;
+        if (in[close] == L'}')
+            std::replace(in.begin() + std::ptrdiff_t(open) + 2, in.begin() + std::ptrdiff_t(close), L'%', L'￿');
+        open = close;
+    }
     std::wstring buf(32768, L'\0');
-    DWORD n = ExpandEnvironmentStringsW(text.c_str(), buf.data(), DWORD(buf.size()));
-    return n > 0 && n <= buf.size() ? std::wstring(buf.c_str()) : text;
+    DWORD n = ExpandEnvironmentStringsW(in.c_str(), buf.data(), DWORD(buf.size()));
+    std::wstring out = n > 0 && n <= buf.size() ? std::wstring(buf.c_str()) : in;
+    if (dates) std::replace(out.begin(), out.end(), L'￿', L'%');
+    return out;
+}
+
+std::wstring exitCodeText(DWORD code) {
+    if (code < 0x80000000) return digits(code);
+    if (code >= 0xFFFFFF00) return L"-" + digits(0x100000000ull - code);   // exit(-1): -1, as cmd shows it
+    std::wstring hex = L"0x";
+    for (int shift = 28; shift >= 0; shift -= 4) hex += L"0123456789ABCDEF"[(code >> shift) & 15];
+    return hex;
 }
 
 std::wstring resolveArgument(const std::wstring& arg) {
@@ -421,6 +442,15 @@ bool leavesNetworkFolder(const std::wstring& program) {
            samePath(program, joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"bash.exe"));
 }
 
+bool keepsWindowOpen(const std::wstring& line) {
+    std::vector<std::wstring> words = commandLineWords(line);
+    if (words.empty()) return false;
+    std::wstring program = toLower(leafName(words[0]));
+    if (program.ends_with(L".exe")) program.resize(program.size() - 4);
+    const wchar_t* flag = program == L"cmd" ? L"/k" : program == L"powershell" || program == L"pwsh" ? L"-noexit" : nullptr;
+    return flag && std::any_of(words.begin() + 1, words.end(), [&](const std::wstring& w) { return toLower(w) == flag; });
+}
+
 int shellOf(const std::wstring& program) {
     std::wstring name = toLower(program.substr(program.find_last_of(L"\\/") + 1)), ext = extensionOf(name);
     if (ext == L".exe" || ext == L".com") name.resize(name.size() - 4);
@@ -464,42 +494,51 @@ std::wstring inCodePage(std::wstring word, UINT codePage) {
     return word;
 }
 
-// The code at `at`, its letter: a percent sign and one of f F n N b d %, which no letter or digit follows, so that a
-// %NAME% of Windows' that it doesn't have ("%NVM_HOME%") stays as it is; or "{" for a date's pattern, up to its "}".
-// 0 for none.
+// The code at `at`, its letter: a percent sign and one of f F n N b e d p %, which no letter or digit follows, so that
+// a %NAME% of Windows' that it doesn't have ("%NVM_HOME%") stays as it is; or "{" for a date's pattern, up to its "}".
+// The letters mean what Linux file managers' do: freedesktop's and Thunar's %f %F %n %N %d, Midnight Commander's %b,
+// Nemo's %e and %p. 0 for none.
 wchar_t codeAt(std::wstring_view text, size_t at) {
-    if (text[at] != L'%' || at + 1 >= text.size() || !text[at + 1] || !wcschr(L"fFnNbd%{", text[at + 1])) return 0;
+    if (text[at] != L'%' || at + 1 >= text.size() || !text[at + 1] || !wcschr(L"fFnNbedp%{", text[at + 1])) return 0;
     wchar_t next = at + 2 < text.size() ? text[at + 2] : 0;
     return text[at + 1] == L'%' || text[at + 1] == L'{' || next >= 128 || !isalnum(next) ? text[at + 1] : 0;
 }
 
 // How far the code at `at` goes past its percent sign: to its letter, or to the "}" of a date's pattern (to the end of
-// the text if it has none).
+// the text if it has none). "%%{...}" goes to its "}" too, if that comes before a blank or a quote, as it does in a
+// pattern: all of it stays as typed, a percent sign and the braces, whose conversions ("%d") are no codes then. Ended
+// by a blank, it would be one thing to the whole line and another to the word it starts.
 size_t codeSize(std::wstring_view text, size_t at) {
-    if (text[at + 1] != L'{') return 1;
-    size_t end = text.find(L'}', at);
-    return (end == text.npos ? text.size() - 1 : end) - at;
+    if (text[at + 1] == L'{') {
+        size_t end = text.find(L'}', at);
+        return (end == text.npos ? text.size() - 1 : end) - at;
+    }
+    size_t end = text.find_first_of(L"} \t\"", at + 2);
+    bool kept = text[at + 1] == L'%' && at + 2 < text.size() && text[at + 2] == L'{' && end != text.npos &&
+                text[end] == L'}';
+    return kept ? end - at : 1;
 }
 
-// A date's pattern ("YYYY-MM-DD") filled in with the moment `t`: YYYY the year, MM the month, DD the day, hh the hour
-// (0 to 23), mm the minute, ss the second, each with its leading zeros, and - _ . as written, which keep it a plain
-// name. Empty for an empty pattern or one with anything else.
+// A date's pattern filled in with the moment `t`, in date's and strftime's own conversions ("%Y-%m-%d", as in date
+// +%Y-%m-%d): %Y the year, %y its last two digits, %m the month, %d the day, %H the hour (00 to 23), %M the minute,
+// %S the second, %F all of %Y-%m-%d; and - _ . between them as written, which keep it a plain name. %T, with its colons,
+// can't be in a file name. Empty for an empty pattern or one with anything else.
 std::wstring dateOf(std::wstring_view pattern, const SYSTEMTIME& t) {
-    const std::pair<std::wstring_view, WORD> parts[] = {{L"YYYY", t.wYear}, {L"MM", t.wMonth},   {L"DD", t.wDay},
-                                                       {L"hh", t.wHour},   {L"mm", t.wMinute}, {L"ss", t.wSecond}};
+    auto two = [](int n) { return std::wstring(n % 100 < 10 ? L"0" : L"") + digits(n % 100); };   // 2005: %y is 05
     std::wstring date;
-    while (!pattern.empty()) {
-        auto part = std::find_if(std::begin(parts), std::end(parts), [&](auto& p) { return pattern.starts_with(p.first); });
-        if (part != std::end(parts)) {
-            std::wstring n = digits(part->second);
-            date += std::wstring(part->first.size() - std::min(n.size(), part->first.size()), L'0') + n;
-            pattern.remove_prefix(part->first.size());
-        } else if (std::wstring_view(L"-_.").find(pattern[0]) != std::wstring_view::npos) {
-            date += pattern[0];
-            pattern.remove_prefix(1);
-        } else {
-            return L"";
-        }
+    for (size_t at = 0; at < pattern.size(); ++at) {
+        wchar_t c = pattern[at];
+        wchar_t conv = c == L'%' && at + 1 < pattern.size() ? pattern[++at] : 0;
+        if (std::wstring_view(L"-_.").find(c) != std::wstring_view::npos) date += c;
+        else if (conv == L'Y') date += digits(t.wYear);
+        else if (conv == L'F') date += digits(t.wYear) + L"-" + two(t.wMonth) + L"-" + two(t.wDay);
+        else if (conv == L'y') date += two(t.wYear);
+        else if (conv == L'm') date += two(t.wMonth);
+        else if (conv == L'd') date += two(t.wDay);
+        else if (conv == L'H') date += two(t.wHour);
+        else if (conv == L'M') date += two(t.wMinute);
+        else if (conv == L'S') date += two(t.wSecond);
+        else return L"";
     }
     return date;
 }
@@ -507,7 +546,7 @@ std::wstring dateOf(std::wstring_view pattern, const SYSTEMTIME& t) {
 }  // namespace
 
 Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::vector<std::wstring>& names,
-                 const std::wstring& home, UINT codePage, const SYSTEMTIME* now) {
+                 const std::wstring& home, UINT codePage, const SYSTEMTIME* now, const std::vector<bool>& folders) {
     Filled f{{typed}};
     std::wstring_view line = trimmed(typed);
     SYSTEMTIME moment{};   // one for all the runs of the line
@@ -515,6 +554,8 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     else GetLocalTime(&moment);
     wchar_t first = 0, selected = 0;   // the first code that needs the folder shown, and the first that takes the selection
     bool any = false, each = false;    // any code; %f, %n or %b: a run for each selected item
+    bool named = false;                // %p: the folder shown's name
+    wchar_t all = 0;                   // %F or %N, which puts every selected item in one run
     for (size_t at = 0; at < line.size(); ++at)
         if (wchar_t code = codeAt(line, at)) {
             any = true;
@@ -524,10 +565,12 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 if (at + size == line.size() || line[at + size] != L'}') f.error = L"%{ has no } to end it";
                 else if (dateOf(pattern, moment).empty())
                     f.error = L"%{" + std::wstring(pattern.substr(0, 60)) +
-                              L"} is not a date: it takes YYYY, MM, DD, hh, mm, ss and - _ .";
+                              L"} is not a date: it takes %Y %y %m %d %H %M %S %F and - _ .";
             } else if (code != L'%' && code != L'{') {
                 if (!first) first = code;
-                if (code != L'd' && !selected) selected = code;
+                if (code != L'd' && code != L'p' && !selected) selected = code;
+                named = named || code == L'p';
+                if ((code == L'F' || code == L'N') && !all) all = code;
             }
             each = each || code == L'f' || code == L'n' || code == L'b';
             at += size;   // "%%f" is "%f", a percent sign and a letter
@@ -535,18 +578,26 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     if (!any) return f;   // as typed
     std::wstring name = std::wstring(L"%") + first;
     if (!f.error.empty()) return f;
+    // The folder shown's name, for %p: a drive's letter for its top folder; none for a volume shown as \\?\Volume{...}\.
+    std::wstring folderName = isDriveRoot(dir) ? dir.substr(0, 1) : leafName(dir);
     if (first && dir.empty()) f.error = name + L" needs a folder shown";
     else if (selected && names.empty()) f.error = std::wstring(L"%") + selected + L" needs a selected item";
+    else if (named && folderName.empty()) f.error = L"%p: " + dir + L" has no name of its own";
     if (!f.error.empty()) return f;
-    // A selected item as a code gives it: its path, its name relative to the folder shown (where the line runs), or
-    // that name without its extension. A name is never taken for an option or a command: one that starts with anything
-    // but a letter, a digit, "." or "_" gets ".\" in front ("-x", "+!cmd" to nvim, "@file" to gcc).
+    // The folder shown as a code gives its path, or its name (photos.7z inside photos: 7zr a %p.7z %N; a share's own
+    // name for \\server\share; a drive's letter for its top folder, whose name as shown, "USB (E:)", has a ":" that no
+    // file name can). A selected item gives its path, its name relative to the folder shown (where the line runs), or
+    // that name without its extension; %e the first one's in the list, whichever run it is, so that one archive can be
+    // named after it, as Send to names a zip after one of them (7zr a %e.7z %N). A folder has no extension: "v1.2" stays
+    // whole. A name is never taken for an option or a command: one that starts with anything but a letter, a digit, "."
+    // or "_" gets ".\" in front ("-x", "+!cmd" to nvim, "@file" to gcc).
     auto value = [&](wchar_t code, size_t i) {
         if (code == L'd') return dir;
-        const std::wstring& item = names[i];
+        if (code == L'e') i = 0;
+        const std::wstring& item = code != L'p' ? names[i] : folderName;
         if (code == L'f' || code == L'F') return joinPath(dir, item);
-        size_t stem = item.size() - wcslen(extPtr(item));   // ".gitignore" is all name
-        std::wstring given = code == L'b' && stem ? item.substr(0, stem) : item;
+        size_t stem = code == L'p' || (i < folders.size() && folders[i]) ? 0 : item.size() - wcslen(extPtr(item));
+        std::wstring given = (code == L'b' || code == L'e') && stem ? item.substr(0, stem) : item;   // ".gitignore" whole
         bool plain = given.empty() || IsCharAlphaNumericW(given[0]) || given[0] == L'.' || given[0] == L'_';
         return plain ? given : L".\\" + given;
     };
@@ -606,11 +657,14 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                         continue;
                     }
                     size_t size = codeSize(inside, k);
-                    std::wstring_view pattern = code == L'{' ? inside.substr(k + 2, size - 2) : L"";
+                    // A date's pattern; or what "%%{...}" keeps as typed after its percent sign, the braces and all.
+                    std::wstring_view pattern = code == L'{' ? inside.substr(k + 2, size - 2)
+                                                : size > 1   ? inside.substr(k + 2, size - 1)
+                                                             : L"";
                     k += size;
                     root = false;
                     if (code == L'%') {
-                        word += L'%';
+                        (word += L'%') += pattern;
                     } else if (code == L'F' || code == L'N') {
                         f.error = std::wstring(L"%") + code + L" stands alone, as a word of its own";
                     } else {
@@ -628,7 +682,10 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             }
             (out += out.empty() ? L"" : L" ") += wrapped || word.find_first_of(kBlanks) != word.npos ? quoted(word) : word;
         }
-        if (out.size() > 32000) f.error = L"Too long for Windows: " + name + L" has too many items";   // its limit is 32,767
+        if (out.size() > 32000)   // Windows' limit is 32,767: the code that made it so, if one did, and the way round it
+            f.error = all ? L"Too long for Windows: %" + std::wstring(1, all) +
+                                L" has too many items; select their folder instead"
+                          : L"Too long for Windows";
     }
     if (!f.error.empty()) f.runs = {typed};
     f.used = f.error.empty();

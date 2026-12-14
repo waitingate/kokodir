@@ -231,9 +231,24 @@ The notes (5.12):
 - Command codes (`%f`, `%n`...) are plain text handling in `folder.cpp`
   (`fillCodes`): `goToTyped` passes the line, the folder and the selected
   names, and gets back a line per run, or the reason why not. `runFilled`
-  starts each, and gives a shell only plain values. A date's pattern
-  (`%{YYYY-MM-DD}`, `dateOf`) takes one moment for all the runs: local time,
-  or the one a unit test passes.
+  starts each, and gives a shell only plain values. `commandProgram` looks in
+  the `qoqdir-tools` folder (`setToolsFolder`, from `App::create`; a
+  self-test's is `<test folder>-tools`) before the PATH, each name as a file
+  there. For a line
+  with codes, the worker waits for each console program it starts
+  (`consoleProcess`: the process's image, else the file, by SHGFI_EXETYPE
+  without a Windows version) before the next run, with
+  `CoWaitForMultipleHandles`, as its thread is a COM single-threaded
+  apartment. It replies with `WM_APP_COMMAND` and lets go of `holdProcess`
+  once the first has started, tells `queues_` (`WM_APP_QUEUE`, which holds a
+  close once) while runs are left, stops at a run ended with 0xC000013A, one
+  that doesn't start or a closed window, and posts `WM_APP_ENDED` for what is
+  to be told; `consoleStandIn_` lets the self-test's probe, a program with a
+  window, count as one. `expandVars` leaves a date's pattern alone. A date's
+  pattern (`%{%Y-%m-%d}`, `dateOf`, strftime's conversions) takes one moment
+  for all the runs: local time, or the one a unit test passes. Each code letter is
+  taken from a Linux file manager or spec (SPEC 5.12 names which); a new one
+  should be too.
 - `saveNotes` writes two seconds after the last change (`kNotesTimer`, set on
   `EN_CHANGE`) and when the window goes. `hintProc` draws the empty box's
   word, like the filter box's funnel.

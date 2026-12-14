@@ -51,6 +51,14 @@ const wchar_t kKeys[] =
     L"  Copy as path: Ctrl+Shift+C\n"
     L"  Pick files to move together: right-click, Pick\n"
     L"\n"
+    L"Commands (a notes line with Ctrl+Enter, or the address bar)\n"
+    L"  Each selected file: %f its path, %n its name, %b without extension\n"
+    L"  All selected in one run: %F paths, %N names\n"
+    L"  The first one's name without extension: %e\n"
+    L"  The folder shown: %d its path, %p its name\n"
+    L"  Date and time: %{%Y-%m-%d_%H%M}\n"
+    L"  Example: 7zr a %e.7z %N  (your tools go in qoqdir-tools)\n"
+    L"\n"
     L"Command line\n"
     L"  Open folders in tabs: qoqdir -t=\"D:\\logs\" -t=\"D:\\My Files\"\n"
     L"  Or: qoqdir --tab=\"D:\\logs\"\n"
@@ -96,7 +104,9 @@ const wchar_t kCommandLine[] =
     L"  qoqdir.ini        window size, sort order, column widths\n"
     L"  qoqdir-notes.txt  the text of the notes\n"
     L"  Bookmarks\\        shortcuts shown at the top of the tree\n"
-    L"  Bookmarks\\Tabs\\   tabs saved with Ctrl+S\n";
+    L"  Bookmarks\\Tabs\\   tabs saved with Ctrl+S\n"
+    L"  qoqdir-tools\\     your own programs for commands (7zr.exe),\n"
+    L"                    found by name before the PATH; make it yourself\n";
 
 void helpBox(HWND owner, const std::wstring& text, UINT icon) {   // titled with the version
     std::wstring title = std::wstring(kAppName) + L" " QOQDIR_VERSION;

@@ -43,7 +43,11 @@ std::vector<std::wstring> deviceLikeNames(const std::wstring& path);
 
 // ---------------------------------------------------------------- typed text and the command line
 
-std::wstring expandVars(const std::wstring& text);     // only for what the user typed (5.3), and a bookmark's fields
+// Windows' %VARIABLES%: only for what the user typed (5.3), and a bookmark's fields. `dates`: a typed command's,
+// whose date patterns (%{%Y%m%d}) are left alone.
+std::wstring expandVars(const std::wstring& text, bool dates = false);
+// A program's exit code as people know it: 2, or 0xC0000005 for one of Windows' own (its top bit set).
+std::wstring exitCodeText(DWORD code);
 std::wstring resolveArgument(const std::wstring& arg); // a command-line folder, relative to the current one
 std::wstring parentProcessName();   // the program this one was started from ("powershell.exe"), lower case; "" if unknown
 // Whether the text before the cursor on a console's row is PowerShell's own prompt ("PS C:\Users\me> "), where an Enter
@@ -66,9 +70,9 @@ std::vector<std::wstring> commandLineWords(const std::wstring& line);   // as Wi
 // ---------------------------------------------------------------- a command's codes
 
 // A command typed in the address bar or run from the notes has codes for the list's selection filled in (5.12): %f each
-// selected item's path, %F all of them, %n each one's name, %N all names, %b each name without its extension, %d the
-// folder shown (`dir`), %{YYYY-MM-DD} the moment it runs as the pattern says, %% a percent sign. What that makes of the
-// line:
+// selected item's path, %F all of them, %n each one's name, %N all names, %b each name without its extension, %e the
+// first one's (one run), %d the folder shown (`dir`), %p its name, %{%Y-%m-%d} the moment it runs in date's own
+// conversions, %% a percent sign: as Linux file managers have them. What that makes of the line:
 struct Filled {
     std::vector<std::wstring> runs;   // the lines to run: one for each selected item with %f, %n or %b; else the one
     std::wstring error{};             // why it can't run, for the status bar
@@ -77,14 +81,19 @@ struct Filled {
                                       // blanks too, 0 more
     std::wstring whole{};             // the drive, share or home folder that a word with a value in it names all of
 };
-// `names`: the selected items' names in `dir`. `codePage`: the one an older program reads its command line in, the
-// system's (fitsCodePage). `now`: the moment a date's pattern gives, local time if none.
+// `names`: the selected items' names in `dir`, and `folders` which of them are folders (none if empty). `codePage`: the
+// one an older program reads its command line in, the system's (fitsCodePage). `now`: the moment a date's pattern
+// gives, local time if none.
 Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::vector<std::wstring>& names,
-                 const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr);
+                 const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr,
+                 const std::vector<bool>& folders = {});
 // How much of a shell a program is, which reads its arguments as commands: 0 none, 1 one that takes a "\" as it is (cmd,
 // PowerShell, Windows Terminal, a .bat, .cmd or .ps1 file), 2 one that does not (bash, sh, wsl). A value less plain
 // than that is not for it (Filled::plain).
 int shellOf(const std::wstring& program);
+// Whether a command's window stays open for its output to be read until the user closes it: cmd /k, powershell
+// -NoExit. Closing it then ends it as Ctrl+C would, and is no stop of the runs after it (5.3).
+bool keepsWindowOpen(const std::wstring& line);
 // Whether the program, as found on the PATH, can't stay in a network folder it is started in: cmd (and a .bat or .cmd
 // file it runs) goes on in C:\Windows, wsl and WSL's bash (System32's) in a folder of their own, where the names they
 // are given are other files. Git's bash takes one as it is.

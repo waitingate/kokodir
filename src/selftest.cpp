@@ -420,14 +420,25 @@ bool App::launchProbe() {
     writeFile(exe + L".said", toUtf8(folder) + "\n" + unitsInHex(line) + "\n" + start + "\n" + toUtf8(line));
     // And its command line as a row of a file there only while a step wants it: a line with a code can start it several
     // times at once (5.12), and each start's file would take the place of the last.
-    HANDLE runs = CreateFileW((exe + L".runs").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (runs != INVALID_HANDLE_VALUE) {
-        std::string row = toUtf8(line) + "\n";
+    auto addRow = [&](const std::string& row) {
+        HANDLE runs = CreateFileW((exe + L".runs").c_str(), FILE_APPEND_DATA,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (runs == INVALID_HANDLE_VALUE) return;
         DWORD n = 0;
         WriteFile(runs, row.data(), DWORD(row.size()), &n, nullptr);
         CloseHandle(runs);
+    };
+    addRow(toUtf8(line) + "\n");
+    // Told "sleep-N", it stays N ms and then says it ended, in a row of its own: runs one after another show so (5.3).
+    if (size_t at = line.find(L" sleep-"); at != line.npos) {
+        Sleep(DWORD(_wtoi(line.c_str() + at + 7)));
+        addRow(toUtf8(line) + " ended\n");
     }
+    // Told "exit-with-N" (also inside a word, from a file's name), it ends with that exit code, as a console program
+    // that failed does, or one its user stopped (0xC000013A, 3221225786) (5.3).
+    if (size_t at = line.find(L"exit-with-"); at != line.npos)
+        ExitProcess(UINT(wcstoul(line.c_str() + at + 10, nullptr, 10)));
     return true;
 }
 
@@ -2695,6 +2706,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         LinksFound links;
         FolderMade made{};
         std::wstring reached;
+        PutDone put;
+        ProgramsEnded ended;
     };
     auto strays = std::make_shared<Strays>();
     // What a reply taken for one would change. Not the folder reads done: one asked for before, late on a busy PC, can
@@ -2709,14 +2722,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             Strays& s = *strays;
             s.listing.path = s.icons.dir = s.deleted.view.focus = s.command.text = s.links.why = s.made.name =
-                s.reached = L"stray";
-            s.folders = {L"stray"};
+                s.reached = s.ended.program = L"stray";
+            s.folders = s.put.names = {L"stray"};
             *repliesBefore = replies();
             for (auto [msg, object] : std::initializer_list<std::pair<UINT, const void*>>{
                      {WM_APP_LOADED, &s.listing}, {WM_APP_ICONS, &s.icons}, {WM_APP_TREE, &s.tree},
                      {WM_APP_TREE_ICONS, &s.icons}, {WM_APP_TABS_READ, &s.folders}, {WM_APP_DELETED, &s.deleted},
                      {WM_APP_COMMAND, &s.command}, {WM_APP_LINKS, &s.links}, {WM_APP_NEWFOLDER, &s.made},
-                     {WM_APP_REACHED, &s.reached}}) {
+                     {WM_APP_REACHED, &s.reached}, {WM_APP_PUT, &s.put}, {WM_APP_ENDED, &s.ended}}) {
                 PostMessageW(wnd_, msg, 0, 1);
                 PostMessageW(wnd_, msg, 0, reinterpret_cast<LPARAM>(object));
             }
@@ -2725,7 +2738,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             const Strays& s = *strays;
             bool untouched = s.listing.path == L"stray" && s.icons.dir == L"stray" && s.folders.size() == 1 &&
                              s.deleted.view.focus == L"stray" && s.command.text == L"stray" && s.links.why == L"stray" &&
-                             s.made.name == L"stray" && s.reached == L"stray";
+                             s.made.name == L"stray" && s.reached == L"stray" && s.put.names.size() == 1 &&
+                             s.ended.program == L"stray";
             if (replies() != *repliesBefore) selfTest_->note = *repliesBefore + L" -> " + replies();
             return GetTickCount64() - selfTest_->startTick >= 300 && untouched && replies() == *repliesBefore &&
                    active_ == 1;
@@ -7095,6 +7109,139 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
         },
         [=] { return commandProgram(probe).has_value(); });
+    // Programs kept with Qoqdir: a qoqdir-tools folder next to the exe, looked in before the PATH (5.3), the test's beside its
+    // folder. The probe there, under its own name, comes before the one on the PATH.
+    const std::wstring tools = dir + L"-tools", kept = tools + L"\\" + kProbe;
+    add(L"a program named without a folder is found first in the qoqdir-tools folder next to the exe, then on the PATH, and "
+        L"runs in the folder shown (5.3)",
+        [=, this] {
+            CreateDirectoryW(tools.c_str(), nullptr);
+            CopyFileW(path(kProbe).c_str(), kept.c_str(), FALSE);
+            notesHold(L"", 0);
+            goTo(probe + L" x");
+        },
+        [=, this] {
+            return samePath(commandProgram(probe).value_or(L""), kept) &&
+                   fileText(kept + L".said").starts_with(toUtf8(dir) + "\n");
+        }, 20000);
+    // Waited for only in a line with codes: one without (cmd, python, ssh) is one the user talks to, and closes.
+    add(L"a console program run by a line with codes that ends with an error says so in the status bar once it has "
+        L"ended (5.3)",
+        [=, this] {
+            consoleStandIn_ = kept;   // counted as one: a real one would show its window
+            setMessage(L"");
+            goTo(probe + L" exit-with-3 %d");
+        },
+        [=, this] { return message() == L"qoqdir-probe.exe ended with code 3"; }, 20000);
+    auto saidAt = std::make_shared<ULONGLONG>(0);   // when the probe said it ran: then a moment for a message to come
+    auto quietAfter = [=, this] {
+        if (!*saidAt && !fileText(kept + L".said").empty()) *saidAt = GetTickCount64();   // it ran, and ended
+        return *saidAt && GetTickCount64() - *saidAt > 1500 && !message().starts_with(L"qoqdir-probe.exe");
+    };
+    auto runQuietly = [=, this](const std::wstring& line) {
+        *saidAt = 0;
+        DeleteFileW((kept + L".said").c_str());
+        setMessage(L"");
+        goTo(line);
+    };
+    add(L"...but one run by a line without codes is not waited for: it is one to talk to, closed when done (5.3)",
+        [=] { runQuietly(probe + L" exit-with-3"); }, quietAfter, 20000);
+    add(L"(files named 0, 4, 1 exit-with-3221225786 and 2)",
+        [=, this] {
+            for (const wchar_t* name : {L"0.txt", L"4.txt", L"1 exit-with-3221225786.txt", L"2.txt"})
+                writeFile(path(name));
+            refresh();
+        },
+        [=, this] { return idle() && listed(L"0.txt") && listed(L"4.txt") && listed(L"2.txt"); });
+    add(L"...and for a line run once for each selected item, in how many runs (5.3)",
+        [=, this] {
+            list_.select({L"0.txt", L"4.txt"}, L"0.txt");
+            setMessage(L"");
+            goTo(probe + L" exit-with-%b");
+        },
+        [=, this] { return message() == L"qoqdir-probe.exe ended with code 4 in 1 of 2 runs"; }, 20000);
+    // Run in turn, each once the one before has ended: started side by side, 7zr adding to one archive would collide.
+    auto rowsOf = [=] {
+        std::string text = fileText(kept + L".runs");
+        std::vector<std::string> lines;
+        for (size_t from = 0, end; (end = text.find('\n', from)) != std::string::npos; from = end + 1)
+            lines.push_back(text.substr(from, end - from));
+        return lines;
+    };
+    add(L"the runs of a console program go one after another, each once the one before has ended (5.3)",
+        [=, this] {
+            writeFile(kept + L".runs", "");
+            list_.select({L"0.txt", L"4.txt"}, L"0.txt");
+            goTo(probe + L" sleep-300 %b");
+        },
+        [=, this] {
+            std::vector<std::string> lines = rowsOf();
+            selfTest_->note = std::to_wstring(lines.size()) + L" rows";
+            return lines.size() == 4 && lines[0].ends_with(" sleep-300 0") && lines[1].ends_with(" sleep-300 0 ended") &&
+                   lines[2].ends_with(" sleep-300 4") && lines[3].ends_with(" sleep-300 4 ended");
+        }, 20000);
+    // Its user stops a run (closes its window, or Ctrl+C: it ends with 0xC000013A): that is no error, and the runs not
+    // started yet aren't, as when a loop in a terminal is stopped.
+    add(L"a run its user stops stops the runs not started yet, and the status bar says so (5.3)",
+        [=, this] {
+            writeFile(kept + L".runs", "");
+            list_.select({L"1 exit-with-3221225786.txt", L"2.txt"}, L"2.txt");
+            setMessage(L"");
+            goTo(probe + L" %b");
+        },
+        [=, this] {
+            selfTest_->note = std::to_wstring(rowsOf().size()) + L" rows";
+            return message() == L"qoqdir-probe.exe was stopped at run 1 of 2: the rest were not started" &&
+                   rowsOf().size() == 1;
+        }, 20000);
+    // A close while runs are still to start says so, once, and leaves the window open: the next one would stop them.
+    add(L"(a line running file by file, its second run still to start)",
+        [=, this] {
+            writeFile(kept + L".runs", "");
+            list_.select({L"0.txt", L"4.txt"}, L"0.txt");
+            goTo(probe + L" sleep-3000 %b");
+        },
+        [=, this] { return queues_ == 1; }, 20000);
+    add(L"closing the window then leaves it open, once, and says the runs not started would stop (5.3)",
+        [=, this] {
+            setMessage(L"");
+            if (queues_) SendMessageW(wnd_, WM_CLOSE, 0, 0);   // with none left to start it would close the test
+        },
+        [=, this] {
+            return IsWindow(wnd_) && queueTold_ &&
+                   message() == L"A line is still running file by file: closing again stops the runs not started yet";
+        });
+    add(L"...and the line goes on to its end, after which a close is not held any more (5.3)", nullptr,
+        [=, this] { return queues_ == 0 && !queueTold_ && rowsOf().size() == 4; }, 20000);
+    // A program with a window of its own shows its errors itself: an end with code 3 is not told. And not every program
+    // that ends with one has failed: Explorer started on a folder hands it to the Explorer running and ends with 1.
+    add(L"a program with a window of its own is not waited for: its errors are its own to show (5.3)",
+        [=, this] {
+            consoleStandIn_.clear();
+            runQuietly(probe + L" exit-with-3 %d");
+        },
+        quietAfter, 20000);
+    add(L"console programs are told from those with a window by their files: cmd.exe and a .cmd file are, Explorer and "
+        L"Qoqdir are not (5.3)",
+        nullptr, [=, this] {
+            wchar_t sys[MAX_PATH] = {}, win[MAX_PATH] = {};
+            GetSystemDirectoryW(sys, MAX_PATH);
+            GetWindowsDirectoryW(win, MAX_PATH);
+            writeFile(tools + L"\\t.cmd", "@rem");
+            return consoleProgram(sys + std::wstring(L"\\cmd.exe")) && consoleProgram(tools + L"\\t.cmd") &&
+                   !consoleProgram(win + std::wstring(L"\\explorer.exe")) && !consoleProgram(kept);
+        });
+    add(L"(the tools folder taken away, and the four files)",
+        [=, this] {
+            for (const wchar_t* name : {L"0.txt", L"4.txt", L"1 exit-with-3221225786.txt", L"2.txt"})
+                DeleteFileW(path(name).c_str());
+            refresh();
+        },
+        [=, this] {
+            deleteTree(tools);   // again until the probes started from there have all ended
+            return !exists(tools) && samePath(commandProgram(probe).value_or(L""), path(kProbe)) && idle() &&
+                   !listed(L"0.txt") && !listed(L"2.txt");
+        });
     // cmd, and a .cmd file it runs found on the PATH by its name ("npm"), can't stay in a network folder: refused once
     // found, before anything is asked of the share (5.3). Nothing answers at 192.0.2.1.
     auto onShare = std::make_shared<std::pair<Ran, Ran>>(Ran::yes, Ran::yes);
@@ -7162,6 +7309,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             for (const std::wstring& name : list_.selectedNames()) names += L" " + arg(name);
             return asked->empty() && rowsEnd({names + L" --x"}) && fileText(said).starts_with(toUtf8(dir) + "\n");
         }, 20000);
+    // %e: one name for the line, the first selected item's without its extension; a folder's stays whole (5.12).
+    add(L"(a folder named v1.2)",
+        [=, this] {
+            CreateDirectoryW(path(L"v1.2").c_str(), nullptr);
+            refresh();
+        },
+        [=, this] { return idle() && listed(L"v1.2"); });
+    add(L"typed, %e gives every run the first selected item's name without its extension, and %b keeps a folder's name "
+        L"whole (5.12)",
+        [=, this] {
+            list_.select({L"v1.2", codeA}, L"v1.2");
+            notesHold(L"", 0);
+            writeFile(runs, "");
+            goTo(probe + L" %e %b");
+        },
+        [=, this] { return asked->empty() && rowsEnd({L" v1.2 v1.2", L" v1.2 \"code a\""}); }, 20000);
+    add(L"(the folder v1.2 taken away)",
+        [=, this] {
+            RemoveDirectoryW(path(L"v1.2").c_str());
+            refresh();
+        },
+        [=, this] { return idle() && !listed(L"v1.2"); });
     // With a no, or a line that can't be filled in, what was typed stays in the address bar, selected, to be put right
     // (5.3).
     auto typedStays = [this](const std::wstring& typed) {
@@ -7201,7 +7370,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             return turnedAway() && asked->empty() && message() == L"%b needs a selected item" && typedStays(probe + L" %b.mp4");
         });
-    // A date's pattern needs no selection: the day the line runs, here as YYYY-MM-DD (midnight may come between).
+    // A date's pattern needs no selection: the day the line runs, here as %Y-%m-%d (midnight may come between).
     auto today = [] {
         SYSTEMTIME day;
         GetLocalTime(&day);
@@ -7209,12 +7378,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         return std::to_wstring(day.wYear) + L"-" + padded(day.wMonth) + L"-" + padded(day.wDay);
     };
     auto dayRan = std::make_shared<std::wstring>();
-    add(L"a notes line with %{YYYY-MM-DD} and nothing selected runs once, with the day it ran, which the question shows "
+    add(L"a notes line with %{%Y-%m-%d} and nothing selected runs once, with the day it ran, which the question shows "
         L"(5.12)",
         [=, this] {
             writeFile(runs, "");
             *dayRan = today();
-            noteLine(probe + L" x_%{YYYY-MM-DD}", 1);
+            noteLine(probe + L" x_%{%Y-%m-%d}", 1);
         },
         [=, this] {
             std::wstring day = askedOf(runIt, probe + L" x_" + *dayRan) ? *dayRan : today();
@@ -9063,6 +9232,7 @@ void App::selfTestTick() {
     else {
         CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));   // the notes' file goes with the folder
         DeleteFileW((t.dir + L"-notes.txt").c_str());
+        deleteTree(t.dir + L"-tools");   // left by a step that failed before it took it away
         deleteTree(t.dir);
     }
     exitCode_ = t.failures ? 1 : 0;

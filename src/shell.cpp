@@ -472,20 +472,43 @@ namespace {
 // What a worker asks of Windows: no box, and NOASYNC, as it ends right after.
 constexpr ULONG kFromWorker = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
 
+// `process`, if asked for: the started program's, or none if Windows gave none.
 bool shellExecute(HWND owner, ULONG mask, const wchar_t* verb, const wchar_t* file, const wchar_t* args,
-                  const wchar_t* dir) {
+                  const wchar_t* dir, HANDLE* process = nullptr) {
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof sei;
-    sei.fMask = mask;
+    sei.fMask = mask | (process ? SEE_MASK_NOCLOSEPROCESS : 0);
     sei.hwnd = owner;
     sei.lpVerb = verb;
     sei.lpFile = file;
     sei.lpParameters = args;
     sei.lpDirectory = dir;
     sei.nShow = SW_SHOWNORMAL;
-    return ShellExecuteExW(&sei) != FALSE;
+    bool done = ShellExecuteExW(&sei) != FALSE;
+    if (process) *process = done ? sei.hProcess : nullptr;
+    return done;
 }
+
+// setToolsFolder's. Never freed: a worker may still read it as the process ends, after static objects go.
+std::wstring& toolsFolder = *new std::wstring;
 }  // namespace
+
+void setToolsFolder(const std::wstring& dir) {
+    toolsFolder = dir;
+}
+
+bool consoleProgram(const std::wstring& path) {
+    SHFILEINFOW sfi{};
+    DWORD_PTR type = SHGetFileInfoW(path.c_str(), 0, &sfi, sizeof sfi, SHGFI_EXETYPE);
+    return LOWORD(type) && !HIWORD(type);   // a window's program gives the Windows version it was made for
+}
+
+bool consoleProcess(HANDLE process, const std::wstring& file) {
+    std::wstring image(32768, L'\0');
+    DWORD n = DWORD(image.size());
+    if (QueryFullProcessImageNameW(process, 0, image.data(), &n)) return consoleProgram(image.substr(0, n));
+    return consoleProgram(file);   // an image Windows doesn't name: the file it was started from
+}
 
 bool startProgram(HWND owner, const std::wstring& lnk) {
     // On a disk of this PC's own: a server could hold the window here, and Windows checks what comes from one, as it
@@ -613,20 +636,35 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
     }
     if (exts.size() == 1) exts = L";.com;.exe;.bat;.cmd;";
     if (!own.empty() && exts.find(L';' + own + L';') == std::wstring::npos) return name;   // a document, not a program
-    // Folder by folder along the PATH, each tried with every extension, as cmd and the Run box go: a .cmd early on the
-    // PATH wins over an .exe of that name further on.
-    std::wstring path = expandVars(L"%PATH%"), found(32768, L'\0');
-    for (size_t from = 0, semi; from <= path.size(); from = semi + 1) {
-        semi = std::min(path.find(L';', from), path.size());
-        std::wstring dir = path.substr(from, semi - from);
-        if (dir.size() >= 2 && dir.front() == L'"' && dir.back() == L'"') dir = dir.substr(1, dir.size() - 2);
-        if (dir.empty()) continue;
+    // A folder tried with every extension, as cmd and the Run box go: a .cmd early on the PATH wins over an .exe of
+    // that name further on.
+    std::wstring found(32768, L'\0');
+    auto in = [&](const std::wstring& dir) {
         for (size_t at = 0, end; (end = exts.find(L';', at)) != std::wstring::npos; at = end + 1) {
             std::wstring ext = exts.substr(at, end - at);
             if (ext.empty() || (!own.empty() && ext != own)) continue;
             DWORD n = SearchPathW(dir.c_str(), name.c_str(), ext.c_str(), DWORD(found.size()), found.data(), nullptr);
             if (n > 0 && n < found.size()) return found.substr(0, n);
         }
+        return std::wstring();
+    };
+    // First the qoqdir-tools folder next to the exe, which holds only what the user put there: a program kept with Qoqdir
+    // (7zr) runs wherever Qoqdir does, on any PC, from any drive letter (5.3). Asked for each name as a file there:
+    // SearchPath would take a ";" in the folder's own name for the end of one folder.
+    for (size_t at = 0, end; !toolsFolder.empty() && (end = exts.find(L';', at)) != std::wstring::npos; at = end + 1) {
+        std::wstring ext = exts.substr(at, end - at);
+        if (ext.empty() || (!own.empty() && ext != own)) continue;
+        std::wstring tool = joinPath(toolsFolder, own.empty() ? name + ext : name);
+        DWORD attrs = GetFileAttributesW(tool.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) return tool;
+    }
+    // Then folder by folder along the PATH.
+    std::wstring path = expandVars(L"%PATH%");
+    for (size_t from = 0, semi; from <= path.size(); from = semi + 1) {
+        semi = std::min(path.find(L';', from), path.size());
+        std::wstring dir = path.substr(from, semi - from);
+        if (dir.size() >= 2 && dir.front() == L'"' && dir.back() == L'"') dir = dir.substr(1, dir.size() - 2);
+        if (std::wstring program = dir.empty() ? L"" : in(dir); !program.empty()) return program;
     }
     std::wstring app = appPathProgram(name);
     if (!app.empty()) return app;
@@ -646,7 +684,7 @@ bool leavesShare(const std::wstring& program, const std::wstring& workDir) {
 }
 }  // namespace
 
-Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir) {
+Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir, Started* started) {
     // Blanks around what was typed are no part of it, and nor is one pair of quotes around all of it, as around a
     // path. Quotes anywhere else stay: commandProgram finds such a name nowhere.
     std::wstring_view all = trimmed(typed, L" \t");
@@ -659,7 +697,9 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
         // shortcut to one, which Windows would open in Explorer (4.4).
         if (!file || namesFolder(workDir, *file)) return Ran::no;
         if (leavesShare(*file, workDir)) return Ran::network;
-        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir) ? Ran::yes : Ran::no;
+        if (started) started->program = *file;
+        HANDLE* process = started ? &started->process : nullptr;
+        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir, process) ? Ran::yes : Ran::no;
     };
     // "notepad file.txt": a first word that names something is that, with the rest as its arguments: a program on the
     // PATH, or a document that opens. Only else is all of the line one name in the folder shown ("my notes.txt",
@@ -678,7 +718,7 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
     return run(commandProgram(command), nullptr);
 }
 
-Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain) {
+Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain, Started* started) {
     // The program is the first word, up to a blank or all that one pair of quotes holds ("my tool"); fillCodes puts one
     // blank between the words, and a pair round every word with a blank.
     bool quoted = line.starts_with(L'"');
@@ -690,7 +730,9 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     if (plain < shellOf(*program)) return Ran::shell;
     const wchar_t* args = space == line.npos ? nullptr : line.c_str() + space + 1;
     const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();
-    return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir) ? Ran::yes : Ran::no;
+    if (started) started->program = *program;
+    HANDLE* process = started ? &started->process : nullptr;
+    return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir, process) ? Ran::yes : Ran::no;
 }
 
 std::optional<Terminal> terminalProgram() {

@@ -46,13 +46,24 @@ enum : UINT {
     WM_APP_LOADED = WM_APP + 1, WM_APP_CLOSETAB, WM_APP_RENAME, WM_APP_ICONS, WM_APP_TREE,
     WM_APP_MIDDLECLICK, WM_APP_TABS_SAVED, WM_APP_TABS_READ, WM_APP_PRESSTAB, WM_APP_DRAGTAB, WM_APP_TREE_ICONS,
     WM_APP_BOOKMARKS, WM_APP_NEWWINDOW, WM_APP_BOOKMARKED, WM_APP_DELETED, WM_APP_COMMAND, WM_APP_TERMINAL,
-    WM_APP_WANTICONS, WM_APP_LINKS, WM_APP_NEWFOLDER, WM_APP_REACHED, WM_APP_PICKED, WM_APP_PUT, WM_APP_CHANGED
+    WM_APP_WANTICONS, WM_APP_LINKS, WM_APP_NEWFOLDER, WM_APP_REACHED, WM_APP_PICKED, WM_APP_PUT, WM_APP_ENDED,
+    WM_APP_QUEUE, WM_APP_CHANGED
 };
 
 struct CommandDone {   // a typed command's reply from its worker (goToTyped)
     UINT seq;
     Ran ran;
     std::wstring text;   // as typed
+};
+
+struct ProgramsEnded {   // what a line's console runs came to, once over, if anything is to be told (goToTyped)
+    std::wstring program;   // the file's name, "7zr.exe"
+    DWORD code = 0;         // the first error's exit code
+    size_t failed = 0;      // runs that ended with an error
+    size_t ran = 0;         // runs that ended
+    size_t runs = 0;        // runs the line has
+    size_t cut = 0;         // the run, from 1, that stopped the rest: its user stopped it, or it couldn't start
+    bool stopped = false;   // ...its user stopped it: its window closed, or Ctrl+C
 };
 
 struct PutDone {   // Move or Copy picked items here, its reply from its worker (putPicked)
@@ -358,6 +369,9 @@ private:
     bool notesShown_ = true;        // Ctrl+M hides them; they go with the tree too
     bool askNotes_ = true;          // a line of them asks before it runs a command or opens a file (5.12)
     std::function<int(const std::wstring&)> answers_;   // a test's answer to that, or "Open N files?", for the user
+    std::wstring consoleStandIn_;   // a test's program, counted as a console one: Windows' would show a window
+    int queues_ = 0;                // lines running a console program file by file, with runs still to start
+    bool queueTold_ = false;        // a close was held once for them: the next one stops their runs not started
     int notesHeight_ = 190;         // in 96-DPI units; their splitter sets it
     bool notesVisible() const { return notes_ && treeShown_ && notesShown_; }
     bool hintedFilter_ = false, hintedUp_ = false;   // the two things Explorer users don't expect, said once (5.4)

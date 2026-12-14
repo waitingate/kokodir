@@ -22,7 +22,7 @@ void App::goToTyped(bool notes) {
         focusList();
         return;
     }
-    std::wstring typed = expandVars(text);   // only what the user typed has its %VARS% expanded (a command's too)
+    std::wstring typed = expandVars(text, true);   // only what the user typed has its %VARS% expanded (a command's too)
     // A line of the notes goes on from the address bar but is not left there, however it ends: Enter there would run it
     // unasked (5.12). A line typed by hand that goes no further stays, selected, to be put right (5.3).
     if (notes) SetWindowTextW(address_, locationText(tab().path).c_str());
@@ -56,8 +56,15 @@ void App::goToTyped(bool notes) {
         warn(L"Can't find \"" + text + L"\"");
         return stop();   // left selected, like a bad path, so it can be corrected (5.3)
     }
-    // Its codes filled in with the list's selection (5.12): what is shown is what they take.
-    Filled fill = fillCodes(typed, list_.dir(), list_.selectedNames(), knownFolder(FOLDERID_Profile));
+    // Its codes filled in with the list's selection (5.12): what is shown is what they take. A folder's name has no
+    // extension for %b and %e to drop.
+    std::vector<std::wstring> names;
+    std::vector<bool> folders;
+    for (const Item& item : list_.selectedItems()) {
+        names.push_back(item.name);
+        folders.push_back(item.isDir());
+    }
+    Filled fill = fillCodes(typed, list_.dir(), names, knownFolder(FOLDERID_Profile), CP_ACP, nullptr, folders);
     if (!fill.error.empty()) {
         warn(fill.error);
         return stop();
@@ -74,12 +81,56 @@ void App::goToTyped(bool notes) {
     // Finding the program reads every folder on the PATH, and starting it can wait on Windows (a UAC prompt): both on
     // a worker, so a folder on the PATH that doesn't answer can't hold the window (4.1). Its reply says Can't find, or
     // puts the path back and goes to the list (WM_APP_COMMAND). A close meanwhile doesn't stop it (holdProcess, 4.9).
+    // A line with codes whose program is a console one (7zr, ffmpeg: its window closes as it ends, and what it said with
+    // it) runs file by file, each run once the one before has ended: three 7zr adding to one archive (7zr a %e.7z %n)
+    // would collide, and 16 ffmpeg at once would choke the PC. An exit code other than 0 is told once a run has ended
+    // (WM_APP_ENDED). A run its user stops (Ctrl+C, or its window closed) stops those not started yet: Windows ends such
+    // a program with 0xC000013A, and 7-Zip and ffmpeg, which catch it, with 255. Not a run of `cmd /k` or `powershell
+    // -NoExit`, whose window stays open to be read: closing it is its end, and the next run goes on. Closing Qoqdir stops
+    // them too, after a word (queues_). A line without codes (cmd, python, ssh: used to talk to) is not waited for, nor
+    // a program with a window, which shows its own errors (5.3).
     inBackground([wnd = wnd_, seq = ++commands_, runs = std::move(fill.runs), text, dir, used = fill.used,
-                  plain = fill.plain, hold = holdProcess()] {
+                  plain = fill.plain, hold = holdProcess(), standIn = consoleStandIn_]() mutable {
         Ran ran = Ran::yes;   // each in turn, until one does not start
-        for (size_t i = 0; i < runs.size() && ran == Ran::yes; ++i)
-            ran = used ? runFilled(wnd, runs[i], dir, plain) : runCommand(wnd, runs[i], dir);
-        post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, ran, text}));
+        bool told = false, queued = false;   // the reply given (once the first run waited for has started); queues_ told
+        ProgramsEnded end;
+        end.runs = runs.size();
+        // queues_ is told while runs are still to start: once the last has started, a close has none to stop.
+        auto unqueue = [&] {
+            if (std::exchange(queued, false)) PostMessageW(wnd, WM_APP_QUEUE, 0, kFromWorker);
+        };
+        for (size_t i = 0; i < runs.size() && ran == Ran::yes && !end.cut; ++i) {
+            if (told && !IsWindow(wnd)) break;   // the window closed: the runs not started stay so
+            Started s;
+            ran = used ? runFilled(wnd, runs[i], dir, plain, &s) : runCommand(wnd, runs[i], dir, &s);
+            if (ran != Ran::yes && told) end.cut = i + 1;   // the reply said it started: this is told on its own
+            if (!s.process) continue;
+            if (used && (consoleProcess(s.process, s.program) || (!standIn.empty() && samePath(s.program, standIn)))) {
+                end.program = leafName(s.program);
+                if (!std::exchange(told, true)) {
+                    post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, ran, text}));
+                    hold.reset();   // started: a close doesn't wait for the runs, it stops those not started
+                }
+                if (i + 1 == runs.size()) unqueue();
+                else if (!queued) queued = PostMessageW(wnd, WM_APP_QUEUE, 1, kFromWorker) != FALSE;
+                // Waited for serving this thread's COM meanwhile, as a thread of a single-threaded apartment must.
+                DWORD index = 0, code = 0;
+                if (FAILED(CoWaitForMultipleHandles(0, INFINITE, 1, &s.process, &index)))
+                    WaitForSingleObject(s.process, INFINITE);
+                GetExitCodeProcess(s.process, &code);
+                ++end.ran;
+                if ((code == DWORD(STATUS_CONTROL_C_EXIT) || code == 255) && !keepsWindowOpen(runs[i])) {   // stopped
+                    end.stopped = true;
+                    if (i + 1 < runs.size()) end.cut = i + 1;
+                } else if (code && code != DWORD(STATUS_CONTROL_C_EXIT) && !end.failed++) {
+                    end.code = code;
+                }
+            }
+            CloseHandle(s.process);
+        }
+        if (!told) post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, ran, text}));
+        unqueue();
+        if (end.failed || end.cut) post(wnd, WM_APP_ENDED, 0, std::make_unique<ProgramsEnded>(std::move(end)));
     });
 }
 

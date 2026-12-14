@@ -60,6 +60,9 @@ Priorities, in order:
   - `qoqdir-notes.txt` for the notes (5.12), created at start if missing.
   - Nothing in the registry or AppData. The one exception is the crash log in
     `%TEMP%` (4.10).
+
+  It reads one more folder there, never made by it: `qoqdir-tools\`, programs a
+  command finds by name (5.3).
 - Names: "Qoqdir" in window titles and messages, lowercase `qoqdir` in file
   names (`qoqdir.exe`, `qoqdir.ini`, `qoqdir-*.log`).
 - Unicode everywhere: file names in any language show, sort, rename and open
@@ -427,6 +430,33 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     go on in C:\Windows and WSL in a folder of its own, the names it was given
     meaning files there ("Not run: cmd and WSL can't start in a network
     folder"). Git's bash takes a network folder as it is.
+    A line with codes (5.12) whose program is a console one closes its
+    window as it ends, and what it said goes with it (7zr, ffmpeg; a .bat or
+    .cmd file, a .py file python runs: the program that really runs counts).
+    So its runs go one after another, each once the one before has ended:
+    `7zr a %e.7z %n` adds the files to one archive in turn, where runs side
+    by side would collide, and 16 files for ffmpeg are converted one at a time.
+    The address bar is free again once the first run has started. A run that
+    ends with an exit code other than 0 doesn't stop the rest, and once they
+    are over the status bar says so, without a beep, as it may be no error
+    (robocopy ends with 1 when it copied): "7zr.exe ended with code 2", or for
+    several runs "7zr.exe ended with code 2 in 1 of 5 runs" (the first error's
+    code; Windows' own in hex, "0xC0000005"; `exit(-1)` as -1). A run its
+    user stops (Ctrl+C, or its window closed: code 0xC000013A, or 255 from
+    7-Zip and ffmpeg, which catch it) is no error, and stops the runs not
+    started yet ("7zr.exe was stopped at run 3 of 16: the rest were not
+    started"); so does a run that doesn't start ("7zr.exe didn't start for run
+    3 of 16: ..."), and errors before it are told with it ("...; before it,
+    code 2 in 1 of 2 runs"). Not a run of `cmd /k` or `powershell -NoExit`,
+    whose window stays open to be read: closing it is its end, and the next
+    run starts. Closing the window while runs are still to start (until the
+    last has started) leaves it open, once, and once more for a line begun
+    since: "A line is still running file by file: closing again stops the
+    runs not started yet"; the run going on goes on by itself. A line without
+    codes (`cmd`, `python`, `ssh host`: programs to talk to) isn't waited for,
+    and nor is a program with a window of its own, which shows its errors
+    itself and opens together with the others (Explorer started on a folder
+    ends with 1 all the same).
     While a tab switch is reading the tab's folder, Enter on anything but a
     full path or `..` waits until the folder is shown (until then a subfolder's
     name can't be told from a program's), then continues. It is dropped by
@@ -435,8 +465,15 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     line).
     Text that starts with a full path is a path: `"C:\Tools\app.exe" file.txt`
     doesn't run (the path alone does). A program named without a folder (`cmd`,
-    `code`) is the one on the PATH, found the way the Run box finds it, never a
-    file of that name in the current folder, where Windows would look first. A
+    `code`) is the one in the `qoqdir-tools` folder next to the exe if it is
+    there, else the one on the PATH, found the way the Run box finds it; never
+    a file of that name in the current folder, where Windows would look first.
+    The `qoqdir-tools` folder holds only what the user put there (`7zr.exe`),
+    so a notes line can use it wherever Qoqdir runs, on any PC and from any
+    drive letter; Qoqdir never makes the folder. It comes first, as a
+    program's own folder does for Windows, and is named after Qoqdir, as its
+    other files are, so that no folder an unpacked download brings (`tools`)
+    passes for it when the exe sits in Downloads. A
     document's name (`notes.txt`) still opens the folder's own file. Extensions
     are read as Windows reads them: there's none if a blank follows the period
     (`Mr. Smith` is a program name). With several words, if the first word names
@@ -861,8 +898,9 @@ qoqdir [options] [folder ...]
   action per line, named as in the menus, with its main key; a second key only
   when it does something the first can't (Ctrl+F filters from anywhere).
   Explorer's other keys work but aren't listed, nor are Enter and Ctrl+C. No
-  tab stops. It ends with the command line by example and "More detail: type
-  qoqdir --help in a terminal".
+  tab stops. Then the codes of a command (5.12) in a few lines, with one
+  example and where a user's own tools go. It ends with the command line by
+  example and "More detail: type qoqdir --help in a terminal".
 - When the first folder shows, the status bar says "F1 shows the keys", unless
   it has something else to say; a folder that fails to open says why instead.
 - `--selftest` runs the self-test (7.2) in `qoqdir-test.exe`; the exe users get
@@ -970,35 +1008,63 @@ is on a monitor.
   asking (`AskNotes=0`, 5.11; `AskNotes=1` brings it back).
 - Codes. A line run from the notes, or typed or dropped in the address bar as a
   command, has these filled in from the list's selection (in its order, folders
-  included), after its `%VARIABLES%` (5.3):
+  included), after its `%VARIABLES%` (5.3). They mean what they mean in Linux
+  file managers: `%f %F %n %N %d` as in the freedesktop.org Desktop Entry
+  specification and Thunar, `%b` as in Midnight Commander, `%e %p` as in Nemo,
+  and the date's conversions as in `date` (strftime):
   - `%f`: each selected item's full path, running the line once for each;
   - `%F`: all their full paths in one run, each as its own word;
   - `%n`: each one's name, relative to the folder shown (where the line runs),
     once for each;
   - `%N`: all their names in one run, each as its own word;
   - `%b`: each name without its extension, once for each (`ffmpeg -i %n
-    %b.mp4`); a name that is all extension (`.gitignore`) stays whole;
-  - `%d`: the folder shown;
-  - `%{YYYY-MM-DD}`: the moment the line runs, in local time, as the pattern
-    in the braces says: `YYYY` the year, `MM` the month, `DD` the day, `hh`
-    the hour (00 to 23), `mm` the minute, `ss` the second, each with its
-    leading zeros, and `-`, `_` and `.` as written (`ffmpeg -i %n
-    %b_%{YYYY-MM-DD}.mp4`; `%{YYYYMMDD-hhmm}` is `20261214-1307`). Every run
-    of a line gets the same moment. It needs no selection and no folder
-    shown. Anything else in the braces runs nothing ("%{YYYY/MM} is not a
-    date: it takes YYYY, MM, DD, hh, mm, ss and - _ ."), and nor does a `%{`
-    with no `}` ("%{ has no } to end it");
-  - `%%`: a percent sign.
+    %b.mp4`); a name that is all extension (`.gitignore`) stays whole, and
+    so does a folder's (`v1.2`), which has none;
+  - `%e`: the first selected item's name (in the list's order) without its
+    extension, the same way, in one run: `7zr a %e.7z %N` makes one archive
+    of them all named after it, as Send to names a zip after one of them
+    (`a-1.txt`, `a-2.txt` and `a-3.txt` make `a-1.7z`); in a line that runs
+    once for each, each run gets the first's;
+  - `%d`: the folder shown (`7zr a %d.7z %N` makes `D:\work\photos.7z` next
+    to `D:\work\photos`);
+  - `%p`: its name, whole (`7zr a %p.7z %N` makes `photos.7z` inside it); a
+    share's own name for `\\server\share`, and a drive's letter for its top
+    folder (`D` for `D:\`), whose name as shown (`USB (D:)`) has a `:` that no
+    file name can; for a folder with no name of its own (a volume shown as
+    `\\?\Volume{...}\`) the line runs nothing ("%p: ... has no name of its
+    own");
+  - `%{%Y-%m-%d}`: the moment the line runs, in local time, in the
+    conversions `date +%Y-%m-%d` has: `%Y` the year, `%y` its last two
+    digits, `%m` the month, `%d` the day, `%H` the hour (00 to 23), `%M` the
+    minute, `%S` the second, each with its leading zeros, `%F` all of
+    `%Y-%m-%d`; and `-`, `_` and `.` as written (`ffmpeg -i %n
+    %b_%{%F}.mp4`; `%{%Y%m%d-%H%M}` is `20261214-1307`). Every run of a line
+    gets the same moment. It needs no selection and no folder shown.
+    Anything else in the braces runs nothing, `%T` too, whose colons no file
+    name can have ("%{%Y/%m} is not a date: it takes %Y %y %m %d %H %M %S %F
+    and - _ ."), and nor does a `%{` with no `}` ("%{ has no } to end it").
+    Windows' variables aren't read in the braces: one named `Y` would
+    otherwise take `%Y%` out of `%{%Y%m%d}`;
+  - `%%`: a percent sign; `%%{...}` stays as typed up to its `}`, the
+    conversions in it (`%d`, `%F`) being no codes then, unless a blank or a
+    quote comes first, which a pattern can't have: then only `%%` is kept.
 
   A code followed by a letter or digit is not a code, so an unset Windows
   variable (`%NVM_HOME%`) stays as typed: `%b_small.mp4` has one, `%bsmall`
-  has none; a date's pattern ends at its `}`, whatever follows. A name starting with anything but a letter, a digit, `.` or `_`
-  gets `.\` in front, so no program takes it for an option or a command
-  (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads as its
-  arguments). With nothing selected, a line with a selection code runs
-  nothing ("%f needs a selected item"); with no folder shown (This PC, a tab
-  not available) no code but a date's is filled in ("%d needs a folder
-  shown").
+  has none; a date's pattern ends at its `}`, whatever follows. With nothing
+  selected, a line with a selection code runs nothing ("%f needs a selected
+  item"); with no folder shown (This PC, a tab not available) no code but a
+  date's is filled in ("%d needs a folder shown"). That is one of three
+  things that differ from those file managers on purpose: Thunar would take
+  the folder shown as the selection, and `del %F` would be about the folder
+  itself. The others: a `%` and a letter that is no code stays as typed (the
+  Desktop Entry specification refuses the line, but a Windows variable looks
+  the same, and so does cmd's `for %i`); and a code may be inside quotes, as
+  Qoqdir quotes each value itself. Outside the braces `%d` is the folder
+  shown, not the day. A name starting with anything but a letter, a digit,
+  `.` or `_` gets `.\` in front, so no program takes it for an option or a
+  command (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads as
+  its arguments).
   - The first word is the program, as typed: a code in it stops the line ("The
     program can't come from a code"). A word ends at a blank, or is what one
     pair of quotes holds. A value stays inside its code's word, which gets
@@ -1007,8 +1073,10 @@ is on a monitor.
     alone, as a word of its own"). Quotes anywhere else, or after a backslash,
     are refused ("In a line with codes, quotes go round a whole word"). A value
     is not read again for codes. `%d\x` in `E:\` is `E:\x`. A line longer than
-    Windows accepts runs nothing ("Too long for Windows: %F has too many
-    items").
+    Windows accepts (32,767 characters: `%F` of some hundreds of files) runs
+    nothing, and says how to do without ("Too long for Windows: %F has too
+    many items; select their folder instead", the code named being the `%F`
+    or `%N` that made it so).
   - A shell runs its arguments as commands, so it only gets plain values: cmd,
     powershell, pwsh, wt and `.bat`, `.cmd`, `.ps1` files only when every value
     is letters, digits, blanks and `\ . _ - :`; bash, sh and wsl the same
@@ -1194,7 +1262,9 @@ At least these, with concrete examples:
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and
   never taken as an option or a command (`-`, `+`, `@`, `~` first; not a letter
-  in any script, a digit, `.` or `_`), `%b` of a name that's all extension,
+  in any script, a digit, `.` or `_`), `%b` of a name that's all extension
+  and of a folder, `%e` the first's in one run or in each, `%p` of a folder,
+  a share and a drive's top folder,
   `%%`, a code
   followed by a letter; a date's pattern at a set moment, in any order, the
   same in each run, without a selection or folder, and refused with anything
@@ -1704,7 +1774,17 @@ expected result:
     that is the program's path asks before it's opened; Yes with "Don't ask
     again" opens it and the next line runs without asking, but not one with a
     character that doesn't show.
-    With the test folder on the PATH: a line for cmd, or for a .cmd file there
+    With the test folder on the PATH: a copy in the test's tools folder comes
+    before the PATH's and runs in the folder shown; counted as a console
+    program, it ending with code 3 in a line with a code is told once it has
+    ended, but not in a line without one, and for a line run for two items, in
+    1 of 2 runs; its two runs of 300 ms go one after the other; the first of
+    two ending with 0xC000013A, as one its user stopped, keeps the second from
+    starting and says so; a close while a second run of 1.5 s is to start
+    leaves the window open, once, saying why, and the line then ends as it
+    would; not counted as one, it isn't told; cmd.exe and a .cmd file are
+    console programs, Explorer and Qoqdir are not. A line for
+    cmd, or for a .cmd file there
     by its name, isn't run in a network folder, nothing asked of the share; the
     copy's name followed by a word holding
     a folder runs the copy with that word, not a copy in a folder named after
@@ -1717,11 +1797,13 @@ expected result:
     Codes, with 16 files created (a blank, a `-` and an `&` in their names): a
     notes line with `%f` and two selected runs the copy once with each path,
     after one question that says 2 times; typed, `%N --x` runs it once with both
-    names in the folder shown, asking nothing; one that would run 16 times asks,
+    names in the folder shown, asking nothing; with a folder `v1.2` and a file
+    selected, `%e %b` gives both runs `v1.2` first, and the folder's name
+    whole; one that would run 16 times asks,
     typed too, and with No runs nothing and stays in the address bar, selected;
     typed with U+202E it isn't run, and the status bar doesn't mention the
     notes; with nothing selected, `%b` runs nothing and says why, and a notes
-    line with `%{YYYY-MM-DD}` runs once with the day, shown in its question;
+    line with `%{%Y-%m-%d}` runs once with the day, shown in its question;
     cmd isn't given the name with the `&`; a copy whose name has a blank, typed
     in quotes (`"qoqdir probe" %n`), runs. Run this line on the notes' menu goes to the
     folder on the caret's line.
