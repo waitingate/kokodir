@@ -664,6 +664,30 @@ int main(int argc, char** argv) {
               fillCodes(L"tool %n %b", L"D:\\w", {L"a&b.txt"}, home).plain == 0 &&
               fillCodes(L"tool %n", L"D:\\w", {L"100%.txt"}, home).plain == 0 &&
               fillCodes(L"tool 50%% x", L"D:\\w", {}, home).plain == 2);
+        // %{...}: the moment the line runs, as its pattern says, the same in every run of it. It needs no selection and
+        // no folder shown, and ends at its "}", whatever follows.
+        const SYSTEMTIME at{2026, 3, 6, 7, 9, 5, 4, 0};   // Saturday 7 March 2026, 09:05:04
+        auto dated = [&](const std::wstring& line, const std::wstring& in = L"D:\\w",
+                         const std::vector<std::wstring>& names = {}) {
+            Filled f = fillCodes(line, in, names, home, CP_ACP, &at);
+            std::wstring joined;
+            for (const std::wstring& run : f.runs) joined += (joined.empty() ? L"" : L"|") + run;
+            return f.error.empty() ? joined : L"error: " + f.error;
+        };
+        CHECK_EQ(dated(L"ffmpeg -i %n %b_%{YYYY-MM-DD}.mp4", dir, {L"clip.mov"}), L"ffmpeg -i clip.mov clip_2026-03-07.mp4");
+        CHECK_EQ(dated(L"7z a backup_%{YYYYMMDD-hhmm}.7z x"), L"7z a backup_20260307-0905.7z x");
+        CHECK_EQ(dated(L"md %{DD.MM.YYYY_hh-mm-ss}", L""), L"md 07.03.2026_09-05-04");
+        CHECK_EQ(dated(L"tool %n_%{ss}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
+        CHECK_EQ(dated(L"tool \"%{YYYY} x\" %{MM}x %%{YYYY}"), L"tool \"2026 x\" 03x %{YYYY}");
+        CHECK(fillCodes(L"cmd /c md %{YYYY-MM-DD}", L"D:\\w", {}, home, CP_ACP, &at).plain == 2);
+        const std::wstring takes = L"} is not a date: it takes YYYY, MM, DD, hh, mm, ss and - _ .";
+        CHECK_EQ(dated(L"tool %{YYYY/MM}"), L"error: %{YYYY/MM" + takes);
+        CHECK_EQ(dated(L"tool %{yyyy}"), L"error: %{yyyy" + takes);
+        CHECK_EQ(dated(L"tool %{YYYY MM}"), L"error: %{YYYY MM" + takes);
+        CHECK_EQ(dated(L"tool %{}"), L"error: %{" + takes);
+        CHECK_EQ(dated(L"tool %{YYYY"), L"error: %{ has no } to end it");
+        CHECK_EQ(dated(L"tool %{"), L"error: %{ has no } to end it");
+        CHECK_EQ(dated(L"%{YYYY}.exe x"), L"error: The program can't come from a code");
         // A word that names a whole drive, share or home folder, from where a value in it starts.
         auto whole = [&](const wchar_t* line, const wchar_t* in, std::vector<std::wstring> names = {}, UINT cp = CP_ACP) {
             return fillCodes(line, in, names, home, cp).whole;

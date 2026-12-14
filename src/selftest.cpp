@@ -7201,6 +7201,25 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             return turnedAway() && asked->empty() && message() == L"%b needs a selected item" && typedStays(probe + L" %b.mp4");
         });
+    // A date's pattern needs no selection: the day the line runs, here as YYYY-MM-DD (midnight may come between).
+    auto today = [] {
+        SYSTEMTIME day;
+        GetLocalTime(&day);
+        auto padded = [](WORD n) { return std::wstring(n < 10 ? L"0" : L"") + std::to_wstring(n); };
+        return std::to_wstring(day.wYear) + L"-" + padded(day.wMonth) + L"-" + padded(day.wDay);
+    };
+    auto dayRan = std::make_shared<std::wstring>();
+    add(L"a notes line with %{YYYY-MM-DD} and nothing selected runs once, with the day it ran, which the question shows "
+        L"(5.12)",
+        [=, this] {
+            writeFile(runs, "");
+            *dayRan = today();
+            noteLine(probe + L" x_%{YYYY-MM-DD}", 1);
+        },
+        [=, this] {
+            std::wstring day = askedOf(runIt, probe + L" x_" + *dayRan) ? *dayRan : today();
+            return askedOf(runIt, probe + L" x_" + day) && rowsEnd({L" x_" + day});
+        }, 20000);
     add(L"a shell is not given a name that is more than plain words (5.12)",
         [=, this] {
             list_.select({L"code&c.txt"}, L"code&c.txt");

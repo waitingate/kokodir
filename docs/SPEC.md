@@ -979,16 +979,26 @@ is on a monitor.
   - `%b`: each name without its extension, once for each (`ffmpeg -i %n
     %b.mp4`); a name that is all extension (`.gitignore`) stays whole;
   - `%d`: the folder shown;
+  - `%{YYYY-MM-DD}`: the moment the line runs, in local time, as the pattern
+    in the braces says: `YYYY` the year, `MM` the month, `DD` the day, `hh`
+    the hour (00 to 23), `mm` the minute, `ss` the second, each with its
+    leading zeros, and `-`, `_` and `.` as written (`ffmpeg -i %n
+    %b_%{YYYY-MM-DD}.mp4`; `%{YYYYMMDD-hhmm}` is `20261214-1307`). Every run
+    of a line gets the same moment. It needs no selection and no folder
+    shown. Anything else in the braces runs nothing ("%{YYYY/MM} is not a
+    date: it takes YYYY, MM, DD, hh, mm, ss and - _ ."), and nor does a `%{`
+    with no `}` ("%{ has no } to end it");
   - `%%`: a percent sign.
 
   A code followed by a letter or digit is not a code, so an unset Windows
   variable (`%NVM_HOME%`) stays as typed: `%b_small.mp4` has one, `%bsmall`
-  has none. A name starting with anything but a letter, a digit, `.` or `_`
+  has none; a date's pattern ends at its `}`, whatever follows. A name starting with anything but a letter, a digit, `.` or `_`
   gets `.\` in front, so no program takes it for an option or a command
   (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads as its
   arguments). With nothing selected, a line with a selection code runs
   nothing ("%f needs a selected item"); with no folder shown (This PC, a tab
-  not available) no code is filled in ("%d needs a folder shown").
+  not available) no code but a date's is filled in ("%d needs a folder
+  shown").
   - The first word is the program, as typed: a code in it stops the line ("The
     program can't come from a code"). A word ends at a blank, or is what one
     pair of quotes holds. A value stays inside its code's word, which gets
@@ -1186,7 +1196,9 @@ At least these, with concrete examples:
   never taken as an option or a command (`-`, `+`, `@`, `~` first; not a letter
   in any script, a digit, `.` or `_`), `%b` of a name that's all extension,
   `%%`, a code
-  followed by a letter; a value with a blank in quotes, a backslash before a
+  followed by a letter; a date's pattern at a set moment, in any order, the
+  same in each run, without a selection or folder, and refused with anything
+  else in its braces or no `}`, or in the program's word; a value with a blank in quotes, a backslash before a
   closing quote doubled, every word coming back whole (random folders and
   names too); nothing selected, This PC, `%F` inside a word, a code in the
   program's word, quotes not around a whole word, a line too long; which values
@@ -1708,9 +1720,10 @@ expected result:
     names in the folder shown, asking nothing; one that would run 16 times asks,
     typed too, and with No runs nothing and stays in the address bar, selected;
     typed with U+202E it isn't run, and the status bar doesn't mention the
-    notes; with nothing selected, `%b` runs nothing and says why; cmd isn't
-    given the name with the `&`; a copy whose name has a blank, typed in quotes
-    (`"qoqdir probe" %n`), runs. Run this line on the notes' menu goes to the
+    notes; with nothing selected, `%b` runs nothing and says why, and a notes
+    line with `%{YYYY-MM-DD}` runs once with the day, shown in its question;
+    cmd isn't given the name with the `&`; a copy whose name has a blank, typed
+    in quotes (`"qoqdir probe" %n`), runs. Run this line on the notes' menu goes to the
     folder on the caret's line.
     A copy that faults inside a DLL, in its window procedure, logs exception
     0xC0000005 outside the exe. A DLL loaded by name is never taken from next to

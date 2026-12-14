@@ -231,7 +231,9 @@ The notes (5.12):
 - Command codes (`%f`, `%n`...) are plain text handling in `folder.cpp`
   (`fillCodes`): `goToTyped` passes the line, the folder and the selected
   names, and gets back a line per run, or the reason why not. `runFilled`
-  starts each, and gives a shell only plain values.
+  starts each, and gives a shell only plain values. A date's pattern
+  (`%{YYYY-MM-DD}`, `dateOf`) takes one moment for all the runs: local time,
+  or the one a unit test passes.
 - `saveNotes` writes two seconds after the last change (`kNotesTimer`, set on
   `EN_CHANGE`) and when the window goes. `hintProc` draws the empty box's
   word, like the filter box's funnel.

@@ -159,10 +159,12 @@ A command can use the files selected in the list:
 | `%N` | all the names, in one run |
 | `%b` | each name without its extension, once per file |
 | `%d` | the folder shown |
+| `%{YYYY-MM-DD}` | the date it runs, as the pattern says: `YYYY`, `MM`, `DD`, and `hh`, `mm`, `ss` for the time, in any order, with `-` `_` `.` between |
 | `%%` | a percent sign |
 
     ffmpeg -i %n %b.mp4
     7z a backup.7z %F
+    7z a backup_%{YYYYMMDD-hhmm}.7z %F
 
 Names with blanks get quotes, and a name that starts with a sign (`-x`,
 `+x`, `@x`) gets `.\` in front, so the program takes it as a file, never as

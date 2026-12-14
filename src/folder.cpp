@@ -465,31 +465,76 @@ std::wstring inCodePage(std::wstring word, UINT codePage) {
 }
 
 // The code at `at`, its letter: a percent sign and one of f F n N b d %, which no letter or digit follows, so that a
-// %NAME% of Windows' that it doesn't have ("%NVM_HOME%") stays as it is. 0 for none.
+// %NAME% of Windows' that it doesn't have ("%NVM_HOME%") stays as it is; or "{" for a date's pattern, up to its "}".
+// 0 for none.
 wchar_t codeAt(std::wstring_view text, size_t at) {
-    if (text[at] != L'%' || at + 1 >= text.size() || !text[at + 1] || !wcschr(L"fFnNbd%", text[at + 1])) return 0;
+    if (text[at] != L'%' || at + 1 >= text.size() || !text[at + 1] || !wcschr(L"fFnNbd%{", text[at + 1])) return 0;
     wchar_t next = at + 2 < text.size() ? text[at + 2] : 0;
-    return text[at + 1] == L'%' || next >= 128 || !isalnum(next) ? text[at + 1] : 0;
+    return text[at + 1] == L'%' || text[at + 1] == L'{' || next >= 128 || !isalnum(next) ? text[at + 1] : 0;
+}
+
+// How far the code at `at` goes past its percent sign: to its letter, or to the "}" of a date's pattern (to the end of
+// the text if it has none).
+size_t codeSize(std::wstring_view text, size_t at) {
+    if (text[at + 1] != L'{') return 1;
+    size_t end = text.find(L'}', at);
+    return (end == text.npos ? text.size() - 1 : end) - at;
+}
+
+// A date's pattern ("YYYY-MM-DD") filled in with the moment `t`: YYYY the year, MM the month, DD the day, hh the hour
+// (0 to 23), mm the minute, ss the second, each with its leading zeros, and - _ . as written, which keep it a plain
+// name. Empty for an empty pattern or one with anything else.
+std::wstring dateOf(std::wstring_view pattern, const SYSTEMTIME& t) {
+    const std::pair<std::wstring_view, WORD> parts[] = {{L"YYYY", t.wYear}, {L"MM", t.wMonth},   {L"DD", t.wDay},
+                                                       {L"hh", t.wHour},   {L"mm", t.wMinute}, {L"ss", t.wSecond}};
+    std::wstring date;
+    while (!pattern.empty()) {
+        auto part = std::find_if(std::begin(parts), std::end(parts), [&](auto& p) { return pattern.starts_with(p.first); });
+        if (part != std::end(parts)) {
+            std::wstring n = digits(part->second);
+            date += std::wstring(part->first.size() - std::min(n.size(), part->first.size()), L'0') + n;
+            pattern.remove_prefix(part->first.size());
+        } else if (std::wstring_view(L"-_.").find(pattern[0]) != std::wstring_view::npos) {
+            date += pattern[0];
+            pattern.remove_prefix(1);
+        } else {
+            return L"";
+        }
+    }
+    return date;
 }
 
 }  // namespace
 
 Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::vector<std::wstring>& names,
-                 const std::wstring& home, UINT codePage) {
+                 const std::wstring& home, UINT codePage, const SYSTEMTIME* now) {
     Filled f{{typed}};
     std::wstring_view line = trimmed(typed);
-    wchar_t first = 0, selected = 0;   // the first code but %%, and the first that takes the selection
+    SYSTEMTIME moment{};   // one for all the runs of the line
+    if (now) moment = *now;
+    else GetLocalTime(&moment);
+    wchar_t first = 0, selected = 0;   // the first code that needs the folder shown, and the first that takes the selection
     bool any = false, each = false;    // any code; %f, %n or %b: a run for each selected item
     for (size_t at = 0; at < line.size(); ++at)
         if (wchar_t code = codeAt(line, at)) {
             any = true;
-            if (code != L'%' && !first) first = code;
-            if (code != L'%' && code != L'd' && !selected) selected = code;
+            size_t size = codeSize(line, at);
+            if (code == L'{' && f.error.empty()) {   // a date needs neither the folder nor the selection
+                std::wstring_view pattern = line.substr(at + 2, size - 2);
+                if (at + size == line.size() || line[at + size] != L'}') f.error = L"%{ has no } to end it";
+                else if (dateOf(pattern, moment).empty())
+                    f.error = L"%{" + std::wstring(pattern.substr(0, 60)) +
+                              L"} is not a date: it takes YYYY, MM, DD, hh, mm, ss and - _ .";
+            } else if (code != L'%' && code != L'{') {
+                if (!first) first = code;
+                if (code != L'd' && !selected) selected = code;
+            }
             each = each || code == L'f' || code == L'n' || code == L'b';
-            ++at;   // "%%f" is "%f", a percent sign and a letter
+            at += size;   // "%%f" is "%f", a percent sign and a letter
         }
     if (!any) return f;   // as typed
     std::wstring name = std::wstring(L"%") + first;
+    if (!f.error.empty()) return f;
     if (first && dir.empty()) f.error = name + L" needs a folder shown";
     else if (selected && names.empty()) f.error = std::wstring(L"%") + selected + L" needs a selected item";
     if (!f.error.empty()) return f;
@@ -539,7 +584,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 for (size_t k = 0; k < inside.size(); ++k)
                     if (wchar_t code = codeAt(inside, k)) {
                         if (code != L'%') f.error = L"The program can't come from a code";
-                        ++k;
+                        k += codeSize(inside, k);
                     }
                 word = inside;
             } else if (!wrapped && (inside == L"%F" || inside == L"%N")) {
@@ -560,14 +605,16 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                         root = false;
                         continue;
                     }
-                    ++k;
+                    size_t size = codeSize(inside, k);
+                    std::wstring_view pattern = code == L'{' ? inside.substr(k + 2, size - 2) : L"";
+                    k += size;
                     root = false;
                     if (code == L'%') {
                         word += L'%';
                     } else if (code == L'F' || code == L'N') {
                         f.error = std::wstring(L"%") + code + L" stands alone, as a word of its own";
                     } else {
-                        std::wstring v = value(code, i);
+                        std::wstring v = code == L'{' ? dateOf(pattern, moment) : value(code, i);
                         check(v);
                         starts.push_back(word.size());
                         word += v;

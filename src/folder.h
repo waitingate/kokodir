@@ -67,7 +67,8 @@ std::vector<std::wstring> commandLineWords(const std::wstring& line);   // as Wi
 
 // A command typed in the address bar or run from the notes has codes for the list's selection filled in (5.12): %f each
 // selected item's path, %F all of them, %n each one's name, %N all names, %b each name without its extension, %d the
-// folder shown (`dir`), %% a percent sign. What that makes of the line:
+// folder shown (`dir`), %{YYYY-MM-DD} the moment it runs as the pattern says, %% a percent sign. What that makes of the
+// line:
 struct Filled {
     std::vector<std::wstring> runs;   // the lines to run: one for each selected item with %f, %n or %b; else the one
     std::wstring error{};             // why it can't run, for the status bar
@@ -77,9 +78,9 @@ struct Filled {
     std::wstring whole{};             // the drive, share or home folder that a word with a value in it names all of
 };
 // `names`: the selected items' names in `dir`. `codePage`: the one an older program reads its command line in, the
-// system's (fitsCodePage).
+// system's (fitsCodePage). `now`: the moment a date's pattern gives, local time if none.
 Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::vector<std::wstring>& names,
-                 const std::wstring& home, UINT codePage = CP_ACP);
+                 const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr);
 // How much of a shell a program is, which reads its arguments as commands: 0 none, 1 one that takes a "\" as it is (cmd,
 // PowerShell, Windows Terminal, a .bat, .cmd or .ps1 file), 2 one that does not (bash, sh, wsl). A value less plain
 // than that is not for it (Filled::plain).
