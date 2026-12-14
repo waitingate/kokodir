@@ -1,5 +1,5 @@
-// The notes under the folder tree (5.12): their file, kept by one window at a time, the notes in it, the strip of
-// their tabs and their sort. Their lines run as commands.cpp runs them.
+// The notes under the folder tree (5.12): their file, held by a window only while it has a change of them to save, the
+// notes in it, the strip of their tabs and their sort. Their lines run as commands.cpp runs them.
 #include "parts.h"
 
 #include <richedit.h>
@@ -19,41 +19,67 @@ bool App::takeNotes() {
     return notesFile_ != INVALID_HANDLE_VALUE;
 }
 
-// The notes are read from their file, and are this window's to write when no other window has the file and it holds
-// text that can be kept: else the file is let go, for another window, or for the editor that will save it as UTF-8,
-// and the box only shows them. So it is too when the file opens but can't be read (another program locked it, a stick
-// failed): the box would not hold what the file does, and a save would write over it. `tell` says in the status bar why
-// they can only be read. Whether they are this window's now.
-bool App::followNotes(bool tell) {
-    bool had = notesFile_ != INVALID_HANDLE_VALUE;
-    if (!had) takeNotes();
-    bool read = readNotes(), utf8 = keepsText(notesRead_), kept = utf8 && notesKept_;
-    if (!(read && kept) && notesFile_ != INVALID_HANDLE_VALUE)
-        CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
-    bool mine = notesFile_ != INVALID_HANDLE_VALUE;
-    SendMessageW(notes_, EM_SETREADONLY, !mine, 0);
-    if (mine && !had) setMessage(L"The notes are this window's to write now");
-    else if (!mine && tell)
-        setMessage(!read  ? L"The notes' file can't be read: here they can't be changed"
-                   : kept ? L"These notes are another Qoqdir window's: here they can only be read"
-                   : utf8 ? L"The notes' file has characters the notes can't keep: here it can only be read"
-                          : L"The notes' file is not UTF-8 text: here it can only be read");
-    return mine;
+// The file is held from a change's start until it is saved, so no other window, on this PC or another that runs Qoqdir
+// from the same folder, writes it meanwhile (5.12). Taken only while it holds what this window last read or saved:
+// another window may have saved there since, and this change would be made to notes that are no more. Null once it is
+// held, else why it can't be.
+const wchar_t* App::holdNotes() {
+    if (notesFile_ != INVALID_HANDLE_VALUE) return nullptr;
+    if (!takeNotes())
+        return GetLastError() == ERROR_SHARING_VIOLATION ? L"The notes are being changed elsewhere: try again in a moment"
+                                                         : L"Can't write the notes' file: the change is undone";
+    std::string now;
+    bool read = readAll(notesFile_, now);
+    if (read && now == notesRead_) return nullptr;
+    CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+    return read ? L"The notes changed elsewhere: shown as they are now, without this change"
+                : L"The notes' file can't be read: here they can't be changed";
 }
 
-// The notes' text from their file (UTF-8): at the start, and in a window that only shows another window's notes,
-// each time it comes to the front. A file that can't be read, or reads the same as the last time, changes nothing:
-// the place read to stays. Whether it could be read.
-bool App::readNotes() {
-    HANDLE file = notesFile_;
-    if (file == INVALID_HANDLE_VALUE)
-        file = CreateFileW(notesPath_.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0,
-                           nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
+// The notes as their file holds them now: at the start, when the window comes to the front (and 2.5 s later), when
+// their box gets the focus and after a save; not while this window holds the file, with a change to save. They can be
+// changed here if the file can be written (another window may be changing them right then: it lets go two seconds
+// after its last change) and holds text that can be kept; else the box only shows them, so that the editor that saved
+// the file can save it as UTF-8 again. So it does too when the file opens but can't be read (another program locked it,
+// a stick failed): the box would not hold what the file does, and a save would write over it. `tell` says in the
+// status bar why they can only be read; `again` is readNotes'. Whether they can be changed here. Not read while a
+// note's title is typed either: read meanwhile, another note could take its place. Whether the file can be written is
+// asked only of notes that can only be read, or after a change was undone: opened to write, even for a moment, it
+// would turn away a change another window starts right then. Elsewhere the first change finds out (holdNotes).
+bool App::followNotes(bool tell, bool again) {
+    if (notesFile_ != INVALID_HANDLE_VALUE || (titleBox_ && !again)) return true;
+    bool writes = true;
+    if (again || notesReadOnly()) {
+        HANDLE file = CreateFileW(notesPath_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  nullptr, OPEN_ALWAYS, 0, nullptr);
+        writes = file != INVALID_HANDLE_VALUE || GetLastError() == ERROR_SHARING_VIOLATION;
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    }
+    bool read = readNotes(again), utf8 = keepsText(notesRead_), kept = utf8 && notesKept_;
+    bool may = writes && read && kept;
+    SendMessageW(notes_, EM_SETREADONLY, !may, 0);
+    if (!may && tell)
+        setMessage(!read  ? L"The notes' file can't be read: here they can't be changed"
+                   : !utf8 ? L"The notes' file is not UTF-8 text: here it can only be read"
+                   : !kept ? L"The notes' file has characters the notes can't keep: here it can only be read"
+                           : L"The notes' file can't be written: here it can only be read");
+    return may;
+}
+
+// The notes' text from their file (UTF-8). A file that can't be read, or reads the same as the last time, changes
+// nothing: the place read to stays. `again` shows it all the same, or the text last read if it can't be read, to undo
+// a change in the box. The caret and the view stay where they were. Whether it could be read.
+bool App::readNotes(bool again) {
+    HANDLE file = CreateFileW(notesPath_.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                              OPEN_EXISTING, 0, nullptr);
     std::string bytes;
-    bool read = readAll(file, bytes);
-    if (file != notesFile_) CloseHandle(file);
-    if (!read || bytes == notesRead_) return read;
+    bool read = file != INVALID_HANDLE_VALUE && readAll(file, bytes);
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    if (!read && again) bytes = notesRead_;
+    else if (!read || (bytes == notesRead_ && !again)) return read;
+    CHARRANGE sel{};
+    SendMessageW(notes_, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
+    LRESULT top = SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
     // Not a byte order mark, which some editors put in front: unseen, it would be the start of the first line.
     std::string_view utf8 = bytes;
     if (utf8.starts_with("\xEF\xBB\xBF")) utf8.remove_prefix(3);
@@ -89,10 +115,12 @@ bool App::readNotes() {
     }
     notePage_ = std::min(notePage_, int(notePages_.size()) - 1);
     SetWindowTextW(notes_, notePages_[size_t(notePage_)].text.c_str());
+    SendMessageW(notes_, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&sel));
+    SendMessageW(notes_, EM_LINESCROLL, 0, top - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
     showNotesBar();
     SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
     notesRead_ = std::move(bytes);
-    return true;
+    return read;
 }
 
 std::wstring App::notesText() const {
@@ -104,14 +132,15 @@ std::wstring App::notesText() const {
     return joinNotes(notes);
 }
 
-// Another note in the box (5.12). One past the last is a new one, empty, up to kMaxNotes: a window that only reads the
-// notes makes none, and the status bar says why. None chosen (-1), the note stays. The note left goes if it is empty
-// and has no title, as others are there then; what that or the typing in it changed is saved at once.
+// Another note in the box (5.12). One past the last is a new one, empty, up to kMaxNotes, after the notes are read
+// again: a window that can only read them makes none, and the status bar says why. None chosen (-1), the note stays.
+// The note left goes if it is empty and has no title, as others are there then; what that or the typing in it changed
+// is saved at once.
 void App::showNote(int note) {
     endNoteTitle(true, true);   // a click on another tab leaves the box open, with the focus: its title first
     if (note == int(notePages_.size()) && notesFile_ == INVALID_HANDLE_VALUE) {
         if (!followNotes(true)) return showNotesBar();
-        note = int(notePages_.size());   // as read again when they were taken
+        note = int(notePages_.size());   // as read again
     }
     // A new one while the last is empty is that one: no empty note is made, nor written (a held Ctrl+PgDn there).
     if (note == int(notePages_.size()) && notePages_.back().title.empty() &&
@@ -124,8 +153,7 @@ void App::showNote(int note) {
     SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&left.from), reinterpret_cast<LPARAM>(&left.to));
     left.top = SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
     if (note == int(notePages_.size())) notePages_.emplace_back();   // `left` goes with a vector that grows
-    if (notesFile_ != INVALID_HANDLE_VALUE && notePages_[size_t(notePage_)].text.empty() &&
-        notePages_[size_t(notePage_)].title.empty()) {
+    if (!notesReadOnly() && notePages_[size_t(notePage_)].text.empty() && notePages_[size_t(notePage_)].title.empty()) {
         notePages_.erase(notePages_.begin() + notePage_);
         note -= note > notePage_ ? 1 : 0;
         changed = true;
@@ -136,9 +164,9 @@ void App::showNote(int note) {
     SendMessageW(notes_, EM_SETSEL, shown.from, shown.to);
     SendMessageW(notes_, EM_LINESCROLL, 0, shown.top - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
     SendMessageW(notes_, EM_SETMODIFY, changed, 0);
-    // Saved unless nothing changed; only where they are this window's to write: in another, saveNotes would end the
-    // read that the window coming to the front asked for, two and a half seconds on (its timer).
-    if (notesFile_ != INVALID_HANDLE_VALUE) saveNotes();
+    // Saved if anything changed, and only then: saveNotes would end the read that the window coming to the front asked
+    // for, two and a half seconds on (its timer).
+    if (changed) saveNotes();
     showNotesBar();
 }
 
@@ -186,10 +214,26 @@ void App::sortNotes(bool descending) {
     SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());
 }
 
-// Two seconds after the last change (kNotesTimer), and when the window goes (5.12).
-void App::saveNotes() {
+// Two seconds after the last change (kNotesTimer), at once after a change that couldn't hold their file (EN_CHANGE),
+// and when the window goes (5.12). The file is held to write them and let go once they are as it holds them, for any
+// window to change them then. A change that can't hold it is undone: the notes show as the file holds them, and the
+// status bar says why. Whether they are as their file holds them.
+bool App::saveNotes() {
     KillTimer(wnd_, kNotesTimer);
-    if (notesFile_ == INVALID_HANDLE_VALUE || !SendMessageW(notes_, EM_GETMODIFY, 0, 0)) return;   // not ours, or as saved
+    bool changed = SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !notesReadOnly();
+    if (const wchar_t* why = changed ? holdNotes() : nullptr) {
+        SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
+        followNotes(false, true);
+        warn(why);
+        return false;
+    }
+    if (changed && !writeNotes()) return false;   // the file stays held: the change waits to be saved
+    if (notesFile_ != INVALID_HANDLE_VALUE) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+    return true;
+}
+
+// The notes to their held file. Whether they could be written.
+bool App::writeNotes() {
     std::string bytes = toUtf8(pairedOnly(notesText()));
     auto write = [&] {
         DWORD n = 0;
@@ -216,14 +260,15 @@ void App::saveNotes() {
     } else {
         warn(changed ? L"The notes' file changed elsewhere: not saved over it" : L"Can't save the notes");
     }
+    return saved;
 }
 
 // Change note title on the notes' menu (5.12): a box over the shown note's tab, a folder tab wide, holds its title, all
-// of it selected, and takes 20 characters at most, so the tab stays short. Only where the notes are this window's to
-// write: elsewhere the menu item is grayed. Its keys are onKey's, and the strip passes on what it tells (EN_KILLFOCUS).
+// of it selected, and takes 20 characters at most, so the tab stays short. Only where the notes can be changed:
+// elsewhere the menu item is grayed. Its keys are onKey's, and the strip passes on what it tells (EN_KILLFOCUS).
 void App::editNoteTitle() {
     RECT tab{}, bar{};
-    if (titleBox_ || notesFile_ == INVALID_HANDLE_VALUE || !TabCtrl_GetItemRect(notesBar_, notePage_, &tab)) return;
+    if (titleBox_ || notesReadOnly() || !TabCtrl_GetItemRect(notesBar_, notePage_, &tab)) return;
     GetClientRect(notesBar_, &bar);
     int width = std::min(scale(150, dpi_), int(bar.right)), left = std::min(int(tab.left), int(bar.right) - width);
     titleBox_ = CreateWindowExW(0, L"EDIT", notePages_[size_t(notePage_)].title.c_str(),
@@ -238,9 +283,10 @@ void App::editNoteTitle() {
 
 // Enter keeps the title typed and Esc the one before, as in a file's rename box, and both give the notes the focus
 // back; so does the focus going elsewhere, keeping it. Blanks only are no title: the tab shows its number again.
-void App::endNoteTitle(bool keep, bool focusNotes) {
+// False if a title kept could not be saved: the status bar says why.
+bool App::endNoteTitle(bool keep, bool focusNotes) {
     HWND box = std::exchange(titleBox_, nullptr);   // its own WM_KILLFOCUS, as it goes, finds none
-    if (!box) return;
+    if (!box) return true;
     if (lastFocus_ == box) lastFocus_ = notes_;   // the focus comes back to the notes, not to a box that went (4.6)
     // As a box like the notes' gives it back, a line end as a blank: their file is read through such a box, and a
     // character it changes (U+2028, a bell) would leave the notes only to read from the next start (5.12).
@@ -255,11 +301,16 @@ void App::endNoteTitle(bool keep, bool focusNotes) {
     std::erase(title, L'\r');
     std::replace(title.begin(), title.end(), L'\n', L' ');
     title = std::wstring(trimmed(title, L" \t"));
+    // Saved before the notes get the focus back, which reads them again: the title goes to the note it was typed for,
+    // and is undone if another window saved the notes since they were read (5.12).
+    bool titled = keep && title != notePages_[size_t(notePage_)].title, saved = true;
+    if (titled) {
+        notePages_[size_t(notePage_)].title = std::move(title);
+        SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);   // saved now, with the text
+        saved = saveNotes();
+    }
     if (focusNotes) SetFocus(notes_);
     DestroyWindow(box);
-    if (!keep || title == notePages_[size_t(notePage_)].title) return;
-    notePages_[size_t(notePage_)].title = std::move(title);
-    SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);   // saved now, with the text
-    saveNotes();
-    showNotesBar();
+    if (titled) showNotesBar();
+    return saved;
 }

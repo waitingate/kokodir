@@ -538,8 +538,9 @@ CloseIt $dead
 Check ($deadUp -and $deadAnswers -and $loadingCounts -eq '' -and $fellBack -and $userFolder) `
   "with Home on a server that never answers, the window shows at once and answers, counting no items yet, then the user folder and why (shown: $([bool]$deadUp), answers: $deadAnswers, counts '$loadingCounts', why: $([bool]$fellBack), user folder: $userFolder)"
 
-# The notes (5.12, control 111): the first window has them to write, and one started while it is open only to read
-# (the box's ECO_READONLY option), so that no second window can write over the first one's text.
+# The notes (5.12, control 111): any window can change them, on this PC or another that runs Qoqdir from the same
+# folder. A window holds their file only while it has a change to save, so two windows open at once both have them
+# to write (the box without its ECO_READONLY option), and each shows what the other saved.
 [IO.File]::WriteAllText((Join-Path $dir 'qoqdir-notes.txt'), 'kept')
 $p = StartOnPublic; $q = StartOnPublic
 $both = -not $p.HasExited -and -not $q.HasExited
@@ -552,8 +553,8 @@ function ToFront($w) {   # the message a window gets as it comes to the front; n
   [void][QoqdirHelp]::PostMessage($w.MainWindowHandle, 6, [IntPtr]1, [IntPtr]::Zero)   # WM_ACTIVATE
 }
 $first = Notes $p; $second = Notes $q
-Check ($first.Has -eq 'write' -and $second.Has -eq 'read' -and $second.Text -eq 'kept') `
-  "the first window has the notes to write, and a second one started meanwhile shows them to read only (first: $($first.Has), second: $($second.Has), '$($second.Text)')"
+Check ($first.Has -eq 'write' -and $second.Has -eq 'write' -and $second.Text -eq 'kept') `
+  "two windows open at once both have the notes to write (first: $($first.Has), second: $($second.Has), '$($second.Text)')"
 # Changed in the first window, with the second brought to the front at once: the first saves two seconds after the
 # change, and the second shows it then.
 if ($both) {
@@ -569,11 +570,17 @@ if ($both) {
 $shown = WaitFor { (Notes $q).Text -eq 'kept, and more' } 6000
 Check $shown "a second window brought to the front before the first has saved shows the change once it is saved"
 Check ($both -and $stays) 'told so by that message alone, it does not make itself the active window'
-# With the first window gone, the notes are the second's to write. It comes to the front while the first is still
-# going, as Windows brings it there, and not again.
-if ($both) { [void]$p.CloseMainWindow(); ToFront $q }
-$taken = WaitFor { (Notes $q).Has -eq 'write' } 4000
-Check $taken "once the first window is closed, the second takes the notes over to write"
+# Then changed in the second: saved there too, and the first shows it once it comes to the front.
+if ($both) {
+  [QoqdirHelp]::SetItemText($q.MainWindowHandle, 111, 'kept, and more from the second')
+  [void][QoqdirHelp]::Ask($q.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY
+}
+$backSaved = WaitFor {   # not while the second holds the file to save it
+  try { [IO.File]::ReadAllText((Join-Path $dir 'qoqdir-notes.txt')) -eq 'kept, and more from the second' } catch { $false }
+} 6000
+if ($both) { ToFront $p }
+$backShown = WaitFor { (Notes $p).Text -eq 'kept, and more from the second' } 4000
+Check ($backSaved -and $backShown) "the second window's change is saved too, and the first shows it once it comes to the front (saved: $([bool]$backSaved))"
 CloseIt $p; CloseIt $q
 # A notes file another editor saved as UTF-16: read as UTF-8 and saved back, its text would be lost. It is shown to
 # read only, and a change made all the same (by a message: nothing is typed) is not written.

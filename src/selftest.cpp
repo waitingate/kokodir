@@ -1316,14 +1316,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             std::wstring rest = L"\r\ntea " + path(L"file1.txt") + L"\r\nmilk \u5831\u544A";
             return answers == copied && windowText(notes_) == path(L"file2.txt") + rest;
         });
-    add(L"what was dropped is saved too, and another program can read the notes' file but not write it (5.12)", nullptr,
-        [=, this] {
+    // Until then another program, or another window, can read their file but not write it; once saved, it is let go.
+    auto heldTillSaved = std::make_shared<bool>(false);
+    add(L"what was dropped is saved too: till then another program can read the notes' file but not write it, and "
+        L"then it is let go (5.12)",
+        nullptr, [=, this] {
+            std::string now = notesFile();   // read as another program reads it
             HANDLE write = CreateFileW((dir + L"-notes.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                        nullptr, OPEN_EXISTING, 0, nullptr);
             DWORD error = GetLastError();
             if (write != INVALID_HANDLE_VALUE) CloseHandle(write);
-            return write == INVALID_HANDLE_VALUE && error == ERROR_SHARING_VIOLATION &&
-                   notesFile() == toUtf8(windowText(notes_));
+            bool saved = now == toUtf8(windowText(notes_));
+            if (!saved && !now.empty() && write == INVALID_HANDLE_VALUE && error == ERROR_SHARING_VIOLATION)
+                *heldTillSaved = true;
+            return *heldTillSaved && saved && write != INVALID_HANDLE_VALUE;
         });
     add(L"Ctrl+M hides the notes: the tree takes their place, and the focus goes from the notes to the list (5.12)",
         [=, this] {
@@ -1672,8 +1678,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             openTitleBox();
             SetWindowTextW(titleBox_, L"a\x2028" L"b\a");
             selfTestKey(VK_RETURN);
-            notesRead_.clear();   // read again, as at the next start
-            readNotes();
+            readNotes(true);   // read again, as at the next start
         },
         [=, this] {
             selfTest_->note = L"title \"" + label(0) + L"\"" + (notesKept_ ? L"" : L", only to read");
@@ -1694,8 +1699,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetWindowTextW(notes_, (L"x" + std::wstring(1, wchar_t(0xD800)) + L"y").c_str());
             SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
             saveNotes();
-            notesRead_.clear();   // read again, as at the next start
-            readNotes();
+            readNotes(true);   // read again, as at the next start
         },
         [=, this] {
             std::string file = notesFile();
@@ -7874,61 +7878,74 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 return to[0] <= from[0] + 50 && to[1] <= from[1] + 20 && to[2] <= from[2] + 20 && to[3] <= from[3] + 16;
             });
     }
-    // The notes in a window that hasn't got them to write (5.12). Another window's hold on their file is played by a
-    // handle of the test's own.
+    // The notes changed in another window, on this PC or on another that runs Qoqdir from the same folder (5.12). That
+    // window holds their file while it has a change of them to save: played by a handle of the test's own.
     auto other = std::make_shared<HANDLE>(INVALID_HANDLE_VALUE);
     const std::wstring notesAt = dir + L"-notes.txt";
-    const std::wstring another = L"These notes are another Qoqdir window's: here they can only be read";
     const std::string odd("\xFF\xFEm\0i\0l\0k\0", 10);   // "milk" as Notepad saves it as UTF-16
     auto readOnly = [this] { return (GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY) != 0; };
-    add(L"(another window has the notes: this one only reads them)",
-        [=, this] {
-            saveNotes();
-            CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
-            *other = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
-                                 nullptr);
-            SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
-        },
-        [=] { return *other != INVALID_HANDLE_VALUE; });
-    // The notes' steps below need the keyboard focus in them. Once, after a long leak run, they all failed and the
-    // same run then passed: should it come again, this one says where the focus was and what the status bar said.
-    auto focusWas = std::make_shared<bool>(true);
-    add(L"Ctrl+S in notes that can only be read says why (5.12)",
-        [=, this] {
-            SetFocus(notes_);
-            setMessage(L"");
-            *focusWas = GetFocus() == notes_;
-            selfTestKey('S', true);
-        },
-        [=, this] {
-            bool toldWhy = message() == another;
-            selfTest_->note.clear();
-            if (!toldWhy)
-                selfTest_->note = std::wstring(*focusWas ? L"" : L"the focus was not in the notes; ") + L"status: " + message();
-            return toldWhy;
-        });
-    // With text in the note shown: on an empty last note "+" shows that one, and would make none either way.
-    add(L"there \"+\" over the notes makes no new note, and says why (5.12)",
-        [=, this] {
-            DWORD n = 0;   // the other window writes them, as through its own handle
-            SetFilePointer(*other, 0, nullptr, FILE_BEGIN);
-            WriteFile(*other, "milk", 4, &n, nullptr);
-            SetEndOfFile(*other);
-            followNotes(false);   // read again, as the window coming to the front reads them
-            setMessage(L"");
-            chooseNote(1);
-        },
-        [=, this] { return message() == another && strip(1, 0) && windowText(notes_) == L"milk"; });
-    // Their file written as by the window that has them (here through the test's handle), twice: the second time just
-    // after another note is shown, before the read that the window coming to the front asks for a moment later.
+    auto modified = [this] { return SendMessageW(notes_, EM_GETMODIFY, 0, 0) != 0; };
+    // Their file written as another window writes it (through the test's handle), or made so as the user starts the
+    // window afresh: read again as the notes get the focus.
     auto writeOther = [=](const std::string& bytes) {
         DWORD n = 0;
         SetFilePointer(*other, 0, nullptr, FILE_BEGIN);
         WriteFile(*other, bytes.data(), DWORD(bytes.size()), &n, nullptr);
         SetEndOfFile(*other);
     };
-    add(L"there another note shown leaves the second read, two and a half seconds after the window came to the front "
+    auto readAgain = [=, this](const std::string& bytes) {
+        CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+        writeFile(notesAt, bytes);
+        SetFocus(list_.hwnd());
+        SetFocus(notes_);
+    };
+    add(L"(the notes say milk, and another window holds their file: it has a change of them to save)",
+        [=, this] {
+            readAgain("milk");
+            *other = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                                 nullptr);
+        },
+        [=, this] { return *other != INVALID_HANDLE_VALUE && windowText(notes_) == L"milk" && !readOnly(); });
+    // The notes' steps below need the keyboard focus in them. Once, after a long leak run, they all failed and the
+    // same run then passed: should it come again, this one says where the focus was and what the status bar said.
+    auto focusWas = std::make_shared<bool>(true);
+    auto tells = [=, this](const std::wstring& expected) {
+        bool told = message() == expected;
+        selfTest_->note.clear();
+        if (!told)
+            selfTest_->note = std::wstring(*focusWas ? L"" : L"the focus was not in the notes; ") + L"status: " + message();
+        return told;
+    };
+    add(L"a key typed in the notes then is undone at once, the caret staying where it was, and the status bar says why "
         L"(5.12)",
+        [=, this] {
+            SetFocus(notes_);
+            setMessage(L"");
+            *focusWas = GetFocus() == notes_;
+            SendMessageW(notes_, EM_SETSEL, 4, 4);
+            selfTestType(L"!");
+        },
+        [=, this] {
+            DWORD from = 0;
+            SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&from), 0);
+            return tells(L"The notes are being changed elsewhere: try again in a moment") &&
+                   windowText(notes_) == L"milk" && !modified() && from == 4 && notesFile() == "milk";
+        });
+    add(L"...and so is a note's title kept then with Ctrl+S, which says why, not that the notes were saved (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Held");
+            setMessage(L"");
+            *focusWas = GetFocus() == titleBox_;
+            selfTestKey('S', true);
+        },
+        [=, this] {
+            return tells(L"The notes are being changed elsewhere: try again in a moment") && !titleBox_ &&
+                   label(0) == L"1" && notesFile() == "milk";
+        });
+    // Their file written by the other window twice: the second time just after another note is shown, before the read
+    // that the window coming to the front asks for a moment later.
+    add(L"another note shown leaves the second read, two and a half seconds after the window came to the front (5.12)",
         [=, this] {
             writeOther("milk\ftea");
             SetFocus(list_.hwnd());
@@ -7938,13 +7955,67 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             writeOther("milk\ftea pot");
         },
         [=, this] { return windowText(notes_) == L"tea pot"; });
-    add(L"notes that another editor saved as UTF-16 are not taken to write, and the status bar says why (5.12)",
+    // Saved there again while this window stays in front, with the notes' focus.
+    auto readOnSave = std::make_shared<bool>(false);
+    add(L"Ctrl+S then, with nothing to save, reads the notes again at once, and says they are saved (5.12)",
         [=, this] {
-            DWORD n = 0;
-            SetFilePointer(*other, 0, nullptr, FILE_BEGIN);
-            WriteFile(*other, odd.data(), DWORD(odd.size()), &n, nullptr);
-            SetEndOfFile(*other);
-            CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));   // and that window is gone
+            *focusWas = GetFocus() == notes_;
+            writeOther("milk\ftea, pot");
+            setMessage(L"");
+            selfTestKey('S', true);
+            *readOnSave = windowText(notes_) == L"tea, pot";   // now, not by a timer's read later
+        },
+        [=, this] { return tells(L"Notes saved") && *readOnSave; });
+    // Saved there once more, after the last read here, and let go: no read in between, as when this window stayed in
+    // front, with the notes' focus, while the user changed them on another PC.
+    add(L"a key typed in notes that another window saved since they were read is undone at once, the notes shown as "
+        L"saved there, and the status bar says why (5.12)",
+        [=, this] {
+            writeOther("milk\ftea pot, hot");
+            CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
+            setMessage(L"");
+            *focusWas = GetFocus() == notes_;
+            SendMessageW(notes_, EM_SETSEL, 7, 7);
+            selfTestType(L"!");
+        },
+        [=, this] {
+            return tells(L"The notes changed elsewhere: shown as they are now, without this change") &&
+                   windowText(notes_) == L"tea pot, hot" && !modified() && notesFile() == "milk\ftea pot, hot";
+        });
+    add(L"...and a key typed then is saved two seconds later, and their file let go (5.12)",
+        [=, this] {
+            SendMessageW(notes_, EM_SETSEL, 12, 12);
+            selfTestType(L"!");
+        },
+        [=, this] { return notesFile() == "milk\ftea pot, hot!" && notesFile_ == INVALID_HANDLE_VALUE && !modified(); });
+    // Their file made read-only meanwhile, as in a folder that can no longer be written to: a window whose notes can be
+    // changed doesn't open it to write until a change comes (another window's change would be turned away meanwhile).
+    add(L"a key typed in notes whose file can't be written any more is undone, the notes then only to read, and the "
+        L"status bar says why (5.12)",
+        [=, this] {
+            SetFileAttributesW(notesAt.c_str(), FILE_ATTRIBUTE_READONLY);
+            setMessage(L"");
+            *focusWas = GetFocus() == notes_;
+            SendMessageW(notes_, EM_SETSEL, 13, 13);
+            selfTestType(L"!");
+        },
+        [=, this] {
+            return tells(L"Can't write the notes' file: the change is undone") && readOnly() && !modified() &&
+                   windowText(notes_) == L"tea pot, hot!" && notesFile() == "milk\ftea pot, hot!";
+        });
+    add(L"...the focus coming back says so, and once it can be written, the focus lets them be changed again (5.12)",
+        [=, this] {
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+            *noteSeen = message();
+            SetFileAttributesW(notesAt.c_str(), FILE_ATTRIBUTE_NORMAL);
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+        },
+        [=, this] { return *noteSeen == L"The notes' file can't be written: here it can only be read" && !readOnly(); });
+    add(L"notes that another editor saved as UTF-16 can only be read, and the status bar says why (5.12)",
+        [=, this] {
+            writeFile(notesAt, odd);
             SetFocus(list_.hwnd());
             SetFocus(notes_);
         },
@@ -7952,11 +8023,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == odd &&
                    message() == L"The notes' file is not UTF-8 text: here it can only be read";
         });
+    add(L"Ctrl+S in notes that can only be read says why (5.12)",
+        [=, this] {
+            SetFocus(notes_);
+            setMessage(L"");
+            *focusWas = GetFocus() == notes_;
+            selfTestKey('S', true);
+        },
+        [=] { return tells(L"The notes' file is not UTF-8 text: here it can only be read"); });
     // The box changes a few characters as it takes them: U+2028 into a line end, a bell into a blank. Saved, the change
     // would be the file's.
     const std::string unkept = "milk\xE2\x80\xA8tea\x07";   // UTF-8 text all the same
-    add(L"notes whose file holds characters the box would change (U+2028, a bell) are not taken to write either, and "
-        L"the status bar says why (5.12)",
+    add(L"notes whose file holds characters the box would change (U+2028, a bell) can only be read too, and the status "
+        L"bar says why (5.12)",
         [=, this] {
             writeFile(notesAt, unkept);
             SetFocus(list_.hwnd());
@@ -7966,16 +8045,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == unkept &&
                    message() == L"The notes' file has characters the notes can't keep: here it can only be read";
         });
-    add(L"...and their file is as it was after a change tried there and the focus coming back (5.12)",
+    // With text in the note shown: on an empty last note "+" shows that one, and would make none either way.
+    add(L"there \"+\" over the notes makes no new note, and says why (5.12)",
+        [=, this] {
+            setMessage(L"");
+            chooseNote(1);
+        },
+        [=, this] {
+            return message() == L"The notes' file has characters the notes can't keep: here it can only be read" &&
+                   strip(1, 0);
+        });
+    auto heldThere = std::make_shared<bool>(false);   // the change took their file, as one to save
+    add(L"...and their file is as it was, and never held, after a change tried there and the focus coming back (5.12)",
         [=, this] {
             SetWindowTextW(notes_, L"changed");   // by a message: nothing can be typed there
             SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            SendMessageW(wnd_, WM_COMMAND, MAKEWPARAM(ID_NOTES, EN_CHANGE), LPARAM(notes_));   // as the box tells of it
+            *heldThere = notesFile_ != INVALID_HANDLE_VALUE;
             saveNotes();
             SetFocus(list_.hwnd());
             SetFocus(notes_);
         },
-        [=, this] { return notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == unkept; });
-    add(L"saved as UTF-8 again, they are taken over to write when they get the focus, and the status bar says so (5.12)",
+        [=, this] { return !*heldThere && notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == unkept; });
+    add(L"saved as UTF-8 again, they can be changed again once they get the focus (5.12)",
         [=, this] {
             HANDLE f = CreateFileW(notesAt.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
             DWORD n = 0;
@@ -7985,8 +8077,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(notes_);
         },
         [=, this] {
-            return notesFile_ != INVALID_HANDLE_VALUE && !readOnly() && windowText(notes_) == L"tea" &&
-                   message() == L"The notes are this window's to write now";
+            return notesFile_ == INVALID_HANDLE_VALUE && !readOnly() && windowText(notes_) == L"tea";
         });
     // Some editors put one in front of UTF-8 text: unseen, it would be the start of the first line.
     add(L"a byte order mark at the start of their file is no part of the notes (5.12)",
@@ -7996,7 +8087,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(list_.hwnd());
             SetFocus(notes_);
         },
-        [=, this] { return notesFile_ != INVALID_HANDLE_VALUE && windowText(notes_) == L"milk"; });
+        [=, this] { return !readOnly() && windowText(notes_) == L"milk"; });
     // A program that sends "\r\n" through a text-mode stream writes CR CR LF: the box would drop such a line end.
     add(L"a line end of CR CR LF in their file is no less a line end in the notes (5.12)",
         [=, this] {
@@ -8006,15 +8097,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(notes_);
         },
         [=, this] {
-            return notesFile_ != INVALID_HANDLE_VALUE && windowText(notes_) == L"milk\r\n\r\ntea\r\ncoffee\r\njuice";
+            return !readOnly() && windowText(notes_) == L"milk\r\n\r\ntea\r\ncoffee\r\njuice";
         });
     // A note shown that their file has no more, read again: the last one there is shown.
-    auto readAgain = [=, this](const std::string& bytes) {
-        CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
-        writeFile(notesAt, bytes);
-        SetFocus(list_.hwnd());
-        SetFocus(notes_);
-    };
     add(L"a page break in their file starts another note, and a note shown that is gone gives way to the last (5.12)",
         [=, this] {
             readAgain("milk\fte\na\fjuice");
@@ -8025,6 +8110,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return *noteSeen == L"te\r\na" && windowText(notes_) == L"tea" && strip(2, 1) && notesFile() == "milk\ftea";
+        });
+    // Another window takes the note before it away while a note's title is typed: read then (2.5 s after the window
+    // came to the front, or as the focus comes back to the notes), the title would go to the note now in its place.
+    auto titleLeft = std::make_shared<std::string>();   // their file once the title was kept
+    add(L"a note's title typed while another window saved the notes is undone as it is kept, given to no other note, "
+        L"and the status bar says why (5.12)",
+        [=, this] {
+            writeFile(notesAt, "a\fb\fc");
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);   // read again: b, the second, shown
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"B");
+            writeFile(notesAt, "b\fc");                     // c is the second now
+            SendMessageW(wnd_, WM_TIMER, kNotesTimer, 0);   // the read 2.5 s after the window came to the front
+            setMessage(L"");
+            selfTestKey(VK_RETURN);
+            *titleLeft = notesFile();
+        },
+        [=, this] {
+            return *titleLeft == "b\fc" && !titleBox_ && windowText(notes_) == L"c" &&
+                   message() == L"The notes changed elsewhere: shown as they are now, without this change";
         });
     // Their strip once laid itself out again at each tab put in: reading 1000 notes held the window for 8 s (4.1).
     auto full = std::make_shared<bool>(false);   // 1000 notes took no new one
@@ -8038,7 +8144,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             readAgain(many + "x");
             chooseNote(1000);
             *held = GetTickCount64() - start;
-            *full = notesFile_ != INVALID_HANDLE_VALUE && strip(1000, 1);
+            *full = !readOnly() && strip(1000, 1);
             selfTest_->note = L"read and \"+\" " + std::to_wstring(*held) + L" ms";
             readAgain(many + "x\fx");
         },
@@ -8047,9 +8153,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    message() == L"The notes' file has characters the notes can't keep: here it can only be read";
         });
     add(L"(one note again)", [=] { readAgain("milk"); },
-        [=, this] { return notesFile_ != INVALID_HANDLE_VALUE && strip(1, 0) && windowText(notes_) == L"milk"; });
+        [=, this] { return !readOnly() && strip(1, 0) && windowText(notes_) == L"milk"; });
     // Their file opens, but can't be read: another program locked all of it, or a stick failed.
-    add(L"notes whose file opens but can't be read are not taken to write, and the status bar says why (5.12)",
+    add(L"notes whose file opens but can't be read can only be read, and the status bar says why (5.12)",
         [=, this] {
             CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
             *other = CreateFileW(notesAt.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
@@ -8063,13 +8169,36 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return notesFile_ == INVALID_HANDLE_VALUE && readOnly() &&
                    message() == L"The notes' file can't be read: here they can't be changed";
         });
-    add(L"(their file unlocked, and taken again)",
+    add(L"(their file unlocked: the notes can be changed again)",
         [=, this] {
             CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
             SetFocus(list_.hwnd());
             SetFocus(notes_);
         },
-        [=, this] { return notesFile_ != INVALID_HANDLE_VALUE && !readOnly(); });
+        [=, this] { return !readOnly(); });
+    // Locked so only after it was read, with the notes' focus: no read as the focus comes.
+    add(L"a key typed in notes whose file was locked so since it was read is undone at once, and the status bar says "
+        L"why (5.12)",
+        [=, this] {
+            *other = CreateFileW(notesAt.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                 OPEN_EXISTING, 0, nullptr);
+            OVERLAPPED all{};
+            LockFileEx(*other, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD, MAXDWORD, &all);
+            setMessage(L"");
+            *focusWas = GetFocus() == notes_;
+            selfTestType(L"!");
+        },
+        [=, this] {
+            return tells(L"The notes' file can't be read: here they can't be changed") && *focusWas && readOnly() &&
+                   windowText(notes_) == L"milk" && !modified();
+        });
+    add(L"(their file unlocked again)",
+        [=, this] {
+            CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+        },
+        [=, this] { return !readOnly() && windowText(notes_) == L"milk"; });
     // Their file can't be written any more, as a share's that went and came back: it is swapped for one that only reads.
     // `meanwhile`: what another window that had the file while it was gone saved there.
     auto unwritable = [=, this](const std::string& meanwhile = "") {
@@ -8125,7 +8254,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
             CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
             SetFocus(list_.hwnd());
-            SetFocus(notes_);   // which takes them again
+            SetFocus(notes_);   // which reads them again
             SetWindowTextW(notes_, L"");
             SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
             saveNotes();

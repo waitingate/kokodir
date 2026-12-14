@@ -205,12 +205,23 @@ The notes (5.12):
   items come back as `WM_COMMAND` numbered as the messages that do them, plus
   `kSortNotes`, `kSortNotesDown`, `kRunNoteLine` and `kNoteTitle`. A drop with
   the right button gets no menu.
-- The notes file stays open with read sharing only, which makes the first
-  window the one that writes it (`takeNotes`). Any other window makes the box
-  read-only and tries again to take the file and re-read it whenever it comes
-  to the front, 2.5 s after that, and when the notes get the focus
-  (`followNotes`). The first window lets the file go in `WM_CLOSE`, before it is
-  destroyed and before a copy it started is done.
+- A window holds the notes file, with read sharing only, from the first change
+  (`EN_CHANGE` with the box's modified flag set) until `saveNotes` wrote it, and
+  lets it go then (`holdNotes`). It takes it only if the file still holds
+  `notesRead_`, what it last read or saved. A change that can't hold the file
+  posts an immediate save (a `WM_TIMER` for `kNotesTimer`, which comes before
+  the next key), and that save undoes it by showing the file again
+  (`followNotes(false, true)`). While no change waits and no note's title is
+  typed, a window re-reads the file when it comes to the front, 2.5 s after
+  that, when the notes get the focus and after each save (`followNotes`),
+  keeping the caret. `endNoteTitle` saves a title before the notes get the
+  focus back, so that read can't move it to another note. The box is
+  read-only only when the file can't be kept or written. `followNotes` opens
+  the file to write, to see whether it can, only for a read-only box or after
+  an undo: opened so, even for a moment, it would turn away another window's
+  `holdNotes`. A file still held
+  after a failed save is let go in `WM_CLOSE`, before the window is destroyed
+  and before a copy it started is done.
 - A file that isn't UTF-8 (`keepsText`), has characters the box changes (U+2028,
   a bell: `readNotes` compares what the box gives back), or opens but can't be
   read, is left alone and never written: saving would lose text.

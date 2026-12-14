@@ -225,13 +225,17 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     tree_.create(wnd_, ID_TREE, WM_APP_TREE, WM_APP_TREE_ICONS, kTreeTimer, bookmarks);
     list_.create(wnd_, ID_LIST, WM_APP_WANTICONS, WM_APP_ICONS);
     // The notes (5.12): Windows' rich edit box as plain text, which takes and gives dragged text by itself. Their file
-    // lies next to the exe (a self-test's: beside the test folder, whose files the steps count) and stays open, for
-    // others to read only: the first window to open it has the notes to write. A later one, or one in a folder that
-    // can't be written to, shows them to read only, if they are there (followNotes).
+    // lies next to the exe (a self-test's: beside the test folder, whose files the steps count), made here if it isn't
+    // there yet, and is held only while a change waits to be saved (holdNotes). A window in a folder that can't be
+    // written to shows them to read only, if they are there (followNotes).
     notesPath_ = cmd.selfTest ? cmd.folders.at(0) + L"-notes.txt"
                               : joinPath(parentPath(exe), toLower(kAppName) + L"-notes.txt");
-    if ((takeNotes() || exists(notesPath_)) && LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        notes_ = make(MSFTEDIT_CLASS, L"", WS_VSCROLL | WS_TABSTOP | ES_MULTILINE | ES_AUTOVSCROLL, 0, ID_NOTES);
+    bool notesMade = takeNotes();
+    if (notesMade) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+    if ((notesMade || exists(notesPath_)) && LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        // Read-only to start with where their file couldn't be opened to write, so that followNotes asks why.
+        notes_ = make(MSFTEDIT_CLASS, L"", WS_VSCROLL | WS_TABSTOP | ES_MULTILINE | ES_AUTOVSCROLL |
+                                               (notesMade ? 0 : ES_READONLY), 0, ID_NOTES);
         SetWindowSubclass(notes_, hintProc, 1, 1);
         SendMessageW(notes_, EM_SETTEXTMODE, TM_PLAINTEXT, 0);   // no fonts, colours or pictures, typed or pasted
         SendMessageW(notes_, EM_EXLIMITTEXT, 0, 1 << 20);
@@ -638,9 +642,12 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             lastFocus_ = GetFocus();
             return 0;
         }
-        // A window that only reads the notes looks at them again, and once more a moment later: a save may still be
-        // on its way there, two seconds after the last change, or the window that wrote them just going (5.12).
-        if (notes_ && notesFile_ == INVALID_HANDLE_VALUE && !followNotes(false)) SetTimer(wnd_, kNotesTimer, 2500, nullptr);
+        // The notes are read again, and once more a moment later: another window's save may still be on its way there,
+        // two seconds after its last change, or as it goes (5.12). Not while a change here waits to be saved.
+        if (notes_ && notesFile_ == INVALID_HANDLE_VALUE) {
+            followNotes(false);
+            SetTimer(wnd_, kNotesTimer, 2500, nullptr);
+        }
         // The focus goes back where it was, once the window really is the active one: on a message that only says so,
         // as the checks post one, giving a control the focus would bring the window to the front (7.3).
         if (GetActiveWindow() == wnd_) SetFocus(lastFocus_ && IsChild(wnd_, lastFocus_) ? lastFocus_ : list_.hwnd());
@@ -655,15 +662,21 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
                 InvalidateRect(filter_, nullptr, TRUE);
             return 0;
         }
-        if (id == ID_NOTES && code == EN_CHANGE) {   // saved once the typing rests (onTimer)
-            SetTimer(wnd_, kNotesTimer, 2000, nullptr);
+        if (id == ID_NOTES && code == EN_CHANGE) {
+            // Saved once the typing rests (onTimer). The first change since they were read or saved holds their file
+            // (holdNotes); one that can't is undone by a save posted now, which comes before the next key: not here,
+            // inside the box's own change. A text set by the code is no change (its modified flag is clear), and notes
+            // that can only be read never hold it.
+            if (SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !notesReadOnly() && holdNotes())
+                PostMessageW(wnd_, WM_TIMER, kNotesTimer, 0);
+            else SetTimer(wnd_, kNotesTimer, 2000, nullptr);
             // Their name shows only while they are empty: all repainted when they empty or fill, as the filter box is.
             if (bool empty = GetWindowTextLengthW(notes_) == 0; std::exchange(notesEmpty_, empty) != empty)
                 InvalidateRect(notes_, nullptr, TRUE);
             return 0;
         }
-        // Given the focus, notes that can only be read look once more whether that still holds: the window that had
-        // them may have gone while this one stayed in front.
+        // Given the focus, the notes are read again: another window may have saved them while this one stayed in front.
+        // Where they can only be read, the status bar says why.
         if (id == ID_NOTES && code == EN_SETFOCUS && notesFile_ == INVALID_HANDLE_VALUE) followNotes(true);
         // The notes' menu: its items are numbered as the messages that do them (serveNotes).
         if (!lp && (id == EM_SETSEL || (id >= WM_CUT && id <= WM_UNDO))) {
@@ -941,8 +954,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // the question below would take the focus and so give that name to the file, even when the answer is Cancel,
         // and with no question the name went with the window.
         list_.dropRename();
-        // A note's title being typed is kept, as when the focus goes elsewhere (5.12): later, as the window goes, the
-        // notes' file is no longer this window's to write.
+        // A note's title being typed is kept, as when the focus goes elsewhere (5.12), and saved with the notes below.
         endNoteTitle(true, false);
         if (tabs_.size() >= 4 && !selfTest_) {
             asking_ = true;
@@ -958,8 +970,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         saveSettings();
-        // The notes are let go before the window is: the next Qoqdir window comes to the front as this one goes, and
-        // takes them over then. A copy still running keeps this process, and would keep them with it (5.12).
+        // The notes' file, still held after a save that failed, is let go before the window is: a copy still running
+        // keeps this process, and would keep the file with it (5.12).
         if (notesFile_ != INVALID_HANDLE_VALUE) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
         DestroyWindow(wnd_);
         return 0;
@@ -1026,9 +1038,8 @@ void App::onTimer(UINT_PTR id) {
         KillTimer(wnd_, kStartTimer);
         bookmarksWatch_ = FolderWatch(wnd_, WM_APP_BOOKMARKS, tree_.bookmarks());
         SHAutoComplete(address_, SHACF_FILESYS_DIRS);
-    } else if (id == kNotesTimer) {   // the notes to their file, or, in a window that only reads them, from it
-        saveNotes();
-        if (notes_ && notesFile_ == INVALID_HANDLE_VALUE) followNotes(false);
+    } else if (id == kNotesTimer) {   // the notes to their file, and then from it, as another window may have saved it
+        if (saveNotes() && notes_) followNotes(false);
     }
 }
 
@@ -1299,13 +1310,12 @@ bool App::onKey(const Key& key) {
     // a folder per repeat (5.7, 5.9).
     if (key.repeat && ctrl && (k == 'S' || k == 'O' || k == VK_OEM_3 || (shift && k == 'N'))) return true;
     if (ctrl && k == 'S' && titleBox_ && focus == titleBox_) {   // in a note's title: it is kept, and saved as below
-        endNoteTitle(true, true);
+        if (!endNoteTitle(true, true)) return true;   // not saved: the status bar says why
         focus = notes_;
     }
     if (ctrl && k == 'S' && focus == notes_) {   // in the notes: the notes, now, not the tabs, whose saved set it replaces
-        saveNotes();
-        if (notesFile_ == INVALID_HANDLE_VALUE) followNotes(true);   // not this window's to save: it says why
-        else if (!SendMessageW(notes_, EM_GETMODIFY, 0, 0)) setMessage(L"Notes saved");
+        if (notesReadOnly()) followNotes(true);   // they can only be read here: it says why
+        else if (saveNotes() && followNotes(true)) setMessage(L"Notes saved");   // then read, as after any save
         return true;
     }
     if (ctrl && k == 'S') { saveTabs(); return true; }

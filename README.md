@@ -143,8 +143,11 @@ since text in the notes may have been pasted in or written by another program.
 on).
 
 The notes are saved to `qoqdir-notes.txt` two seconds after you stop typing,
-with a page break between notes. With several windows open, the first one
-writes them and the others only read.
+with a page break between notes. Several windows can change them, and so can
+two PCs running Qoqdir from the same shared folder. A window shows what another
+saved when it comes to the front. If you type in notes that were changed
+elsewhere since this window read them, that key is undone and the newer notes
+show, so nothing is saved over the other window's text.
 
 A command can use the files selected in the list:
 

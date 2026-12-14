@@ -121,7 +121,8 @@ What the user sees. Each rule must hold in every situation.
   (about 20 s), and so does one that stops between a worker's answer and a drop
   or save. A server that is off from the start never does: the load fails on
   the loader thread. The notes' file (5.12), next to the exe, is read on the
-  window thread when a reading window comes to the front, and written there at
+  window thread when the window comes to the front, when the notes get the
+  focus and at the first change after a read or save, and written there at
   each save.
 
 ### 4.2 The newest request wins
@@ -1048,20 +1049,35 @@ is on a monitor.
   blanks), or with more than 1000 notes, the first 1000 shown ("The notes' file
   has characters the notes can't keep: here it can only be read"); one that
   opens but can't be read ("The notes' file can't be read: here they can't be
-  changed"). Each message shows when the notes get the focus. The file isn't
-  kept open then, so an editor can fix it; it's taken for writing as below.
-- One window owns the notes for writing: the first one started, which keeps the
-  file open so no other window writes over it (other programs can still read
-  it). A later window shows them read-only: copy, drag out, Ctrl+Enter and
-  switching notes work; typing, dropping and "+" don't. It re-reads the file
-  each time it comes to the front, and once more 2.5 s later. When it gets the
-  focus, or on Ctrl+S or "+": "These notes are another Qoqdir window's: here
-  they can only be read". The first window releases them as it closes, before
-  any copy it started is done; the next window takes them when it comes to the
-  front (or 2.5 s later) or its notes get the focus: "The notes are this
-  window's to write now". A window in a folder it can't write to shows them the
-  same way if the file is there; without one it has no notes ("No notes here:
-  this folder can't be written to").
+  changed"); one that can't be written, as in a folder the window can't write
+  to ("The notes' file can't be written: here it can only be read"), as found
+  at the start or by the first change, which is undone (below). There
+  copy, drag out, Ctrl+Enter and switching notes work; typing, dropping and "+"
+  don't. Each message shows when the notes get the focus, or on Ctrl+S or "+".
+  Nothing is written then, so an editor can fix the file, and the notes can be
+  changed again once it is. In a folder it can't write to, a window without a
+  notes file has no notes ("No notes here: this folder can't be written to").
+- Any window can change the notes, and so can a window on another PC that runs
+  Qoqdir from the same shared folder. A window holds their file only from a
+  change until it is saved, two seconds later (other programs can still read
+  it), so no other window writes it meanwhile, and then lets it go. A window
+  reads the file again when it comes to the front, once more 2.5 s later, when
+  its notes get the focus and after a save, except while a change of its own
+  waits to be saved; the caret and the view stay where they were. The first
+  change since the notes were read or saved takes the file only if it still
+  holds what was read or saved. If another window saved there since, the
+  change is undone at once and the notes show as saved there ("The notes
+  changed elsewhere: shown as they are now, without this change"). A change
+  is undone the same way while another window or program holds the file ("The
+  notes are being changed elsewhere: try again in a moment"), when the file
+  can't be opened to write ("Can't write the notes' file: the change is
+  undone", and from then on they can only be read),
+  or when it opens but can't be read ("The notes' file can't be read: here
+  they can't be changed"). The change is the one key, paste, drop, sort, title
+  or removed empty note that came first; nothing typed before it is lost. A
+  title is saved as it is kept, before the notes are read again, and they
+  aren't read while it is typed: one typed while another window saved them is
+  undone too, never given to another note.
 - Ctrl+M hides and shows the notes ("Notes hidden; Ctrl+M shows them",
   "Showing the notes"), remembered (5.11). They hide with the tree when Ctrl+B
   hides it; Ctrl+M brings both back.
@@ -1702,25 +1718,36 @@ expected result:
 68. After a round that fills the caches, 25 rounds of opening `sub`, going back,
     and opening and closing a tab on `made` leave the process's handles within
     15, and its GDI and USER objects within 4, of where they started.
-69. Notes in a window that doesn't own them for writing (another window's hold
-    simulated by a handle the test keeps): Ctrl+S says why, and so does "+",
-    which makes no new note after one with text; showing another note leaves the
-    re-read two and a half seconds after the window came to the front, which
-    shows a change written then. Saved as UTF-16 there and released, they're not
-    taken for writing when focused: the status bar says why and the file stays;
-    the same with UTF-8 text holding characters the box would change (U+2028, a
-    bell), the file unchanged after an edit, a save and the focus leaving and
-    coming back. Saved as UTF-8 again, the focus takes them over and says so. A
-    byte order mark is not part of them; CR CR LF, CR and LF are each a line
-    end. A file of three notes shows three; re-read with two while the third is
-    shown, it shows the second. With 1000 notes, "+" makes no 1001st; a file of
-    1001 is read-only, its first 1000 shown; reading 1000 and "+" hold the
-    window well under 2 s. Locked so it can't be read, the file isn't taken for
-    writing, saying why. Swapped for one that can't be written, a save reopens
-    it and writes, but not over what was written there meanwhile, which stays
-    and the status bar says so; held elsewhere too, so it can't be opened, a
-    close leaves the window open and says the notes can't be saved, and a
-    rename box open then closes without its name.
+69. Notes changed in another window (its hold on their file, while it has a
+    change to save, simulated by a handle the test keeps): a key typed then is
+    undone at once, the caret staying, and the status bar says why; so is a
+    title kept with Ctrl+S, which then doesn't say "Notes saved"; showing
+    another note leaves the re-read two and a half seconds after the window came
+    to the front, which shows a change written then; Ctrl+S with nothing to save
+    reads them at once. Saved there again and let go, with no read in between, a
+    key typed in the older notes is undone, the notes as saved there shown and
+    the reason given; typed again, it is saved two seconds later and the file
+    let go. Made read-only, the file isn't written: a key typed is undone, the
+    notes then only to read, saying why, also when the focus comes back; made
+    writable again, the focus lets them be changed. Saved as UTF-16, they can
+    only be read once focused: the status bar
+    says why, and so do Ctrl+S and "+", which makes no new note; the same with
+    UTF-8 text holding characters the box would change (U+2028, a bell), the
+    file unchanged and never held after an edit, a save and the focus leaving
+    and coming back. Saved as UTF-8 again, the focus makes them writable. A byte
+    order mark is not part of them; CR CR LF, CR and LF are each a line end. A
+    file of three notes shows three; re-read with two while the third is shown,
+    it shows the second. A title typed while another window takes the note
+    before it away is undone as it is kept, though the notes are due to be read
+    meanwhile, and goes to no other note. With 1000 notes, "+" makes no 1001st;
+    a file of 1001 is read-only, its first 1000 shown; reading 1000 and "+" hold
+    the window well under 2 s. Locked so it can't be read, the notes can only be
+    read, saying why; locked so only after they were read, a key typed is
+    undone, saying why. Swapped for one that can't be written, a save reopens it
+    and writes, but not over what was written there meanwhile, which stays and
+    the status bar says so; held elsewhere too, so it can't be opened, a close
+    leaves the window open and says the notes can't be saved, and a rename box
+    open then closes without its name.
 70. A day's work, checked on disk: a file of 70,000 bytes and one named in
     other scripts (with an emoji), each with its own time. Ctrl+C and Ctrl+V in a
     second tab copies both with bytes and times, leaving the originals; Ctrl+X
@@ -1798,12 +1825,11 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   with their strip. An empty folder shows "0 items", `"This PC"` shows This PC.
   With Home on a server that never answers, it shows at once and answers, with
   no count yet, then shows the user folder instead and says why.
-- The first window owns the notes for writing (5.12), a second shows them
-  read-only, from their file. Brought to the front (by the message a window
-  then gets: nothing takes the focus) before the first saved a change, the
-  second shows it once saved and doesn't become the active window because of
-  it. When the first closes as the second comes to the front, the second takes
-  the notes over without coming to the front again. Notes saved as UTF-16 are
+- Two windows open at once both have the notes to write (5.12). Brought to the
+  front (by the message a window then gets: nothing takes the focus) before
+  the first saved a change, the second shows it once saved and doesn't become
+  the active window because of it. A change made in the second is saved too,
+  and the first shows it once it comes to the front. Notes saved as UTF-16 are
   only shown, and the file is unchanged after an edit by message and the close.
   A change made just before closing is saved at once as it closes.
 - A command typed just before the window closes (posted once the list shows

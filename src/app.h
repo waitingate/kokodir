@@ -253,17 +253,20 @@ private:
     int iniNumber(const std::wstring& key, int fallback) const;   // a window number from qoqdir.ini, bounded
     std::pair<SortKey, bool> savedSort() const;   // the list's sort as saved: column, and whether ascending
     void saveSettings();
-    bool takeNotes();   // their file to write, unless another window has it
-    bool followNotes(bool tell);   // reads them, and takes them to write if this window may
-    bool readNotes();   // from their file: whether it could be read
-    void saveNotes();   // to it, if they changed (5.12)
+    bool takeNotes();   // their file to write, unless another window holds it
+    const wchar_t* holdNotes();   // takes it for a change, if it is as last read: else why not
+    bool followNotes(bool tell, bool again = false);   // reads them again, and says if they can be changed here
+    bool readNotes(bool again);   // from their file: whether it could be read
+    bool saveNotes();   // to it, if they changed (5.12): whether they are as it holds them
+    bool writeNotes();   // to their held file: whether they could be
+    bool notesReadOnly() const { return GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY; }
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
     void sortNotes(bool descending);   // the menu's Sort A to Z or Z to A: the selected lines, or all
     std::wstring notesText() const;   // every note, the one shown as the box has it now, as the file keeps them
     void showNote(int note);          // another note in the box (5.12): past the last, a new one
     void showNotesBar();              // the strip over them: a title or number for each, "+" last, the one shown chosen
     void editNoteTitle();             // the menu's Change note title: a box over the shown note's tab
-    void endNoteTitle(bool keep, bool focusNotes);   // the box gone (if open), what it holds the title if `keep`
+    bool endNoteTitle(bool keep, bool focusNotes);   // the box gone (if open), what it holds the title if `keep`
     // Asks before a line of the notes runs or opens that; `whole`: what a code makes it work on all of, `runs`: how many
     // times it runs, `notes`: from the notes, not typed (5.12).
     bool mayRun(bool file, const std::wstring& what, const std::wstring& whole = {}, size_t runs = 1, bool notes = true);
@@ -330,8 +333,8 @@ private:
     bool treeShown_ = true;         // Ctrl+B hides the tree and the splitter (5.5)
     enum Splitter { kNoSplitter, kTreeSplitter, kNotesSplitter };   // tree | list, and the tree over the notes
     Splitter splitterAt(POINT p) const;
-    // The notes under the tree (5.12): a rich edit box, and its file, kept open so that no other window writes it.
-    // A window that could not open the file for that shows the notes to read (no file handle), or has none.
+    // The notes under the tree (5.12): a rich edit box, and its file, held from a change until it is saved so that no
+    // other window writes it meanwhile. Where the file can't be kept or written, the notes are only shown, or none.
     HWND notes_ = nullptr;
     // Several notes in their file, a page break between each and the next (5.12): the box shows one, and a strip of
     // tabs over it names or numbers them. Each note's title, its text as the box gives it back (a line ends in CR LF),
@@ -348,8 +351,8 @@ private:
     std::vector<Note> notePages_{Note{}};
     int notePage_ = 0;              // the one shown, which qoqdir.ini keeps (NotesPage, from 1)
     std::wstring notesPath_;
-    HANDLE notesFile_ = INVALID_HANDLE_VALUE;
-    std::string notesRead_;         // the file as last read: the same again leaves the box as it is (readNotes)
+    HANDLE notesFile_ = INVALID_HANDLE_VALUE;   // held from a change until it is saved (holdNotes)
+    std::string notesRead_;         // the file as last read or saved: the same again leaves the box as it is (readNotes)
     bool notesKept_ = true;         // ...and the box gave its text back as it got it: else the file is only read
     bool notesEmpty_ = true;        // so they show their name (hintProc)
     bool notesShown_ = true;        // Ctrl+M hides them; they go with the tree too
