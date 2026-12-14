@@ -149,31 +149,27 @@ saved when it comes to the front. If you type in notes that were changed
 elsewhere since this window read them, that key is undone and the newer notes
 show, so nothing is saved over the other window's text.
 
-A command can use the files selected in the list:
+A line in the notes can also run a command on the files you select.
+Placeholders in it stand for those files:
 
-| Code | Becomes |
+| Write | You get |
 |---|---|
-| `%f` | each selected file's full path, running once per file |
-| `%F` | all the full paths, in one run |
-| `%n` | each name (relative to the folder shown), once per file |
-| `%N` | all the names, in one run |
-| `%b` | each name without its extension, once per file |
-| `%d` | the folder shown |
-| `%{YYYY-MM-DD}` | the date it runs, as the pattern says: `YYYY`, `MM`, `DD`, and `hh`, `mm`, `ss` for the time, in any order, with `-` `_` `.` between |
-| `%%` | a percent sign |
+| `%n` / `%f` | each selected file's name / full path (the line runs once per file) |
+| `%N` / `%F` | all the names / full paths, in one go |
+| `%b` | each name without its extension |
+| `%e` | the first file's name without its extension |
+| `%d` / `%p` | the folder you're in: its full path / its name |
+| `%{%Y-%m-%d}` | today's date (and `%H%M` for the time) |
+| `%%` | a plain `%` sign |
 
-    ffmpeg -i %n %b.mp4
-    7z a backup.7z %F
-    7z a backup_%{YYYYMMDD-hhmm}.7z %F
+For example, `ffmpeg -i %n %b.mp4` converts each selected video, and
+`7zr a %e.7z %N` packs them all into one archive named after the first.
+Programs you want to carry along with Qoqdir, like `7zr.exe`, go in a
+`qoqdir-tools` folder next to `qoqdir.exe`. These are the same placeholders
+Linux file managers like Thunar and Nemo use.
 
-Names with blanks get quotes, and a name that starts with a sign (`-x`,
-`+x`, `@x`) gets `.\` in front, so the program takes it as a file, never as
-an option or a command. A line that would run more than 15 times asks first,
-and so does one that would work on a whole drive or your home folder, even
-after "Don't ask again". cmd, PowerShell, bash and `.bat` files only get plain
-names, since a shell would read the rest as commands. cmd, `.bat` and `.cmd`
-files (`npm`) and WSL don't run in a network folder: they would work in
-another folder there.
+[Running your own tools](docs/COMMANDS.md) explains it all, with examples to
+copy for 7-Zip, zip files, ffmpeg, ImageMagick and more.
 
 ## Keys
 

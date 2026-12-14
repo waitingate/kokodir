@@ -55,9 +55,12 @@ RunScript "$tests\exe-checks.ps1" -Exe $exe; Check 'exe checks'
 RunScript "$tests\cli-checks.ps1" -Exe $exe; Check 'CLI checks'
 RunScript "$tests\watch-windows.ps1" -Exe "$work\build\qoqdir-test.exe"; Check 'self-test'
 
-# The zip holds the exe, README, LICENSE and the notices for what else is in the exe.
+# The zip holds the exe, README, LICENSE, the notices for what else is in the exe, and docs\COMMANDS.md, in a docs
+# folder as the README links to it.
+$docs = New-Item -ItemType Directory -Force "$work\pack\docs"
+Copy-Item -LiteralPath "$work\src\docs\COMMANDS.md" -Destination $docs.FullName
 Compress-Archive -Force -DestinationPath $zip -LiteralPath "$work\src\README.md", "$work\src\LICENSE", $exe,
-    "$work\src\THIRD-PARTY-NOTICES.txt"
+    "$work\src\THIRD-PARTY-NOTICES.txt", $docs.FullName
 Copy-Item -LiteralPath "$work\build\qoqdir.exe" "$out\qoqdir-$version-debug.exe" -Force
 Remove-Item -LiteralPath $work -Recurse -Force
 # The SHA-256 for the release notes, as Get-FileHash shows it, and in a file to publish beside the zip, as sha256sum
