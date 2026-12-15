@@ -32,9 +32,10 @@ function StartsWithStandIn([string]$dll) {
   $si = New-Object Diagnostics.ProcessStartInfo $copy, '--help'
   $si.UseShellExecute = $false; $si.RedirectStandardOutput = $true; $si.CreateNoWindow = $true
   $p = [Diagnostics.Process]::Start($si)
-  [void]$p.StandardOutput.ReadToEnd()
+  $read = $p.StandardOutput.ReadToEndAsync()   # read meanwhile, so a copy that hangs can't hold the check past its 10 s
   $exited = $p.WaitForExit(10000)
   if (-not $exited) { $p.Kill() }
+  [void]$read.Wait(5000)
   $started = $exited -and $p.ExitCode -eq 0
   for ($i = 0; $i -lt 20 -and (Test-Path $dir); $i++) {   # a virus scanner may hold the new copy a moment
     Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue

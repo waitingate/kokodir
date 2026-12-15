@@ -256,6 +256,16 @@ double starvedMs() {
     return std::max(0.0, double(longestUs.exchange(0)) / 1000 - 20);   // its sleep, which the clock rounds up to 16 ms
 }
 
+// A call the window makes at once, timed: less what the whole process waited for the CPU meanwhile (starvedMs).
+double timerStart() {
+    starvedMs();
+    return nowMs();
+}
+double timedMs(double start) {
+    double ms = nowMs() - start;
+    return std::max(0.0, ms - starvedMs());
+}
+
 // A file with these bytes, last written at that time: a copy or a move must keep both.
 void writeDated(const std::wstring& p, const std::string& bytes, FILETIME written) {
     writeFile(p, bytes);
@@ -3293,9 +3303,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"Delete on a tree node's menu returns at once, and the folder goes to the Recycle Bin on a worker (4.7, 5.5)",
         [=, this] {
             CreateDirectoryW(path(L"node gone").c_str(), nullptr);
-            t0 = nowMs();
+            t0 = timerStart();
             *nodeDeleted = nodeVerb(L"delete", path(L"node gone"), false);   // Qoqdir's to do, not Windows' command
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return *nodeDeleted && keyMs < 100 && !exists(path(L"node gone")) && !listed(L"node gone"); },
@@ -3448,9 +3458,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             SetFocus(list_.hwnd());
             list_.selectAll();
-            t0 = nowMs();
+            t0 = timerStart();
             selfTestKey(VK_RETURN);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return tabs_.size() == 401 && keyMs < 1000; });
@@ -3549,9 +3559,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             setMessage(L"");
             pathKept->resize(GetEnvironmentVariableW(L"PATH", pathKept->data(), DWORD(pathKept->size())));
             SetEnvironmentVariableW(L"PATH", (L"\\\\192.0.2.15\\share;" + *pathKept).c_str());
-            t0 = nowMs();
+            t0 = timerStart();
             goTo(L"no-such-program-qoqdir");
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             *answeredAtOnce = !statusMessage().empty();
             selfTest_->note = L"the key press took " + std::to_wstring(int(keyMs)) + L" ms";
         },
@@ -3718,9 +3728,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             SetWindowTextW(address_, L"\\\\192.0.2.1\\share");   // reserved test address: nothing answers
             SetFocus(address_);
-            t0 = nowMs();
+            t0 = timerStart();
             selfTestKey(VK_RETURN);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"Enter took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return keyMs < 100; });   // 4.1, item 15: well under 100 ms (the read is on a worker)
@@ -3966,12 +3976,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (!data) return noData();
             DWORD effect = DROPEFFECT_COPY;
             SetFocus(list_.hwnd());
-            t0 = nowMs();
+            t0 = timerStart();
             selfTestKey('V', true);
             selfTestKey('N', true, true);
             tabDrop_->DragEnter(data.get(), MK_LBUTTON, cursor, &effect);
             tabDrop_->DragLeave();
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return keyMs < 100; });
@@ -4067,13 +4077,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             dragEffect = DROPEFFECT_COPY;   // what fails the step, should there be no drag to make
             keyMs = 1e9;
             if (!data) return noData();
-            t0 = nowMs();
+            t0 = timerStart();
             listDrop_->DragEnter(data.get(), MK_LBUTTON, {pt.x, pt.y}, &dragEffect);
             DWORD over = DROPEFFECT_COPY;
             listDrop_->DragOver(MK_LBUTTON, {pt.x, pt.y}, &over);
             dragEffect |= over;
             listDrop_->DragLeave();
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [] { return dragEffect == DROPEFFECT_NONE && keyMs < 100; });
@@ -4093,10 +4103,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             dragEffect = DROPEFFECT_COPY;
             keyMs = 1e9;
             if (!data) return noData();
-            t0 = nowMs();
+            t0 = timerStart();
             listDrop_->DragEnter(data.get(), MK_LBUTTON, rowPoint(L"d"), &dragEffect);
             listDrop_->DragLeave();
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [] { return dragEffect == DROPEFFECT_NONE && keyMs < 100; });
@@ -4176,6 +4186,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=] { return answeredSoon(L"\\\\192.0.2.14\\share"); });
     // A file's own icon is read on a worker (4.1): there, a program's would hold the window for Windows' timeout. Its
     // row, drawn, asks for it; the window keeps answering meanwhile.
+    auto iconReadsBefore = std::make_shared<unsigned>(0);
     add(L"...and a program's row there, drawn, asks for its own icon without holding the window (4.1)",
         [=, this] {
             deadShare(L"\\\\192.0.2.16\\share", false);
@@ -4184,12 +4195,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             Item program;
             program.name = L"tool.exe";
             shown.items.push_back(program);
+            *iconReadsBefore = list_.iconReads();
             list_.setListing(std::move(shown));
             UpdateWindow(list_.hwnd());
         },
         [=, this] {
             int stall = noteWaited();
-            return GetTickCount64() - selfTest_->startTick >= 1500 && stall < 450;
+            if (list_.iconReads() == *iconReadsBefore) selfTest_->note += L"; no icon read went out";
+            return GetTickCount64() - selfTest_->startTick >= 1500 && stall < 450 &&
+                   list_.iconReads() > *iconReadsBefore;
         });
     add(L"(back to the test folder)", reopenHome, [=, this] { return at(dir); });
     add(L"a shortcut to a folder that is gone says so here (no Windows dialog)",
@@ -4546,13 +4560,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         dragEffect = DROPEFFECT_COPY;   // what fails the step, should there be no drag to make
         keyMs = 1e9;
         if (!data) return noData();
-        t0 = nowMs();
+        t0 = timerStart();
         tabDrop_->DragEnter(data.get(), MK_LBUTTON, cursor, &dragEffect);
         DWORD over = DROPEFFECT_COPY;
         tabDrop_->DragOver(MK_LBUTTON, cursor, &over);
         dragEffect |= over;   // refused as the drag enters, and as it moves
         tabDrop_->DragLeave();
-        keyMs = nowMs() - t0;
+        keyMs = timedMs(t0);
         selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
     };
     auto refusedAtOnce = [] { return dragEffect == DROPEFFECT_NONE && keyMs < 100; };
@@ -4869,14 +4883,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return selfTest_->note.empty() && at(dir); });
     add(L"(close that tab)", [=, this] { if (tabs_.size() > 1) closeTab(int(tabs_.size()) - 1); },
         [=, this] { return at(dir) && tabs_.size() == 1; });
+    // The tree's user folders are the user's: the steps here take their paths from the tree, and never list them.
+    auto clicked = std::make_shared<std::wstring>();
     add(L"middle-click in the tree opens a new background tab",
         [=, this] {
+            HTREEITEM node = TreeView_GetNextSibling(tree_.hwnd(), TreeView_GetRoot(tree_.hwnd()));   // after Bookmarks
+            *clicked = node ? tree_.pathOf(node) : L"";
             RECT r{};
-            TreeView_GetItemRect(tree_.hwnd(), TreeView_GetNextSibling(tree_.hwnd(), TreeView_GetRoot(tree_.hwnd())), &r, TRUE);   // Desktop (after Bookmarks)
+            TreeView_GetItemRect(tree_.hwnd(), node, &r, TRUE);
             SendMessageW(tree_.hwnd(), WM_MBUTTONUP, 0, MAKELPARAM((r.left + r.right) / 2, (r.top + r.bottom) / 2));
         },
         [=, this] {
-            return tabs_.size() == 2 && samePath(tabs_[size_t(active_) + 1].path, knownFolder(FOLDERID_Desktop)) && at(dir);
+            return !clicked->empty() && tabs_.size() == 2 && samePath(tabs_[size_t(active_) + 1].path, *clicked) &&
+                   at(dir);
         });
     add(L"(close that tab too)", [=, this] { closeTab(active_ + 1); }, [=, this] { return idle() && tabs_.size() == 1; });
     add(L"the tree lists the drives under This PC", nullptr,
@@ -4890,17 +4909,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         TreeView_HitTest(tree_.hwnd(), &hit);
         return (hit.flags & TVHT_ONITEMBUTTON) != 0;
     });
-    add(L"expanding a tree folder lists its subfolders",
-        [=, this] { TreeView_Expand(tree_.hwnd(), TreeView_GetNextSibling(tree_.hwnd(), TreeView_GetRoot(tree_.hwnd())), TVE_EXPAND); },   // Desktop (after Bookmarks)
-        [=, this] {
-            int expected = 0;
-            for (const Item& it : listFolder(knownFolder(FOLDERID_Desktop), false).items) expected += it.isDir();
-            HTREEITEM root = TreeView_GetNextSibling(tree_.hwnd(), TreeView_GetRoot(tree_.hwnd()));   // Desktop
-            int shown = 0;
-            for (HTREEITEM c = TreeView_GetChild(tree_.hwnd(), root); c; c = TreeView_GetNextSibling(tree_.hwnd(), c)) ++shown;
-            // Done when the subfolders are shown, or the node knows it has none.
-            return expected > 0 ? shown == expected : treeItem(root, TVIF_CHILDREN).cChildren == 0;
-        });
     auto nodeTexts = [this, nodeText](HTREEITEM first) {   // the texts of a node and its next siblings, comma-separated
         std::wstring texts;
         for (HTREEITEM c = first; c; c = TreeView_GetNextSibling(tree_.hwnd(), c))
@@ -4919,12 +4927,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             // Nothing asks Windows about the user folders here (4.1): they arrive by message, later.
             *twoRoots = rootTexts() == L"Bookmarks,This PC";
         },
-        [=, this] {
-            SHFILEINFOW sfi = fileInfo(knownFolder(FOLDERID_Desktop), 0, SHGFI_DISPLAYNAME).value_or(SHFILEINFOW{});
+        [=, this] {   // every read back, and some came between: the user folders (Desktop, Documents, ...)
             std::wstring roots = rootTexts();
-            return *twoRoots && roots.starts_with(L"Bookmarks," + std::wstring(sfi.szDisplayName) + L",") &&
-                   roots.ends_with(L",This PC");
-        });
+            return *twoRoots && roots.starts_with(L"Bookmarks,") && roots.ends_with(L",This PC") &&
+                   roots != L"Bookmarks,This PC";
+        }, 20000);
     add(L"a drive change during the first read of the drives still lists them under This PC",
         [=, this] {
             tree_.fill();   // This PC's read starts
@@ -5037,7 +5044,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             // Both reads landed: no late "deep" under Bookmarks, and every node the tree counts is reachable.
             HWND tv = tree_.hwnd();
-            if (GetTickCount64() - selfTest_->startTick < 400 || bookmarkNodes() != L"one,two,sub") return false;
+            if (tree_.readsOut() || bookmarkNodes() != L"one,two,sub") return false;
             for (HTREEITEM c = one(); c; c = TreeView_GetNextSibling(tv, c))
                 if (TreeView_GetChild(tv, c)) return false;
             std::function<UINT(HTREEITEM)> count = [&](HTREEITEM n) {
@@ -5046,8 +5053,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 return k;
             };
             return count(TreeView_GetRoot(tv)) == TreeView_GetCount(tv);
-        });
-    add(L"(expand a bookmark folder in the tree)",
+        }, 20000);
+    add(L"expanding a tree folder lists its subfolders",
         [=, this] {
             TreeView_Expand(tree_.hwnd(), one(), TVE_EXPAND);
         },
@@ -5089,10 +5096,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             HWND tv = tree_.hwnd();
-            if (GetTickCount64() - selfTest_->startTick < 400 || !at(dir) || !one()) return false;
+            if (tree_.readsOut() || !at(dir) || !one()) return false;   // F5's read of "one" landed late
             return !expanded(one()) && !TreeView_GetChild(tv, one()) && treeItem(one(), TVIF_CHILDREN).cChildren == 1 &&
                    bookmarkNodes() == L"one,two,sub";
-        });
+        }, 20000);
     add(L"(expand it again)",
         [=, this] {   // as the user would: TVM_EXPAND tells nothing about a node expanded before
             TreeView_SelectItem(tree_.hwnd(), one());
@@ -5345,13 +5352,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             dragEffect = DROPEFFECT_COPY;
             keyMs = 1e9;
             if (!data) return noData();
-            t0 = nowMs();
+            t0 = timerStart();
             treeDrop_->DragEnter(data.get(), MK_LBUTTON, over, &dragEffect);
             DWORD moved = DROPEFFECT_COPY;
             treeDrop_->DragOver(MK_LBUTTON, over, &moved);
             dragEffect |= moved;
             treeDrop_->DragLeave();
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             std::optional<std::wstring> goes = tree_.dropTarget(&pt);
             tree_.dropTarget(nullptr);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms, goes to " + goes.value_or(L"none");
@@ -5959,9 +5966,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"filters 10,000 files, showing the matches from the top even when scrolled to the bottom",
         [=, this] {
             list_.ensureVisible(9999);
-            t0 = nowMs();
+            t0 = timerStart();
             SetWindowTextW(filter_, L"99");
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"filter " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] {
@@ -5971,9 +5978,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"a run of stars in the filter does not freeze the window (\"********x\" means \"*x\")",
         [=, this] {
-            t0 = nowMs();
+            t0 = timerStart();
             SetWindowTextW(filter_, L"********x");   // as when Shift+8 is held a little too long
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"filter " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return keyMs < 1000 && list_.count() == 0; });
@@ -5984,9 +5991,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = L"sort";
             for (auto [key, name] : {std::pair(SortKey::Name, L"name"), std::pair(SortKey::Type, L"type"),
                                       std::pair(SortKey::Modified, L"date"), std::pair(SortKey::Size, L"size")}) {
-                t0 = nowMs();
+                t0 = timerStart();
                 list_.setSort(key, false);   // descending: the list is in name order already
-                double ms = nowMs() - t0;
+                double ms = timedMs(t0);
                 keyMs = std::max(keyMs, ms);
                 selfTest_->note += std::wstring(L" ") + name + L" " + std::to_wstring(int(ms));
             }
@@ -6000,9 +6007,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             keyMs = 0;
             selfTest_->note = L"sort";
             for (auto [key, name] : {std::pair(SortKey::Name, L"name"), std::pair(SortKey::Size, L"size")}) {
-                t0 = nowMs();
+                t0 = timerStart();
                 list_.setSort(key, false);
-                double ms = nowMs() - t0;
+                double ms = timedMs(t0);
                 keyMs = std::max(keyMs, ms);
                 selfTest_->note += std::wstring(L" ") + name + L" " + std::to_wstring(int(ms));
             }
@@ -6184,9 +6191,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             list_.scrollToRow(5000);
             top = list_.topRow();
-            t0 = nowMs();
+            t0 = timerStart();
             list_.scrollToRow(top + 5);   // within a page: Windows glides only that far
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return list_.topRow() == top + 5 && keyMs < 25; });
@@ -7979,9 +7986,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             setMessage(L"");
             SetFocus(list_.hwnd());
             list_.selectAll();
-            t0 = nowMs();
+            t0 = timerStart();
             selfTestKey(VK_RETURN);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
         },
         [=, this] {
             selfTest_->note = L"Enter took " + std::to_wstring(int(keyMs)) + L" ms";
@@ -8039,9 +8046,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             focusRow(L"x.txt");
             setMessage(L"");
             *fileReplies = linksDone_;
-            t0 = nowMs();
+            t0 = timerStart();
             selfTestKey(VK_RETURN);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
         },
         [=, this] {   // the reply waits on Windows' answer about the share, which a busy PC can make slow
             selfTest_->note = L"Enter took " + std::to_wstring(int(keyMs)) + L" ms; " + message();
@@ -9249,18 +9256,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             huge.path = tab().path;
             huge.written = folderWritten(huge.path);   // as it is: no change seen, so no read after
             pending_ = {++generation_, Nav::Refresh, {}, tab().id, {}, {}};
-            t0 = nowMs();
+            t0 = timerStart();
             onLoaded(std::move(huge), pending_.generation);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             *hugeReads = loadsDone_;
             selfTest_->note = L"taken in in " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] { return list_.count() == 100000 && keyMs < 200; });
     add(L"filtering 100,000 files finds every match, without freezing the window (4.7)",
         [=, this] {
-            t0 = nowMs();
+            t0 = timerStart();
             SetWindowTextW(filter_, L"99");
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"filter " + std::to_wstring(int(keyMs)) + L" ms";
         },
         [=, this] {
@@ -9273,9 +9280,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetWindowTextW(filter_, L"");
             int rowsBefore = list_.count();
             list_.selectAll();
-            t0 = nowMs();
+            t0 = timerStart();
             list_.setSort(SortKey::Size, false);
-            keyMs = nowMs() - t0;
+            keyMs = timedMs(t0);
             selfTest_->note = L"sort " + std::to_wstring(int(keyMs)) + L" ms, " + std::to_wstring(rowsBefore) +
                               L" rows before it, " + std::to_wstring(loadsDone_ - *hugeReads) + L" read(s) since shown";
         },

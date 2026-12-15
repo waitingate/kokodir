@@ -227,8 +227,13 @@ function HelpOutput([string]$arg) {   # runs the copy with its output going to a
   $si = New-Object Diagnostics.ProcessStartInfo $copy, $arg
   $si.UseShellExecute = $false; $si.RedirectStandardOutput = $true; $si.StandardOutputEncoding = [Text.Encoding]::UTF8
   $p = [Diagnostics.Process]::Start($si)
-  $text = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
-  @{ Text = $text; Code = $p.ExitCode }
+  $read = $p.StandardOutput.ReadToEndAsync()   # read meanwhile: a copy that hangs fails the check, not the whole run
+  if (-not $p.WaitForExit(10000)) {
+    $p.Kill(); [void]$p.WaitForExit(5000)
+    Write-Host "FAIL  qoqdir $arg did not end within 10 s, and was ended"; $script:failures++
+  }
+  $text = if ($read.Wait(5000)) { $read.Result } else { '' }
+  @{ Text = $text; Code = $(if ($p.HasExited) { $p.ExitCode } else { 'none: still running' }) }
 }
 function HelpBox([string]$arg) {   # starts the copy as a shortcut would, with no terminal to print in; closes its box
   [void][QoqdirHelp]::Start("cmd.exe /c start `"`" `"$copy`" $arg", 8, 0)   # a cmd with no console starts it

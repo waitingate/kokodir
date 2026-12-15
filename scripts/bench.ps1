@@ -174,21 +174,25 @@ function Run([string]$exe, [string]$folder, [int]$items, [bool]$paint, [bool]$ic
 }
 
 "Timing $($programs.Keys -join ' and ') in $Rounds rounds (a warm-up first)..."
-foreach ($exe in $programs.Values) {
-    foreach ($s in $starts.Values) { [void](Run $exe $folders[$s[0]] $s[0] ($s[0] -eq '30000') $s[1]) }
-}
 $results = @{}
 $labels = @($programs.Keys)
-foreach ($label in $labels) { foreach ($k in $starts.Keys) { $results["$label $k"] = @() } }
-for ($round = 0; $round -lt $Rounds; $round++) {
-    $turn = if ($round % 2) { $labels[1], $labels[0] } else { $labels }
-    foreach ($k in $starts.Keys) {
-        $n, $icons = $starts[$k]
-        foreach ($label in $turn) {
-            $r = Run $programs[$label] $folders[$n] $n ($n -eq '30000') $icons
-            if ($r) { $results["$label $k"] += $r }
+try {   # Run sets TEMP to a copy's folder: put back even when a run throws
+    foreach ($exe in $programs.Values) {
+        foreach ($s in $starts.Values) { [void](Run $exe $folders[$s[0]] $s[0] ($s[0] -eq '30000') $s[1]) }
+    }
+    foreach ($label in $labels) { foreach ($k in $starts.Keys) { $results["$label $k"] = @() } }
+    for ($round = 0; $round -lt $Rounds; $round++) {
+        $turn = if ($round % 2) { $labels[1], $labels[0] } else { $labels }
+        foreach ($k in $starts.Keys) {
+            $n, $icons = $starts[$k]
+            foreach ($label in $turn) {
+                $r = Run $programs[$label] $folders[$n] $n ($n -eq '30000') $icons
+                if ($r) { $results["$label $k"] += $r }
+            }
         }
     }
+} finally {
+    $env:TEMP, $env:TMP = $tempWas
 }
 
 function Median($values) {
@@ -216,4 +220,3 @@ foreach ($line in $lines) {
     '{0,-26}{1,16}{2,16}{3,10}' -f $name, (& $show $a), (& $show $b), $change
 }
 '{0,-26}{1,16}{2,16}' -f 'rounds counted', $results["$($labels[0]) 30000"].Count, $results["$($labels[1]) 30000"].Count
-$env:TEMP, $env:TMP = $tempWas
