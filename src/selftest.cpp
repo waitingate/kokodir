@@ -7475,6 +7475,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             goTo(probe + L" %e %b");
         },
         [=, this] { return asked->empty() && rowsEnd({L" v1.2 v1.2", L" v1.2 \"code a\""}); }, 20000);
+    // The rest of the codes through the window too: the folder's name, a percent sign, all paths as words of their own.
+    add(L"typed, %p gives the folder's name, %% a percent sign and %F every selected path as a word of its own, in "
+        L"one run (5.12)",
+        [=, this] {
+            list_.select({codeA, codeB}, codeA);
+            notesHold(L"", 0);
+            writeFile(runs, "");
+            goTo(probe + L" %p 50%% %F");
+        },
+        [=, this] {
+            return asked->empty() &&
+                   rowsEnd({L" " + arg(leafName(dir)) + L" 50% " + arg(path(codeA)) + L" " + arg(path(codeB))});
+        }, 20000);
     add(L"(the folder v1.2 taken away)",
         [=, this] {
             RemoveDirectoryW(path(L"v1.2").c_str());

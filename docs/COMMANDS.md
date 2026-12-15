@@ -112,6 +112,8 @@ If the archive is already there, 7-Zip adds the files to it.
 ### Zip files with Windows' own tar
 
 Windows 10 and 11 come with `tar`, so this works without installing anything.
+(If Git's own tools come before Windows' on your PATH, `tar` is Git's, which
+can't make zip files; 7-Zip can.)
 
 | Line | What it does |
 |---|---|
@@ -147,7 +149,7 @@ Give the new file a different name from the one it comes from (like
 | Line | What it does |
 |---|---|
 | `robocopy %d D:\backup\%p /E` | copy the folder you're in, with everything in it, to `D:\backup` |
-| `attrib +r %F` | make the selected files read-only |
+| `attrib +r %f` | make each selected file read-only (attrib takes one file at a time) |
 | `cmd /k certutil -hashfile %n SHA256` | show each file's SHA-256 checksum |
 
 robocopy reports "1" when it copied files, so the status bar will say
