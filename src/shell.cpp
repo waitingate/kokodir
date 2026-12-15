@@ -688,6 +688,25 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
 }
 
 namespace {
+// The WSL distributions registered for this user, by name in lower case ("arch"): their own launchers are often named
+// so (wsldl names its exe after its distribution). Read for each line run, on its worker.
+std::vector<std::wstring> wslDistributions() {
+    std::vector<std::wstring> found;
+    HKEY lxss = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &lxss) !=
+        ERROR_SUCCESS)
+        return found;
+    wchar_t sub[MAX_PATH], name[MAX_PATH];
+    for (DWORD i = 0, n = MAX_PATH; RegEnumKeyExW(lxss, i, sub, &n, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+         ++i, n = MAX_PATH) {
+        DWORD size = sizeof name;
+        if (RegGetValueW(lxss, sub, L"DistributionName", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS)
+            found.push_back(toLower(name));
+    }
+    RegCloseKey(lxss);
+    return found;
+}
+
 // A WSL distribution's own launcher by its name, as registered on this PC ("Arch.exe", which wsldl names so).
 bool registeredDistribution(const std::wstring& program) {
     std::wstring name = toLower(leafName(program));
@@ -717,7 +736,7 @@ bool takenFromFolder(const std::wstring& dir, const std::wstring& name) {
     auto itself = [](const std::wstring& kind) {   // a name given whole: a program's, not a script's (node build.js)
         return kind == L".exe" || kind == L".com" || kind == L".bat" || kind == L".cmd";
     };
-    std::wstring wanted = toLower(name.substr(name.find_last_of(L"\\/") + 1));   // Windows lists a subfolder's leaves
+    std::wstring wanted = toLower(name);
     // Each file of that name, its kind in any case (a folder WSL made case-sensitive holds git.BAT and git.bat alike),
     // by its short name too (CERTUTIL.EXE for a long name of another kind on a FAT stick). The name itself counts when
     // given with a program's kind (x.bat), not another (readme.txt, python3.12, build.js for node).
@@ -788,41 +807,29 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     std::optional<std::wstring> program =
         known ? *found : commandProgram(quoted ? line.substr(1, end - 1) : line.substr(0, end));
     if (!known && (!program || namesFolder(workDir, *program))) return Ran::no;   // as in runCommand (4.4, 5.3)
-    bool distribution = registeredDistribution(*program);   // as wsl: its values go to bash, in a folder of its own
-    if (!known) {
-        // Nor one the line starts through it (wt -d . cmd ...), by its name or by what it is found to be on the PATH
-        // (npm and code are .cmd files there).
-        if (workDir.starts_with(L"\\\\")) {   // named: the line's program, or the word of it that leaves (code)
-            std::wstring leaf = leafName(*program), leaving;
-            if (leavesNetworkFolder(*program) || distribution) leaving = leaf.substr(0, leaf.size() - extensionOf(leaf).size());
-            else if (lineLeaves(*program, fill)) leaving = fill.leavesWord;
-            for (size_t i = 0; i < fill.called.size() && shellOf(*program) && leaving.empty(); ++i)
-                if (std::optional<std::wstring> named = commandProgram(fill.called[i]); named && leavesNetworkFolder(*named))
-                    leaving = fill.called[i];
-            if (!leaving.empty()) {
-                if (started) started->program = leaving;
-                return Ran::network;
-            }
-        }
-        if (found) *found = *program;
-    }
-    // A program that starts another hands it the values (cmd /c powershell): the strictest of them decides. A
-    // PowerShell script started with -File gets them as they are.
-    int needed = distribution ? 3 : fill.script ? std::max(1, fill.inner) : plainNeeded(*program, fill.inner);
+    // A WSL distribution's launcher by its registered name is one as wsl is: its values go to bash, in a folder of its
+    // own. In a network folder cmd and WSL go on in another, where the names are other files, and any shell may start
+    // one there: a shell's line with codes runs nothing in one (5.3).
+    int shell = registeredDistribution(*program) ? 3 : shellOf(*program);
+    if (!known && shell && workDir.starts_with(L"\\\\")) return Ran::network;
+    if (!known && found) *found = *program;
+    // cmd and a batch file take a blank in Qoqdir's quotes, unless the line names another shell, which would split the
+    // value there again (Filled::inner), or cmd takes quotes typed after its /c off (Filled::quoted): what decided is
+    // named then, as is the line's own program otherwise.
     std::wstring leaf = leafName(*program), own = leaf.substr(0, leaf.size() - extensionOf(leaf).size());   // "cmd"
-    if (fill.plain < needed) {   // named: the shell the line names, or the line's own program
-        bool ownTakes = fill.plain >= shellOf(*program);   // the line's own program would take it
-        if (started) started->program = needed > shellOf(*program) && ownTakes ? fill.innerWord : own;
+    bool cmd = toLower(own) == L"cmd";
+    int needed = shell == 1 ? std::max({shell, fill.inner, cmd && fill.quoted ? 2 : 0}) : shell;
+    if (fill.plain < needed) {
+        if (started) started->program = fill.plain < shell ? own : fill.inner ? fill.innerWord : L"quotes";
         return Ran::shell;
     }
     std::wstring rest = space == line.npos ? L"" : line.substr(space + 1);
     bool elsewhere = startsElsewhere(*program, rest, workDir);   // wt, psexec, runas; or one the line starts
-    if (elsewhere || !fill.elsewhere.empty()) {
+    if (elsewhere || (shell && !fill.elsewhere.empty())) {
         if (started) started->program = elsewhere ? own : fill.elsewhere;
         return Ran::folder;
     }
-    std::wstring name = toLower(leafName(*program));
-    if (name == L"cmd.exe" || name == L"cmd") rest = cmdArguments(rest, fill.phrase);   // a quoted name stays quoted
+    if (cmd && !fill.quoted) rest = cmdArguments(rest);   // a quoted name stays quoted
     const wchar_t* args = space == line.npos ? nullptr : rest.c_str();
     const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();
     if (started) started->program = *program;
@@ -833,35 +840,13 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     // cmd or a launcher looks for what it starts by a bare name in the folder it starts in, the folder shown, before the
     // PATH: one put there beside the files (a certutil.bat for "cmd /k certutil -hashfile %n SHA256"), or by a run
     // before this one, would run in place of the PATH's. Looked at before each run; ".\name" runs that one.
-    // So is a quoted command right after a cmd's /c or /k, which cmd runs as one file's name when one of that whole
-    // name is there. Its names have no blank then (2): any quoted text with one is the user's.
-    std::vector<std::wstring> looks = fill.lookups;
-    if (needed >= 2)
-        for (std::wstring& text : quotedCommands(line)) looks.push_back(std::move(text));
-    for (const std::wstring& looked : looks)
+    for (const std::wstring& looked : fill.lookups)
         if (!workDir.empty() && takenFromFolder(workDir, looked)) {
             if (started) started->program = looked;
             return Ran::planted;
         }
     return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir, process) ? Ran::yes
                                                                                            : notStarted(started);
-}
-
-std::vector<std::wstring> wslDistributions() {
-    std::vector<std::wstring> found;
-    HKEY lxss = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &lxss) !=
-        ERROR_SUCCESS)
-        return found;
-    wchar_t sub[MAX_PATH], name[MAX_PATH];
-    for (DWORD i = 0, n = MAX_PATH; RegEnumKeyExW(lxss, i, sub, &n, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
-         ++i, n = MAX_PATH) {
-        DWORD size = sizeof name;
-        if (RegGetValueW(lxss, sub, L"DistributionName", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS)
-            found.push_back(toLower(name));
-    }
-    RegCloseKey(lxss);
-    return found;
 }
 
 std::optional<Terminal> terminalProgram() {

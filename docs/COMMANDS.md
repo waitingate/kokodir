@@ -190,26 +190,24 @@ middle, it warns you first; close it once more and the rest is skipped.
 Shells are treated with care, because they'd read characters like `&` in a
 name as part of a command:
 
-- cmd and batch files only get names made of letters, digits, spaces and
-  `\ . _ - :`. VS Code's `code` is a batch file too.
-- PowerShell, Windows Terminal (`wt`) and the programs that run something as
-  administrator (`sudo`, `gsudo`, `runas`, `psexec`) get the same without
-  spaces, as the name would be split there. So `%f` and `%d` only work with
-  them in folders whose path has no space. A PowerShell script started with
-  `-File` gets names with spaces fine. A name that starts with a digit goes to
+- A shell only gets names made of letters, digits and `\ . _ - :`, without
+  spaces, as it would split a name there. That goes for PowerShell, Windows
+  Terminal (`wt`) and the programs that run something as administrator
+  (`sudo`, `gsudo`, `runas`, `psexec`). So `%f` and `%d` only work with them
+  in folders whose path has no space. A name that starts with a digit goes to
   PowerShell as `.\name`, as it would read `0x10` as the number 16.
-- bash, WSL and ssh get no `\` or spaces either, so `%f` and `%d` never work
-  with them: use `%n` and the other plain names.
+- cmd and batch files get names with spaces as well, unless the line names
+  another shell (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`)
+  or has quotes right after `cmd /k`. VS Code's `code` is a batch file too.
+- bash, WSL and ssh get no `\` either, so `%f` and `%d` never work with them:
+  use `%n` and the other plain names.
 
-The same goes for a shell started from the line: when a line that goes
-through a shell or a launcher (cmd, PowerShell, bash, wt, sudo) names another
-shell anywhere (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`),
-its names get that shell's limits, and the status bar names the word. A cmd
-started that way, or a command in quotes after `cmd /k`, gets no spaces.
 A line that would give a shell such a name doesn't run, and the status bar
-says why. Windows Terminal starts in a folder of its own, so write
-`wt -d . ...` to run something in it in the folder shown; the same goes for
-`psexec -w` with the folder and `runas /env`.
+says why. Don't put a command with placeholders in quotes after `cmd /k`:
+write `cmd /k certutil -hashfile %n SHA256`, not `cmd /k "certutil ..."`.
+Windows Terminal starts in a folder of its own, so write `wt -d . ...` to run
+something in it in the folder shown; the same goes for `psexec -w %d` and
+`runas /env`.
 
 A command you type without placeholders, like `cmd` or `python`, simply opens
 the program and leaves it to you.
@@ -224,7 +222,9 @@ Windows only takes a command up to 32,767 characters long, which is a few
 hundred full paths. If you select more than that, select their folder instead.
 
 cmd, batch files and WSL don't run in a network folder, because they would
-quietly work in a different folder there.
+quietly work in a different folder there. Nor does any shell's line with
+placeholders, as it might start cmd. Open the share through a drive letter
+instead.
 
 Qoqdir asks before a line that would run more than 15 times, or that would
 work on a whole drive or your home folder, even if you've told it not to ask.

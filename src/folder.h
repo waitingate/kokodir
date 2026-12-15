@@ -78,15 +78,15 @@ struct Filled {
     std::wstring error{};             // why it can't run, for the status bar
     bool used = false;                // codes went in
     bool items = false;               // ...and the selected items with them
-    int inner = 0;                    // how much of a shell the line's other words name (shellOf): cmd /c powershell
-    std::wstring innerWord{};         // ...the word that named it, for the message
-    std::wstring leavesWord{};        // ...the word of the line that can't stay in a network folder (leaves)
-    std::wstring elsewhere{};         // a program the line starts after its own, which starts in a folder of its own
-    bool phrase = false;              // a quoted command after cmd's /c or /k ("cmd /k \"certutil ... %n\"")
-    bool leaves = false;              // a word names a program that can't stay in a network folder (leavesNetworkFolder)
-    bool script = false;              // powershell -File: the values go to the script as they are, blanks and all
-    std::vector<std::wstring> called{};   // the programs the line starts after its own, as named (npm, D:\x\tool.exe)
-    std::vector<std::wstring> lookups{};  // ...those cmd or a launcher starts by a bare name: from its folder first
+    // What a shell or a launcher as the line's program may start: the words after it that name another (cmd /c
+    // powershell), which would split a value at a blank again (2, else 0); one of them, for the message; a wt, psexec
+    // or runas, which starts in a folder of its own; and the bare words that cmd or a launcher would take from the
+    // folder it starts in, the folder shown, before the PATH (runFilled looks there).
+    int inner = 0;
+    std::wstring innerWord{};
+    bool quoted = false;              // quotes typed right after cmd's /c or /k, which it takes off (cmdArguments)
+    std::wstring elsewhere{};
+    std::vector<std::wstring> lookups{};
     int plain = 3;                    // the least plain of the values: 3 letters, digits and . _ - : alone, 2 with \ too,
                                       // 1 with blanks as well, 0 more
     std::wstring whole{};             // the drive, share or home folder that a word with a value in it names all of
@@ -98,33 +98,24 @@ Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::v
                  const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr,
                  const std::vector<bool>& folders = {});
 // How much of a shell a program is, which reads its arguments as commands: 0 none; 1 one that takes a "\" and a blank
-// in quotes as they are (cmd, a .bat or .cmd file); 2 one that splits its words again at a blank (PowerShell, a .ps1
-// file, Windows Terminal, whose cmd would); 3 one that takes neither (bash and the other Unix shells, wsl and WSL's
-// distributions, ssh, mintty, conhost). A value less plain than that is not for it (Filled::plain).
+// in quotes as they are (cmd, a .bat or .cmd file), unless its line names another shell (Filled::inner); 2 one that
+// splits its words again at a blank (PowerShell, a .ps1 file, Windows Terminal and the launchers, whose cmd would); 3
+// one that takes neither (bash and the other Unix shells, wsl and WSL's distributions, ssh, mintty, conhost). A value
+// less plain than that is not for it (Filled::plain).
 int shellOf(const std::wstring& program);
 // Whether a command's window stays open for its output to be read until the user closes it: cmd /k, powershell
 // -NoExit. Closing it then ends it as Ctrl+C would, and is no stop of the runs after it (5.3).
 bool keepsWindowOpen(const std::wstring& line);
-// The quoted text right after a /c, /k or /r with a blank in it and none of & < > ( ) @ ^ |: cmd runs it as one
-// file's name when there is a file of that name, keeping the quotes ("certutil -hashfile a.txt SHA256.bat").
-std::vector<std::wstring> quotedCommands(std::wstring_view line);
-// What a refusal names for a quoted command after /c or /k whose names may have no blank (Filled::innerWord).
-inline constexpr wchar_t kQuotedCommand[] = L"the command in quotes";
 // cmd's arguments as it must get them: after /c, /k or /r it takes the quotes off a first word that is no program's
-// name ("a b.txt": it would run "a"), so such a word goes in one more pair, which it takes off instead.
-std::wstring cmdArguments(const std::wstring& args, bool phrase = false);
-// Whether a word of the line with no code in it names one of these programs (lower case, without .exe), as a program
-// would be named: the line's own or one it starts.
-bool namesProgram(const std::wstring& line, const std::vector<std::wstring>& names);
-// The least plain a value may be for a program (Filled::plain), whose line's other words name `inner` (Filled::inner).
-int plainNeeded(const std::wstring& program, int inner);
-// Whether the line can't stay in a network folder: its program can't (leavesNetworkFolder), or one it starts.
-bool lineLeaves(const std::wstring& program, const Filled& fill);
+// name ("a b.txt": it would run "a"), so such a word goes in one more pair, which it takes off instead. Not for quotes
+// typed there (Filled::quoted), which are cmd's to take off.
+std::wstring cmdArguments(const std::wstring& args);
 // Whether a run ended as one its user stopped: Windows' code for Ctrl+C or a closed window, from any program; 255
 // from 7-Zip and ffmpeg, which catch Ctrl+C. Others end with 255 for errors of their own (ssh that can't connect).
 bool userStopped(const std::wstring& program, DWORD code, const std::wstring& line = L"");
 // Whether a program started in a folder goes on in one of its own: Windows Terminal starts in its profile's (the user
-// folder) unless given one with -d. A name from a code would be another file there.
+// folder) unless given this one first with -d, psexec and runas in System32 unless given -w and it first, or /env. A
+// name from a code would be another file there.
 bool startsElsewhere(const std::wstring& program, const std::wstring& args, const std::wstring& dir = L"");
 // Whether the program, as found on the PATH, can't stay in a network folder it is started in: cmd (and a .bat or .cmd
 // file it runs) goes on in C:\Windows, wsl and WSL's bash (System32's) in a folder of their own, where the names they

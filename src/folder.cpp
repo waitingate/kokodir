@@ -450,52 +450,6 @@ bool distribution(const std::wstring& name) {
     return false;
 }
 
-// Whether quoted text is a path alone, a program's or a file's name ("D:\my tools\x.bat", "%d\my tool.py"), not a
-// command with more inside the quotes ("C:\tools\hash.bat %n"): it starts as a path and ends in a kind of file, or
-// has no blank after its last backslash.
-bool pathAlone(std::wstring_view inside) {
-    bool path = (inside.size() > 2 && inside[1] == L':' && inside[2] == L'\\') || inside.starts_with(L"\\\\") ||
-                inside.starts_with(L"%d") || inside.starts_with(L"%f");
-    // A command has more after its program: a word starting as an option, a code or an operator (ffmpeg -i %n, prep &
-    // certutil), or anything after a program's name (sync.bat D:\x). Not a name's own "&" or code (R&D, my files\%n).
-    for (size_t blank = inside.find_first_of(L" \t"); path && blank != inside.npos;
-         blank = inside.find_first_of(L" \t", blank + 1)) {
-        size_t next = inside.find_first_not_of(L" \t", blank);
-        if (next == inside.npos) break;
-        size_t slash = inside.find_last_of(L'\\', blank), from = slash == inside.npos ? 0 : slash + 1;
-        std::wstring kind = extensionOf(std::wstring(inside.substr(from, blank - from)));
-        bool program = false;   // a program's or a script's name (convert.py settings.ini)
-        for (const wchar_t* runs : {L".exe", L".com", L".bat", L".cmd", L".ps1", L".py", L".vbs", L".js", L".wsf", L".msc"})
-            program = program || kind == runs;
-        bool lone = next + 1 == inside.size() || inside[next + 1] == L' ' || inside[next + 1] == L'\t';
-        if ((wcschr(L"-/%&|<>", inside[next]) && !(inside[next] == L'-' && lone)) || program) return false;
-    }
-    std::wstring_view last = inside.substr(std::min(inside.find_last_of(L'\\') + 1, inside.size()));
-    return path && (!extensionOf(std::wstring(inside)).empty() || last.find_first_of(L" \t") == last.npos);
-}
-
-// A line's words: up to a blank, or all one pair of quotes holds if it is the program or a path alone
-// ("C:\Program Files\Git\bin\bash.exe", "D:\cmd tools\list.txt"); other quoted text is taken apart ("cmd /c
-// \"powershell ...\"", "C:\tools\prep.bat & certutil ..."): what programs it may name.
-std::vector<std::wstring> lineWords(std::wstring_view line) {
-    std::vector<std::wstring> words;
-    for (size_t at = 0; (at = line.find_first_not_of(L" \t", at)) != line.npos;) {
-        if (line[at] == L'"') {
-            size_t end = std::min(line.find(L'"', at + 1), line.size());
-            std::wstring_view inside = line.substr(at + 1, end - at - 1);
-            if (pathAlone(inside) || words.empty()) words.emplace_back(inside);
-            else
-                for (std::wstring& word : lineWords(inside)) words.push_back(std::move(word));
-            at = end + 1;
-        } else {
-            size_t end = std::min(line.find_first_of(L" \t\"", at), line.size());
-            words.emplace_back(line.substr(at, end - at));
-            at = end;
-        }
-    }
-    return words;
-}
-
 // A PowerShell switch that takes the word after it ("-ExecutionPolicy Bypass"), in the forms it takes, lower case.
 bool psValueSwitch(std::wstring_view name) {
     for (const wchar_t* full : {L"executionpolicy", L"windowstyle", L"version", L"inputformat", L"outputformat",
@@ -518,43 +472,22 @@ bool cmdCommand(const std::wstring& word) {
     return false;
 }
 
-// What a program in a line may start: cmd its command, a launcher its program, PowerShell its command.
-enum class Starter { none, cmd, launcher, powershell };
-Starter starterOf(const std::wstring& word) {
-    std::wstring name = programName(word);
-    if (name == L"cmd") return Starter::cmd;
-    if (name == L"powershell" || name == L"pwsh" || name == L"pwsh-preview") return Starter::powershell;
-    for (const wchar_t* launcher : {L"wt", L"sudo", L"gsudo", L"runas", L"psexec", L"psexec64", L"conhost"})
-        if (name == launcher) return Starter::launcher;
-    return Starter::none;
+bool powerShell(const std::wstring& name) {
+    return name == L"powershell" || name == L"pwsh" || name == L"pwsh-preview";
 }
 
-// A line's words, split at cmd's operators and separators too (SHA256|findstr, &&powershell, @bash, (start, for /f's
-// ('certutil ...'), x=y): any of them may be a program the line's shell or launcher starts, there or through start and
-// call.
-std::vector<std::wstring> allWords(std::wstring_view line) {
+// The words of a line as cmd may start them: split at blanks, quotes and cmd's operators and separators
+// (cd&&powershell, @bash, (start, for /f's ('certutil ...'), x=y), each up to a "/", where cmd ends a command's name
+// (findstr/n, powershell/c). A false hit only makes a line stricter.
+std::vector<std::wstring> lineWords(std::wstring_view line) {
+    const wchar_t* apart = L" \t\"&|()<>;@^',=`";
     std::vector<std::wstring> words;
-    for (const std::wstring& word : lineWords(line))
-        for (size_t at = 0, end; at <= word.size(); at = end + 1) {
-            // The program and a quoted path are names, their parentheses their own (C:\Program Files (x86)\...).
-            bool whole = words.empty() || word.find_first_of(L" \t") != word.npos;
-            end = std::min(word.find_first_of(whole ? L"" : L"&|()<>;@^',=`", at), word.size());
-            if (end > at) words.push_back(word.substr(at, end - at));
-        }
+    for (size_t at = 0, from; (from = line.find_first_not_of(apart, at)) != line.npos;) {
+        at = std::min(line.find_first_of(apart, from), line.size());
+        std::wstring_view word = line.substr(from, at - from);
+        words.emplace_back(word.substr(0, word.find(L'/')));
+    }
     return words;
-}
-
-// Whether a word may name a program: no option, value or "." (wt -d .); a path only with a program's kind or as a
-// shell's own name (C:\Program Files\Git\bin\bash; D:\ISO\Ubuntu is a folder).
-bool programWord(const std::wstring& word) {
-    if (word.empty() || word.starts_with(L'-') || word.starts_with(L'/') || word.find(L'%') != word.npos ||
-        word.find_first_not_of(L'.') == word.npos)
-        return false;
-    std::wstring ext = extensionOf(word), name = programName(word);
-    bool kind = ext == L".exe" || ext == L".com" || ext == L".bat" || ext == L".cmd" || ext == L".ps1";
-    if (word.find_first_of(L"\\/:") == word.npos) return ext.empty() || kind;   // ubuntu-backup.7z is a file
-    return kind || (ext.empty() && (name == L"bash" || name == L"sh" || name == L"wsl" || name == L"cmd" ||
-                                    name == L"powershell" || name == L"pwsh"));
 }
 }  // namespace
 
@@ -577,7 +510,7 @@ bool keepsWindowOpen(const std::wstring& line) {
     std::vector<std::wstring> words = commandLineWords(line);
     if (words.empty()) return false;
     std::wstring program = programName(words[0]);
-    bool cmd = program == L"cmd", ps = starterOf(program) == Starter::powershell;
+    bool cmd = program == L"cmd", ps = powerShell(program);
     // Their own switches only, before the command: cmd's first /c, /k or /r decides; PowerShell's -NoExit counts in any
     // form it takes (-noe at least, after "-", "--" or "/") before its -Command, -File or -EncodedCommand, or a word that
     // is no switch's value: the command or script itself, which -Command or -File is taken for.
@@ -604,67 +537,13 @@ bool keepsWindowOpen(const std::wstring& line) {
     return false;
 }
 
-// Only a shell or a launcher starts what its line names after it; to another program such a word is a word (findstr
-// /i bash, robocopy %d D:\backup\wsl).
-int plainNeeded(const std::wstring& program, int inner) {
-    int shell = shellOf(program);
-    return shell ? std::max(shell, inner) : 0;
-}
-
-bool lineLeaves(const std::wstring& program, const Filled& fill) {
-    return leavesNetworkFolder(program) || (shellOf(program) && fill.leaves);
-}
-
-bool namesProgram(const std::wstring& line, const std::vector<std::wstring>& names) {
-    // By letters and digits alone, as Store launchers are named after their distributions (ubuntu2204 for
-    // Ubuntu-22.04), or as the start of one's name for a launcher's own name (kali for kali-linux).
-    auto key = [](const std::wstring& text) {
-        std::wstring k;
-        for (wchar_t c : text)
-            if (IsCharAlphaNumericW(c)) k += c;
-        return toLower(k);
-    };
-    std::vector<std::wstring> words = allWords(line);
-    return std::any_of(words.begin(), words.end(), [&](const std::wstring& word) {
-        if (word.find(L'%') != word.npos || word.starts_with(L'-') || word.starts_with(L'/')) return false;
-        // A path names a launcher only as its .exe: D:\VMs\Ubuntu is a folder.
-        if (word.find_first_of(L"\\/:") != word.npos && extensionOf(word) != L".exe") return false;
-        std::wstring name = programName(word), typed = key(name);
-        return !typed.empty() && std::any_of(names.begin(), names.end(), [&](const std::wstring& registered) {
-            std::wstring k = key(registered);
-            return k == typed || (distribution(name) && k.starts_with(typed));
-        });
-    });
-}
-
-std::vector<std::wstring> quotedCommands(std::wstring_view line) {
-    std::vector<std::wstring> texts;
-    for (size_t at = 0; (at = line.find(L'/', at)) != line.npos; ++at) {
-        bool start = at == 0 || line[at - 1] == L' ' || line[at - 1] == L'\t';
-        wchar_t c = at + 1 < line.size() ? wchar_t(towlower(line[at + 1])) : 0;
-        size_t open = line.find_first_not_of(L" \t", at + 2);
-        if (!start || (c != L'c' && c != L'k' && c != L'r') || at + 2 >= line.size() || !wcschr(L" \t", line[at + 2]) ||
-            open == line.npos || line[open] != L'"')
-            continue;
-        size_t close = line.find(L'"', open + 1);
-        std::wstring_view text = line.substr(open + 1, (close == line.npos ? line.size() : close) - open - 1);
-        if (text.find_first_of(L" \t") != text.npos && text.find_first_of(L"&<>()@^|") == text.npos)
-            texts.emplace_back(text);
-    }
-    return texts;
-}
-
-std::wstring cmdArguments(const std::wstring& args, bool phrase) {
-    // A quoted command ("cmd /k \"certutil ... a.txt\"") is the user's: its quotes are for cmd to take off.
-    for (size_t at = 0; at < args.size() && args[at] == L'/' && !phrase;) {
+std::wstring cmdArguments(const std::wstring& args) {
+    for (size_t at = 0; at < args.size() && args[at] == L'/';) {
         size_t end = std::min(args.find(L' ', at), args.size());
         std::wstring word = toLower(args.substr(at, end - at));
         at = end + 1;
         if (word != L"/c" && word != L"/k" && word != L"/r") continue;
-        if (at >= args.size() || args[at] != L'"') return args;
-        size_t close = std::min(args.find(L'"', at + 1), args.size());
-        if (cmdCommand(args.substr(at + 1, close - at - 1))) return args;   // "dir": cmd's own, which it takes off itself
-        return args.substr(0, at) + L'"' + args.substr(at) + L'"';
+        return at < args.size() && args[at] == L'"' ? args.substr(0, at) + L'"' + args.substr(at) + L'"' : args;
     }
     return args;
 }
@@ -676,7 +555,7 @@ bool userStopped(const std::wstring& program, DWORD code, const std::wstring& li
     // through no other program (ssh host ffmpeg ...).
     std::wstring ext = extensionOf(program);
     std::vector<std::wstring> words;
-    if (programName(program) == L"cmd" || ext == L".bat" || ext == L".cmd") words = allWords(line);
+    if (programName(program) == L"cmd" || ext == L".bat" || ext == L".cmd") words = lineWords(line);
     words.push_back(program);
     return std::any_of(words.begin(), words.end(), [](const std::wstring& word) {
         std::wstring name = programName(word);
@@ -690,68 +569,16 @@ bool startsElsewhere(const std::wstring& program, const std::wstring& args, cons
     bool psexec = name == L"psexec" || name == L"psexec64";
     if (!psexec && name != L"runas" && name != L"wt") return false;
     std::vector<std::wstring> all = commandLineWords(L"x " + args);
-    if (all.empty()) return true;   // not to be read: no telling
-    // The folder shown: by its path, as "%d" in a line not yet filled in, or "." where the program reads it so (wt).
-    auto here = [&](const std::wstring& to, bool dot) {
-        return to == L"%d" || (dot && to == L".") || (!dir.empty() && !to.empty() && samePath(to, dir));
-    };
-    // In System32, but psexec with -w and the folder shown, and runas with /env, which keeps the folder.
+    // runas keeps the folder with /env. psexec and wt take this one first: psexec -w and the folder shown ("%d" in a
+    // line not yet filled in), wt -d . too; a -d later is another program's ("rm -d"). wt takes no ";" of its own
+    // either, which opens a tab of its profile's folder ("\;" is the command's).
     if (name == L"runas")
-        return std::none_of(all.begin() + 1, all.end(), [](const std::wstring& w) { return toLower(w) == L"/env"; });
-    if (psexec) {   // its own options come before the program it starts: a -w after that is the program's
-        for (size_t i = 1; i < all.size(); ++i) {
-            std::wstring w = toLower(all[i]);
-            if (w.starts_with(L"\\\\")) continue;   // the computer
-            if (!w.starts_with(L'-')) break;
-            if (w == L"-w") return i + 1 >= all.size() || !here(all[i + 1], false);
-            bool session = w == L"-i" && i + 1 < all.size() && !all[i + 1].empty() &&
-                           all[i + 1].find_first_not_of(L"0123456789") == all[i + 1].npos;
-            if (w == L"-u" || w == L"-p" || w == L"-n" || w == L"-r" || w == L"-a" || session) ++i;
-        }
-        return true;
-    }
-    // wt's parts end at each ";" of its own, also one glued to a word ("Ubuntu";), but "\;", which is the command's.
-    std::vector<std::wstring> words;
-    for (size_t i = 1; i < all.size(); ++i) {
-        size_t from = 0;
-        for (size_t at = all[i].find(L';'); at != all[i].npos; at = all[i].find(L';', at + 1)) {
-            if (at > 0 && all[i][at - 1] == L'\\') continue;
-            if (at > from) words.push_back(all[i].substr(from, at - from));
-            words.emplace_back(L";");
-            from = at + 1;
-        }
-        if (from < all[i].size()) words.push_back(all[i].substr(from));
-    }
-    // wt's own options come before the command line it starts, in each of its ";" parts (a tab or pane each): a -d
-    // after that is the command's ("rm -d"). Its subcommands, and the options that take a value, are passed over.
-    bool given = false, command = false;
-    for (size_t i = 0; i < words.size(); ++i) {
-        std::wstring w = toLower(words[i]);
-        if (w == L";") {
-            if (!given) return true;
-            given = command = false;
-        } else if (command) {
-            continue;
-        } else if (words[i].starts_with(L"-d") || w == L"--startingdirectory" || w.starts_with(L"--startingdirectory=")) {
-            // To the folder shown: any other is elsewhere. The value may be joined to it ("-d.").
-            std::wstring to = w.starts_with(L"--startingdirectory=") ? words[i].substr(20)
-                              : words[i].size() > 2 && words[i].starts_with(L"-d") ? words[i].substr(2)
-                              : ++i < words.size()                                ? words[i]
-                                                                                  : L"";
-            given = here(to, true);
-            if (!given) return true;
-        } else if (w.starts_with(L'-')) {
-            for (const wchar_t* valued : {L"-w", L"--window", L"-p", L"--profile", L"--title", L"--tabcolor",
-                                          L"--colorscheme", L"--pos", L"--size", L"-s", L"-t", L"--target"})
-                if (w == valued) ++i;
-        } else if (w == L"focus-tab" || w == L"ft" || w == L"move-focus" || w == L"mf" || w == L"move-pane" ||
-                   w == L"mp" || w == L"swap-pane" || w == L"focus-pane" || w == L"fp") {
-            given = command = true;   // a part that opens no tab or pane starts nothing
-        } else {
-            command = !(w == L"new-tab" || w == L"nt" || w == L"split-pane" || w == L"sp");
-        }
-    }
-    return !given;
+        return std::none_of(all.begin(), all.end(), [](const std::wstring& w) { return toLower(w) == L"/env"; });
+    std::wstring to = all.size() > 2 && all[1] == (psexec ? L"-w" : L"-d") ? all[2] : L"";
+    for (size_t i = 1; i < all.size() && !psexec; ++i)
+        for (size_t at = all[i].find(L';'); at != all[i].npos; at = all[i].find(L';', at + 1))
+            if (at == 0 || all[i][at - 1] != L'\\') return true;
+    return !(to == L"%d" || (!psexec && to == L".") || (!dir.empty() && !to.empty() && samePath(to, dir)));
 }
 
 int shellOf(const std::wstring& program) {
@@ -913,7 +740,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     bool toPowerShell = false;   // the line starts PowerShell (set below, from its words)
     auto number = [&](const std::wstring& v) {
         bool digit = !v.empty() && v[0] >= L'0' && v[0] <= L'9';
-        return toPowerShell && !f.script && (digit || (v.size() > 1 && v[0] == L'.' && v[1] >= L'0' && v[1] <= L'9'));
+        return toPowerShell && (digit || (v.size() > 1 && v[0] == L'.' && v[1] >= L'0' && v[1] <= L'9'));
     };
     auto value = [&](wchar_t code, size_t i) {
         if (code == L'd') return dir;
@@ -935,108 +762,61 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         if (f.error.empty() && !std::all_of(v.begin(), v.end(), [&](wchar_t c) { return fitsCodePage(c, codePage); }))
             f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another: rename it first";
     };
-    // A program that starts another (cmd /c powershell, wt bash, sudo cmd) hands it the values: how much of a shell the
-    // programs it starts are, those named with no code in them (a value never counts), goes with its own (plainNeeded);
-    // and whether one can't stay in a network folder (runFilled). A cmd started so gets no pair of quotes of Qoqdir's
-    // (cmdArguments), so its values take no blank; a bash may be WSL's. What cmd or a launcher starts by a bare name it
-    // looks for in the folder shown first: runFilled looks there too.
-    std::vector<std::wstring> others = lineWords(line);
-    std::vector<std::wstring> args = commandLineWords(std::wstring(line));   // "my script.ps1" is one, as pwsh gets it
-    if (!args.empty() && starterOf(args[0]) == Starter::powershell)
-        for (size_t k = 1; k < args.size(); ++k) {
-            std::wstring w = toLower(args[k]);
-            size_t dashes = w.starts_with(L"--") ? 2 : w.starts_with(L'-') || w.starts_with(L'/') ? 1 : 0;
-            std::wstring_view option = std::wstring_view(w).substr(dashes);
-            if (!dashes) {   // pwsh takes a first word of its own as -File's
-                f.script = programName(args[0]) != L"powershell" && w.ends_with(L".ps1");
-                break;
-            }
-            if (!option.empty() && std::wstring_view(L"file").starts_with(option)) {
-                f.script = true;
-                break;
-            }
-            if (!option.empty() && (std::wstring_view(L"command").starts_with(option) || option == L"e" || option == L"ec"))
-                break;
-            if (psValueSwitch(option)) ++k;
-        }
-    std::vector<std::wstring> words = allWords(line);
-    Starter own = words.empty() ? Starter::none : starterOf(words[0]);
-    bool viaCmd = own == Starter::cmd || own == Starter::launcher;   // which take a bare name from the folder first
-    bool starting = !words.empty() && shellOf(words[0]) > 0;         // the line's program starts what it names
-    toPowerShell = own == Starter::powershell;
-    for (size_t k = 1; k < words.size(); ++k) {
-        // A shell's name ends at "/", as cmd ends a command's (powershell/c), but in a path.
-        std::wstring word = words[k];
-        std::wstring head = word.find_first_of(L"\\:") == word.npos ? word.substr(0, word.find(L'/')) : word;
-        if (head != word && shellOf(head) > 0) word = head;
-        if (!programWord(word) || (f.script && extensionOf(word) == L".ps1")) continue;   // -File's script is no shell
-        Starter starter = starterOf(word);   // started by the line's shell or launcher, if it has one (findstr /i cmd)
-        viaCmd = viaCmd || (starting && (starter == Starter::cmd || starter == Starter::launcher));
-        toPowerShell = toPowerShell || (starting && starter == Starter::powershell);
+    // A shell or a launcher as the line's program may start what the line names after it (cmd /c powershell, wt bash,
+    // sudo cmd): another shell there would split a value at a blank again (runFilled), and a wt, psexec or runas begins
+    // in a folder of its own. What cmd or a launcher starts by a bare name it takes from the folder shown first:
+    // runFilled looks there for each such word (not an option, a path, a value or one of cmd's own commands, type and
+    // del), of any kind, as cmd tries python3.12.exe for python3.12 (takenFromFolder). Only a shell starts them: to
+    // another program such a word is a word (findstr /i bash).
+    bool inQuotes = line.starts_with(L'"');   // the program, as runFilled takes it
+    size_t end = std::min(inQuotes ? line.find(L'"', 1) : line.find_first_of(kBlanks), line.size());
+    std::wstring own = programName(std::wstring(line.substr(inQuotes, end - inQuotes)));
+    auto launches = [](const std::wstring& program) {
+        for (const wchar_t* launcher : {L"cmd", L"wt", L"sudo", L"gsudo", L"runas", L"psexec", L"psexec64", L"conhost"})
+            if (program == launcher) return true;
+        return false;
+    };
+    bool starting = shellOf(own) > 0, viaCmd = launches(own), cmd = own == L"cmd";
+    toPowerShell = powerShell(own);
+    std::vector<std::wstring> later = lineWords(line.substr(std::min(end + inQuotes, line.size())));
+    for (const std::wstring& word : later) {
+        if (!starting || word.find(L'%') != word.npos) continue;   // a value is never a program
         std::wstring called = programName(word);
-        bool bare = word.find_first_of(L"\\/:") == word.npos;   // a bash named so may be WSL's; Git's goes by its path
-        // A WSL launcher's name counts here only when registered on the PC (namesProgram, on the worker): docker's
-        // images are named so too (alpine, ubuntu).
-        bool launcher = distribution(called);
-        int level = std::max(launcher ? 0 : shellOf(word), called == L"cmd" ? 2 : 0);
-        if (level > f.inner) f.innerWord = called;
-        f.inner = std::max(f.inner, level);
-        if (!f.leaves && ((!launcher && leavesNetworkFolder(word)) || (called == L"bash" && bare))) {
-            f.leaves = true;
-            f.leavesWord = called;
+        if (!f.inner && (shellOf(called) >= 2 || called == L"cmd")) {
+            f.inner = 2;
+            f.innerWord = called;
         }
-        f.called.push_back(word);
-        // A wt or a psexec it starts begins in a folder of its own unless given this one, as the line's own would.
-        if (starting && f.elsewhere.empty() &&
-            (called == L"wt" || called == L"psexec" || called == L"psexec64" || called == L"runas")) {
-            // What follows it in the line as typed, wt's ";" parts and all.
-            auto apart = [&](size_t at) {   // a word of its own there, not part of a path (D:\wt-old)
-                size_t end = at + word.size();
-                return (at == 0 || wcschr(L" \t\"&|()<>;@^'`,=", line[at - 1])) &&
-                       (end == line.size() || wcschr(L" \t\"&|()<>;", line[end]));
-            };
-            size_t at = line.find(word);
-            while (at != line.npos && !apart(at)) at = line.find(word, at + 1);
-            std::wstring rest = at == line.npos ? L"" : std::wstring(line.substr(at + word.size()));
-            if (rest.starts_with(L'"')) rest.erase(0, 1);   // the end of its quoted path
-            if (startsElsewhere(word, rest, dir)) f.elsewhere = called;
-        }
+        viaCmd = viaCmd || launches(called);
+        cmd = cmd || called == L"cmd";
+        toPowerShell = toPowerShell || powerShell(called);
+        bool away = called == L"wt" || called == L"psexec" || called == L"psexec64" || called == L"runas";
+        if (away && f.elsewhere.empty()) f.elsewhere = called;   // starting in a folder of its own
     }
-    // Every bare word of a line through cmd or a launcher, as a program to look for in the folder shown before each run
-    // (runFilled): not options, paths, values, or cmd's own commands (type, del); of any kind, as cmd tries
-    // python3.12.exe for python3.12 (takenFromFolder).
-    for (size_t k = 1; viaCmd && k < words.size(); ++k) {
-        std::wstring head = words[k].substr(0, words[k].find(L'/'));   // cmd ends a command's name there (findstr/n)
-        bool bare = !head.empty() && !head.starts_with(L'-') && head.find_first_of(L"%\\:") == head.npos &&
-                    head.find_first_not_of(L'.') != head.npos;
-        if (bare && !cmdCommand(head) && std::find(f.lookups.begin(), f.lookups.end(), head) == f.lookups.end())
-            f.lookups.push_back(head);
+    for (const std::wstring& word : later) {
+        bool bare = viaCmd && !word.empty() && !word.starts_with(L'-') && word.find_first_of(L"%\\:") == word.npos &&
+                    word.find_first_not_of(L'.') != word.npos && !cmdCommand(word);
+        if (bare) f.lookups.push_back(word);
     }
-    // A quoted command after cmd's /c or /k ("cmd /k \"certutil -hashfile %n SHA256\""): cmd takes its quotes off and
-    // reads it again, where a value's blank would split it, so its values take none. A quoted program with more after
-    // it ("cmd /c \"D:\\my tools\\x.bat\" %n") is a name, which gets its pair (cmdArguments).
-    if (!others.empty() && programName(others[0]) == L"cmd") {
-        size_t at = line.starts_with(L'"') ? line.find(L'"', 1) : 0;
-        at = at == line.npos ? at : line.find_first_of(kBlanks, at);
-        while (at != line.npos && (at = line.find_first_not_of(kBlanks, at)) != line.npos && line[at] == L'/') {
-            size_t end = std::min(line.find_first_of(kBlanks, at), line.size());
-            std::wstring word = toLower(std::wstring(line.substr(at, end - at)));
-            at = end;
-            if (word != L"/c" && word != L"/k" && word != L"/r") continue;
-            size_t open = line.find_first_not_of(kBlanks, at);
-            if (open != line.npos && line[open] == L'"') {
-                size_t close = std::min(line.find(L'"', open + 1), line.size());
-                std::wstring_view inside = line.substr(open + 1, close - open - 1);
-                // A path alone is a program's name (D:\my tools\x.bat, %d\my tool.bat); one with more inside the
-                // quotes is a command (C:\tools\hash.bat %n).
-                f.phrase = inside.find_first_of(kBlanks) != inside.npos && !pathAlone(inside);
+    // Quotes typed right after cmd's /c or /k are cmd's to take off, as it does in a terminal: its values take no blank
+    // then (runFilled), as more quotes would make it take others off. A quoted command there with a code and a blank in
+    // it ("cmd /k \"certutil -hashfile %n SHA256\"") runs nothing: cmd runs a file of that whole name in its place
+    // when there is one. Without the quotes it is the same command.
+    for (size_t at = 0; cmd && f.error.empty() && (at = line.find(L'/', at)) != line.npos; ++at) {
+        wchar_t c = at + 1 < line.size() ? wchar_t(towlower(line[at + 1])) : 0;
+        size_t open = line.find_first_not_of(kBlanks, at + 2);
+        if ((at && line[at - 1] != L' ' && line[at - 1] != L'\t') || (c != L'c' && c != L'k' && c != L'r') ||
+            open == line.npos || line[open] != L'"')
+            continue;
+        std::wstring_view inside = line.substr(open + 1, line.find(L'"', open + 1) - open - 1);
+        f.quoted = true;
+        bool code = false;
+        for (size_t k = 0; k < inside.size(); ++k)
+            if (wchar_t found = codeAt(inside, k)) {
+                code = code || found != L'%';
+                k += codeSize(inside, k);
             }
-            break;
-        }
-    }
-    if (f.phrase && f.inner < 2) {
-        f.inner = 2;
-        f.innerWord = kQuotedCommand;
+        if (code && inside.find_first_of(kBlanks) != inside.npos)
+            f.error = L"cmd could take a command in quotes for a file's name: take the quotes off";
     }
     f.runs.assign(each ? names.size() : 1, L"");
     for (size_t i = 0; i < f.runs.size() && f.error.empty(); ++i) {

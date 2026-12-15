@@ -268,9 +268,9 @@ fine):
   in the self-test.
 - A message that turns a command or a notes change down says what to do
   instead, after its reason: "%f needs a selected item: select one in the
-  list first", "Not run: cmd and WSL can't start in a network folder; open it
-  through a drive letter". Where this document quotes one, it gives the
-  reason.
+  list first", "Not run: cmd and WSL can't start in a network folder, nor a
+  shell's line with codes, which may start them; open it through a drive
+  letter". Where this document quotes one, it gives the reason.
 - Background work started from Qoqdir (copies, Properties windows, saving the
   tabs, a delete, a new window, a terminal or command being started) may finish
   after the main window closes. Closing the window doesn't kill it.
@@ -437,12 +437,13 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     program, as found on the PATH, is cmd, a .bat or .cmd file (`npm` is one),
     wsl, a WSL distribution's launcher (`ubuntu`), WSL's bash (System32's) or
     gsudo, which may go through cmd, doesn't run in a network folder
-    (`\\server\share`), nor a line with codes that starts one through a shell
-    or a launcher (`wt -d . cmd ...`): cmd would go on in C:\Windows and WSL
-    in a folder of its own, the names it was given meaning files there ("Not
-    run: cmd and WSL can't start in a network folder (code in the line); open
-    it through a drive letter", naming what decided). Git's bash takes a
-    network folder as it is.
+    (`\\server\share`), nor a line with codes whose program is any shell or
+    launcher (5.12), which may start one (`wt -d . cmd ...`, `powershell -c
+    npm ...`): cmd would go on in C:\Windows and WSL in a folder of its own,
+    the names it was given meaning files there ("Not run: cmd and WSL can't
+    start in a network folder, nor a shell's line with codes, which may start
+    them; open it through a drive letter"). Git's bash, as the line's program
+    without codes, takes a network folder as it is.
     A line with codes (5.12) whose program is a console one closes its
     window as it ends, and what it said goes with it (7zr, ffmpeg; a .bat or
     .cmd file, a .py file python runs: the program that really runs counts).
@@ -1100,88 +1101,73 @@ is on a monitor.
     nothing, and says how to do without ("Too long for Windows: %F has too
     many items; select their folder instead", the code named being the `%F`
     or `%N` that made it so).
-  - A shell runs its arguments as commands, so it only gets plain values: cmd
-    and `.bat` and `.cmd` files only when every value is letters, digits,
-    blanks and `\ . _ - :`; powershell, pwsh and `.ps1` files the same without
-    blank, as a -Command's words are read again and split there (`.. -Recurse`
-    as a name), and so do wt and the launchers that start a program elevated
-    (sudo, gsudo, runas, psexec), which hand their line on as it is (a cmd
-    there would take a quoted name's quotes off); bash and the other Unix
-    shells (sh, zsh, fish, dash, ksh, csh, tcsh, nu, xonsh, elvish, busybox),
-    wsl and WSL's distributions
-    (`ubuntu`, `debian`, `pengwin`..., and any registered on the PC, by its
-    name, as wsldl names their launchers), ssh, plink, mintty, Git's git-bash,
-    MSYS2's launchers and conhost, which hand their arguments joined to a
-    shell, without `\` and blank too. When the line's program is a shell or
-    a launcher, a shell named by any other word of the line counts as well,
-    as it may be started there, through `start` or `call` too: every word, in
-    quotes too, split at cmd's `& | ( ) < > ; @ ^ ' , = `` ` ``, a name ending
-    at `/` as cmd ends a command's (`cmd /c powershell ...`, `cmd /c
-    cd&&powershell ...`, `cmd /c powershell/c ...`, `wt bash ...`, `sudo cmd
-    /c ...`); the strictest decides, and a cmd started so takes no blank, as
-    no quotes of Qoqdir's reach it. A word that only happens to name a shell
-    makes the line stricter too (`cmd /k findstr /i bash %F`); the message
-    names it. Not a path to a folder (`D:\ISO\Ubuntu`), an option, a file of
-    another kind (`ubuntu-backup.7z`), or a WSL launcher's name (`alpine`,
-    `ubuntu`) unless that distribution is registered on the PC, as docker's
-    images are named so too. Otherwise nothing runs ("Not run: a
-    shell gets only plain names from a code (powershell in the line); use %n
-    rather than a path, rename the file or its folder, or start the program
-    directly, not through a shell"), checked once the program is found, after
-    any question. cmd gets a quoted name right after its `/c` or `/k` in one
-    more pair of quotes, as it takes a pair off there (`cmd /k "a b.txt"`
-    would run `a`); a quoted path alone, of any kind, is such a name (`cmd /c
-    "D:\my tools\x.bat" %n`, `"%d\my tool.py"`), not one of cmd's own
-    commands (`"dir"`), whose quotes it takes off itself. Any other quoted text with a
-    blank there is a command, a program's path with more after it inside the
-    quotes too (`cmd /k "certutil -hashfile %n SHA256"`, `cmd /c "dir /b" >
-    %p.txt`, `cmd /k "C:\tools\convert.bat %n %b.mp3"`), whose quotes are for
-    cmd to take off: it keeps them, and its values take no blank, as cmd
-    splits them again ("Not run: cmd reads a command in quotes again, where a
-    blank splits a name; take the quotes off, or rename the file"). Windows
-    Terminal starts in its profile's folder unless given `-d .` or `-d` and
-    the folder shown among its own options (before its command line, in each
-    of its parts, which end at a `;` of its own, glued to a word too, but not
-    at `\;`), psexec in System32 unless given `-w` and the folder shown among
-    its own options, and runas there unless given `/env`: without, the line
-    runs nothing, also
-    when the line starts them through another (`sudo wt ...`, `cmd /c start
-    psexec ...`) ("Not run: wt starts in a folder of its own; give it this
-    one (wt -d ., psexec -w and the folder, runas /env)"). A program in the
-    line that can't stay in a network folder (`wt -d . cmd ...`; gsudo, which
-    may go through cmd; a bash, which may be WSL's) makes the line run nothing
-    there, as the first would (5.3). A PowerShell script started with `-File`
-    (pwsh's own first word, a `.ps1`, too) gets the values as they are:
-    blanks pass there, and so do names that start with a digit. PowerShell's
-    commands read a word that starts as a number as one (`0x10` is 16, `1kb`
-    1024, `.5` a half), so a name from a code that starts its word so, in
-    quotes or after a parameter's colon (`-Path:%n`) too, goes to them with
-    `.\` in front (not one inside a word: `bak_%n`). cmd, and a launcher,
-    takes a program it starts by a bare name from the folder it starts in,
-    the folder shown, before the PATH's. So a line whose program is a shell
-    or a launcher and that goes through cmd or a launcher (`wsl cmd.exe /c
-    ...` too) has, before each run, every bare word of its own (split as
-    above, inside a quoted command too, a command's name ending at `/`:
-    `findstr/n`; not options, paths, values or cmd's own commands such as
-    `type` and `del`) looked for in the folder shown as a program of the
-    kinds PATHEXT lists, in any case and by short names too (`python3.12` as
+  - A shell runs its arguments as commands, so it only gets plain values:
+    letters, digits and `\ . _ - :`, no blank. That holds for powershell, pwsh
+    and `.ps1` files, as a -Command's words are read again and split at a
+    blank (`.. -Recurse` as a name), a -File script's too; for wt and the
+    launchers that start a program elevated (sudo, gsudo, runas, psexec),
+    which hand their line on as it is; and, with no `\` either, for bash and
+    the other Unix shells (sh, zsh, fish, dash, ksh, csh, tcsh, nu, xonsh,
+    elvish, busybox), wsl and WSL's distributions (`ubuntu`, `debian`,
+    `pengwin`..., and any registered on the PC, by its name, as wsldl names
+    their launchers), ssh, plink, mintty, Git's git-bash, MSYS2's launchers
+    and conhost, which hand their arguments joined to a shell. cmd and `.bat`
+    and `.cmd` files take blanks too, in the quotes Qoqdir puts round such a
+    value, unless another word of the line names a shell or a launcher, which
+    would split the value there again (`cmd /c powershell ...`, `cmd /c
+    cd&&powershell ...`, `sudo cmd ...`; every word, split at blanks, quotes
+    and cmd's `& | ( ) < > ; @ ^ ' , = `` ` ``, each up to a `/` as cmd ends
+    a command's name: `powershell/c`). A word that only happens to name one
+    counts too (`cmd /k findstr /i bash %F`, a folder `D:\ISO\Ubuntu`, a docker
+    image `alpine`); the message names it. Only a shell's or a launcher's line
+    is read so: to another program such a word is a word. Otherwise nothing
+    runs ("Not run: a shell gets only plain names from a code (powershell in
+    the line); use %n rather than a path, rename the file or its folder, or
+    start the program directly, not through a shell"), checked once the
+    program is found, after any question.
+  - cmd takes the quotes off a first word after its `/c` or `/k` that is no
+    program's name (`cmd /k "a b.txt"` would run `a`), so a value Qoqdir
+    quotes there gets one more pair, which cmd takes off instead. Quotes typed
+    there are cmd's to take off, as in a terminal (`cmd /c "dir /b" >
+    %p.txt`): its values take no blank then ("(quotes in the line)"). A
+    quoted command there with a code and a blank in it (`cmd /k "certutil
+    -hashfile %n SHA256"`), a cmd started later in the line too, runs nothing,
+    as cmd runs a file of that whole name in its place when there is one
+    (`certutil -hashfile a.txt SHA256.bat`): "cmd could take a command in
+    quotes for a file's name: take the quotes off". Without them it is the
+    same command.
+  - Windows Terminal starts in its profile's folder unless given `-d .` or
+    `-d` and the folder shown first, psexec in System32 unless given `-w` and
+    the folder shown first, and runas there unless given `/env`; wt also
+    takes no `;` of its own (`\;` is the command's), which opens a tab in its
+    profile's folder. Without, the line runs nothing, nor does a shell's or a
+    launcher's line that names one of them later (`sudo wt ...`, `cmd /c start
+    psexec ...`): "Not run: wt starts in a folder of its own; give it this one
+    (wt -d ., psexec -w and the folder, runas /env)".
+  - PowerShell's commands read a word that starts as a number as one (`0x10`
+    is 16, `1kb` 1024, `.5` a half), so in a line that starts PowerShell a
+    name from a code that starts its word so, in quotes or after a parameter's
+    colon (`-Path:%n`) too, goes with `.\` in front (not one inside a word:
+    `bak_%n`).
+  - cmd, and a launcher, takes a program it starts by a bare name from the
+    folder it starts in, the folder shown, before the PATH's. So a line whose
+    program is cmd or a launcher, or a shell whose line names one (`wsl
+    cmd.exe /c ...`), has, before each run, every bare word after its program
+    (split as above; not options, paths, values or cmd's own commands such as
+    `type` and `del`) looked for in the folder shown as a program of the kinds
+    PATHEXT lists, in any case and by short names too (`python3.12` as
     `python3.12.exe`; `build.js` only as `build.js.exe` and the like, as it is
-    node's to read). A quoted command right after cmd's `/c` or `/k` is
-    looked for whole as well, filled in, as cmd runs a file of that whole
-    name in its place (`certutil -hashfile a.txt SHA256.bat`). While one is
-    there the line runs nothing ("Not run: "certutil" is also in the folder
-    shown, where it would be taken first; move it away, or write .\certutil
-    to run that one or the full path of the other"; for a quoted command:
-    "Not run: a file "..." is in the folder shown, and cmd would run it in
-    place of the command in quotes; move it away"). A word that only happens
-    to name one there refuses the line too. One that a run put there (an
-    archive unpacked) stops the runs after it, and says so ("Not run from run
-    2 of 5: ..."). A line PowerShell alone runs is not looked at, as it
-    never takes a program from there; a name from a code is the user's choice
-    of file (`cmd /k %n` on `build.bat` runs it). A command cmd runs later,
-    after a `cd` or in a batch file, finds its programs as cmd always does. For
-    a program that interprets its arguments its own way, the question is the
-    check.
+    node's to read). While one is there the line runs nothing ("Not run:
+    "certutil" is also in the folder shown, where it would be taken first;
+    move it away, or write .\certutil to run that one or the full path of the
+    other"). A word that only happens to name one there refuses the line too.
+    One that a run put there (an archive unpacked) stops the runs after it,
+    and says so ("Not run from run 2 of 5: ..."). A line PowerShell alone runs
+    is not looked at, as it never takes a program from there; a name from a
+    code is the user's choice of file (`cmd /k %n` on `build.bat` runs it). A
+    command cmd runs later, after a `cd` or in a batch file, finds its
+    programs as cmd always does. For a program that interprets its arguments
+    its own way, the question is the check.
   - Selected items whose names Windows reads as other items (a name ending in
     a period or a blank, a device's) are not handed to a program by a code
     either (5.4).
@@ -1382,10 +1368,12 @@ At least these, with concrete examples:
   names too); nothing selected, This PC, `%F` inside a word, a code in the
   program's word, quotes not around a whole word, a line too long; which values
   are plain, which programs are shells and how much (PowerShell takes no blank,
-  ssh none either), cmd's quoted first word after `/c`, which runs keep their
+  ssh none either, cmd none when its line names another shell), cmd's quoted
+  first word after `/c` and a quoted command there, which runs keep their
   window open and which codes are a stop, which can't stay in a network folder
-  (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's), also
-  named later in the line; wt's own -d; a word naming a whole
+  (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt's
+  -d and psexec's -w first, runas /env; the words looked for in the folder
+  shown; a word naming a whole
   drive, share or home folder from a value's start, also as an older program
   gets it (`Ｅ` is E under 1252); characters an older program gets as others
   (code pages 1252, 932, 950); a value with a quote in it; characters that

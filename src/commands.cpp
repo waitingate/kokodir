@@ -101,14 +101,6 @@ void App::goToTyped(bool notes) {
     inBackground([wnd = wnd_, seq = ++commands_, runs = std::move(toRun), fill, text, typed, dir, queued,
                   counted = queued, hold = holdProcess(), standIn = consoleStandIn_]() mutable {
         bool used = fill.used;
-        // A WSL distribution named in the line by its own name (wsldl's launchers): as wsl, it hands the values to bash
-        // in a folder of its own (shellOf, leavesNetworkFolder).
-        if (used && namesProgram(typed, wslDistributions())) {
-            if (fill.inner < 3) fill.innerWord = L"a WSL distribution";
-            if (!fill.leaves) fill.leavesWord = L"a WSL distribution";
-            fill.inner = 3;
-            fill.leaves = true;
-        }
         Ran ran = Ran::yes;   // each in turn, until one does not start
         std::wstring found;   // the line's program, found for its first run
         std::wstring named;   // what decided a refusal (CommandDone::named)

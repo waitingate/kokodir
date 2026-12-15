@@ -846,23 +846,16 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         bool untouched = windowText(address_) == c->text;
         if (c->ran != Ran::yes) {
             // Each with what to do instead.
-            warn(c->ran == Ran::shell && c->named == kQuotedCommand
-                     ? std::wstring(L"Not run: cmd reads a command in quotes again, where a blank splits a name; take the "
-                                    L"quotes off, or rename the file or its folder")
-                 : c->ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
+            warn(c->ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
                                             (c->named.empty() ? L"" : L" (" + c->named + L" in the line)") +
                                             L"; use %n rather than a path, rename the file or its folder, or start "
                                             L"the program directly, not through a shell"
                  : c->ran == Ran::network
-                     ? L"Not run: cmd and WSL can't start in a network folder" +
-                           (c->named.empty() ? L"" : L" (" + c->named + L" in the line)") +
-                           L"; open it through a drive letter"
+                     ? std::wstring(L"Not run: cmd and WSL can't start in a network folder, nor a shell's line with "
+                                    L"codes, which may start them; open it through a drive letter")
                  : c->ran == Ran::folder
                      ? L"Not run: " + c->named + L" starts in a folder of its own; give it this one (wt -d ., psexec -w " +
                            L"and the folder, runas /env)"
-                 : c->ran == Ran::planted && c->named.find_first_of(L" \t") != c->named.npos   // a quoted command
-                     ? L"Not run: a file \"" + c->named + L"\" is in the folder shown, and cmd would run it in place " +
-                           L"of the command in quotes; move it away"
                  : c->ran == Ran::planted
                      ? L"Not run: \"" + c->named + L"\" is also in the folder shown, where it would be taken first; " +
                            L"move it away, or write .\\" + c->named + L" to run that one or the full path of the other"
@@ -886,15 +879,11 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             return L"code " + exitCodeText(e->code) +
                    (of > 1 ? L" in " + digits(e->failed) + L" of " + digits(of) + L" runs" : L"");
         };
-        bool whole = e->planted.find_first_of(L" \t") != e->planted.npos;   // a file named as a quoted command
         std::wstring why = e->why.ends_with(L'.') ? e->why.substr(0, e->why.size() - 1) : e->why;
         if (e->cut && !e->planted.empty())   // put there by a run before it, as an archive unpacked
             setMessage(L"Not run from run " + digits(e->cut) + L" of " + digits(e->runs) +
-                       (whole ? L": a file \"" + e->planted + L"\" is in the folder shown, and cmd would run it in place "
-                                L"of the command in quotes; move it away"
-                              : L": \"" + e->planted + L"\" is also in the folder shown, where it would be taken first; "
-                                L"move it away, or write .\\" + e->planted + L" to run that one or the full path of "
-                                L"the other") +
+                       L": \"" + e->planted + L"\" is also in the folder shown, where it would be taken first; " +
+                       L"move it away, or write .\\" + e->planted + L" to run that one or the full path of the other" +
                        (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
         else if (e->cut && !e->why.empty())
             setMessage(L"Run " + digits(e->cut) + L" of " + digits(e->runs) + L" didn't start: " + why +

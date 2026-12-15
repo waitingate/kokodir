@@ -6996,9 +6996,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             writeFile(path(L"qoqdir-planted.bat"), "@rem");
             writeFile(path(L"qoqdir-text.txt"), "");
             writeFile(path(L"qoqdir-script.js"), "");   // node's to read: node qoqdir-script.js
-            // A quoted command cmd would take as a file's name in a subfolder ("type sub x\a.txt" with sub x\a.txt.bat).
-            CreateDirectoryW(path(L"qoqdir-sub x").c_str(), nullptr);
-            writeFile(path(L"qoqdir-sub x\\qoqdir-p.bat"), "@rem");
             // Looked at as cmd would, which this PC may have told to take none from there: not for this step.
             const wchar_t* name = L"NoDefaultCurrentDirectoryInExePath";
             wchar_t was[64];
@@ -7008,19 +7005,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                      (takenFromFolder(dir, L"qoqdir-nothing") ? L"one that isn't there; " : L"") +
                      (takenFromFolder(dir, L"qoqdir-text") ? L"a text file; " : L"") +
                      (takenFromFolder(dir, L"qoqdir-text.txt") ? L"a text file by its whole name; " : L"") +
-                     (takenFromFolder(dir, L"qoqdir-script.js") ? L"a script by its whole name; " : L"") +
-                     (takenFromFolder(dir, L"qoqdir-sub x\\qoqdir-p") ? L"" : L"missed in a subfolder");
+                     (takenFromFolder(dir, L"qoqdir-script.js") ? L"a script by its whole name" : L"");
             SetEnvironmentVariableW(name, had && had < std::size(was) ? was : nullptr);
             DeleteFileW(path(L"qoqdir-planted.bat").c_str());
             DeleteFileW(path(L"qoqdir-text.txt").c_str());
             DeleteFileW(path(L"qoqdir-script.js").c_str());
-            DeleteFileW(path(L"qoqdir-sub x\\qoqdir-p.bat").c_str());
-            RemoveDirectoryW(path(L"qoqdir-sub x").c_str());
         },
         [=, this] {
             selfTest_->note = *taken;
             return taken->empty() && idle() && !listed(L"qoqdir-planted.bat") && !listed(L"qoqdir-text.txt") &&
-                   !listed(L"qoqdir-script.js") && !listed(L"qoqdir-sub x");
+                   !listed(L"qoqdir-script.js");
         });
     // A program found that Windows doesn't start (a file it can't run, a no to its question) is told with Windows'
     // reason, not as one that can't be found (5.3).
@@ -7393,19 +7387,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    !listed(L"0.txt") && !listed(L"2.txt");
         });
     // cmd, and a .cmd file it runs found on the PATH by its name ("npm"), can't stay in a network folder: refused once
-    // found, before anything is asked of the share (5.3). Nothing answers at 192.0.2.1.
-    auto onShare = std::make_shared<std::pair<Ran, Ran>>(Ran::yes, Ran::yes);
-    add(L"a line for cmd, or for a .cmd file found on the PATH by its name, is not run in a network folder (5.3)",
+    // found, before anything is asked of the share (5.3); so is a line with codes for any shell, which may start cmd
+    // there (powershell -c npm ...). Nothing answers at 192.0.2.1.
+    auto onShare = std::make_shared<std::array<Ran, 3>>();
+    add(L"a line for cmd, or for a .cmd file found on the PATH by its name, is not run in a network folder, nor a line "
+        L"with codes for PowerShell (5.3)",
         [=, this] {
             writeFile(path(L"qoqdir-tool.cmd"), "@rem");
             const std::wstring share = L"\\\\192.0.2.1\\share";
             ULONGLONG refusedAt = GetTickCount64();
-            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share)};
+            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share),
+                        runFilled(wnd_, L"powershell -c rem x", share, Filled{})};
             selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - refusedAt) + L" ms";
             DeleteFileW(path(L"qoqdir-tool.cmd").c_str());
         },
         [=, this] {
-            return onShare->first == Ran::network && onShare->second == Ran::network && idle() &&
+            return *onShare == std::array<Ran, 3>{Ran::network, Ran::network, Ran::network} && idle() &&
                    !listed(L"qoqdir-tool.cmd");
         });
     // A command's codes (5.12), filled in with the list's selection: here files with a blank, a "-" and an "&" in their
@@ -7571,6 +7568,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             return commandsDone_ == commands_ && asked->size() == 1 &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)");
+        });
+    // cmd takes a blank in quotes, but a PowerShell it starts would split the name there again.
+    add(L"...and a name with a blank, which cmd takes, not when the line names another shell, which it names (5.12)",
+        [=, this] {
+            list_.select({codeA}, codeA);
+            noteLine(L"cmd /c powershell -c rem %n", 1);
+        },
+        [=, this] {
+            return commandsDone_ == commands_ && asked->size() == 1 &&
+                   message().starts_with(L"Not run: a shell gets only plain names from a code (powershell in the line)");
         });
     // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
     const std::wstring spaced = path(kSpacedProbe);
