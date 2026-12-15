@@ -89,9 +89,10 @@ bool startProgram(HWND owner, const std::wstring& lnk);
 // Explorer on the folder, or Windows Search scoped to it: what Qoqdir leaves to Explorer (thumbnails, searching
 // inside subfolders).
 void openInExplorer(HWND owner, const std::wstring& dir, bool search);
-// How a typed command went: not started, started, refused as a shell given values less plain than it takes, or as cmd
-// or WSL in a network folder, which they can't stay in (5.3).
-enum class Ran { no, yes, shell, network };
+// How a typed command went: not started, started, refused as a shell given values less plain than it takes, as cmd
+// or WSL in a network folder, which they can't stay in (5.3), as Windows Terminal starting in a folder of its own,
+// or as cmd or a launcher that would take a program it starts from the folder shown (Started::program names it).
+enum class Ran { no, yes, failed, shell, network, folder, planted };
 // What a command started, for its end to be waited on: the program's process, or none (Windows gave none: a document
 // opened in a program already running), and the file it was started from. The process is the caller's to close.
 struct Started {
@@ -100,9 +101,12 @@ struct Started {
 };
 Ran runCommand(HWND owner, const std::wstring& command, const std::wstring& workDir, Started* started = nullptr);
 // The same for a line with codes filled in (5.12): its first word is the program and the rest its arguments, whatever
-// all of it could be the name of. A shell is not started on values less plain than it takes (shellOf; `plain` is
-// Filled's).
-Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain, Started* started = nullptr);
+// all of it could be the name of. A shell is not started on values less plain than it takes, nor one the line starts
+// through another (`fill` is the line's Filled: plainNeeded). Nor a program that would start in a folder of its own
+// (startsElsewhere). `found`: the program found for the line's first run, kept there for the others. `held`: the window
+// held its close for the line, and starts no run once it has gone.
+Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, const Filled& fill,
+              Started* started = nullptr, std::wstring* found = nullptr, bool held = false);
 // Whether a program runs in a console window of its own, which closes as it ends, what it said with it: a console
 // program (7zr, ffmpeg, git) or a .bat or .cmd file. Asks the file, which may be on a server: on a worker.
 bool consoleProgram(const std::wstring& path);
@@ -112,6 +116,13 @@ bool consoleProcess(HANDLE process, const std::wstring& file);
 // The qoqdir-tools folder next to the exe (5.3), where a program named without a folder is looked for first. Set once, at the
 // start, before any worker reads it.
 void setToolsFolder(const std::wstring& dir);
+// The WSL distributions registered for this user, by name in lower case ("arch"): their own launchers are often named
+// so (wsldl names its exe after its distribution), and hand their arguments to bash in a folder of their own. Read
+// for each line run, on its worker.
+std::vector<std::wstring> wslDistributions();
+// Whether a program named so, without a folder, is in `dir` as a file cmd or Windows would start by that name (the
+// kinds PATHEXT lists): one they would take from there before the PATH's.
+bool takenFromFolder(const std::wstring& dir, const std::wstring& name);
 // What Ctrl+` starts in a folder (5.3): Windows Terminal ("wt -d ."), found as a typed name is, or else cmd. Finding
 // it reads the PATH, so both run on a worker.
 struct Terminal {

@@ -472,6 +472,17 @@ namespace {
 // What a worker asks of Windows: no box, and NOASYNC, as it ends right after.
 constexpr ULONG kFromWorker = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
 
+// A program found that Windows didn't start (a no to its question, a file it can't run): its reason, for the message.
+// A name that is no file there ("v1.2", a document's name as typed) was not found: another reading of the line may be.
+Ran notStarted(Started* started) {
+    DWORD error = GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_INVALID_NAME ||
+        error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME)
+        return Ran::no;
+    if (started) started->program = errorText(error);
+    return Ran::failed;
+}
+
 // `process`, if asked for: the started program's, or none if Windows gave none.
 bool shellExecute(HWND owner, ULONG mask, const wchar_t* verb, const wchar_t* file, const wchar_t* args,
                   const wchar_t* dir, HANDLE* process = nullptr) {
@@ -677,12 +688,56 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
 }
 
 namespace {
+// A WSL distribution's own launcher by its name, as registered on this PC ("Arch.exe", which wsldl names so).
+bool registeredDistribution(const std::wstring& program) {
+    std::wstring name = toLower(leafName(program));
+    if (!name.ends_with(L".exe")) return false;   // a document named so is none (Ubuntu.txt)
+    name.resize(name.size() - 4);
+    const std::vector<std::wstring> names = wslDistributions();
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
 // A program found that cmd runs, or WSL, can't stay in a network folder: it would go on in another, where the names it
 // is given are other files (5.3). Asked once the program is found: "npm" or "code" is a .cmd on the PATH.
 bool leavesShare(const std::wstring& program, const std::wstring& workDir) {
-    return workDir.starts_with(L"\\\\") && leavesNetworkFolder(program);
+    return workDir.starts_with(L"\\\\") && (leavesNetworkFolder(program) || registeredDistribution(program));
 }
 }  // namespace
+
+bool takenFromFolder(const std::wstring& dir, const std::wstring& name) {
+    // Not where the user told Windows to take none from there (NoDefaultCurrentDirectoryInExePath).
+    if (!NeedCurrentDirectoryForExePathW(name.c_str())) return false;
+    wchar_t exts[1024];
+    DWORD n = GetEnvironmentVariableW(L"PATHEXT", exts, DWORD(std::size(exts)));
+    std::wstring kinds = L";" + toLower(n && n < std::size(exts) ? exts : L".com;.exe;.bat;.cmd;.vbs;.js;.wsf;.msc") + L";";
+    std::erase_if(kinds, [](wchar_t c) { return c == L' ' || c == L'\t'; });   // ".EXE; .BAT" as cmd reads it
+    auto program = [&](const std::wstring& kind) {
+        return !kind.empty() && kind.find(L'.', 1) == kind.npos && kinds.find(L";" + kind + L";") != kinds.npos;
+    };
+    auto itself = [](const std::wstring& kind) {   // a name given whole: a program's, not a script's (node build.js)
+        return kind == L".exe" || kind == L".com" || kind == L".bat" || kind == L".cmd";
+    };
+    std::wstring wanted = toLower(name.substr(name.find_last_of(L"\\/") + 1));   // Windows lists a subfolder's leaves
+    // Each file of that name, its kind in any case (a folder WSL made case-sensitive holds git.BAT and git.bat alike),
+    // by its short name too (CERTUTIL.EXE for a long name of another kind on a FAT stick). The name itself counts when
+    // given with a program's kind (x.bat), not another (readme.txt, python3.12, build.js for node).
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileExW(joinPath(dir, name + L"*").c_str(), FindExInfoStandard, &fd, FindExSearchNameMatch,
+                                   nullptr, 0);
+    if (find == INVALID_HANDLE_VALUE) return false;
+    bool found = false;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        for (const wchar_t* named : {fd.cFileName, fd.cAlternateFileName}) {
+            std::wstring file = toLower(named);
+            if (!file.starts_with(wanted)) continue;
+            std::wstring kind = file.substr(wanted.size());   // ".bat"; or "" for the name itself
+            found = found || (kind.empty() ? itself(extensionOf(wanted)) : program(kind));
+        }
+    } while (!found && FindNextFileW(find, &fd));
+    FindClose(find);
+    return found;
+}
 
 Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDir, Started* started) {
     // Blanks around what was typed are no part of it, and nor is one pair of quotes around all of it, as around a
@@ -699,7 +754,8 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
         if (leavesShare(*file, workDir)) return Ran::network;
         if (started) started->program = *file;
         HANDLE* process = started ? &started->process : nullptr;
-        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir, process) ? Ran::yes : Ran::no;
+        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir, process) ? Ran::yes
+                                                                                             : notStarted(started);
     };
     // "notepad file.txt": a first word that names something is that, with the rest as its arguments: a program on the
     // PATH, or a document that opens. Only else is all of the line one name in the folder shown ("my notes.txt",
@@ -709,8 +765,10 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
     if (space != std::wstring::npos && !quoted && !PathIsURLW(command.c_str())) {
         std::wstring first = command.substr(0, space);
         std::optional<std::wstring> program = commandProgram(first);
-        if (Ran ran = program ? run(program, command.c_str() + space + 1) : Ran::no; ran != Ran::no) return ran;
-        // A program found by its name that did not start (a no to Windows' question for it) ends it there too.
+        Ran ran = program ? run(program, command.c_str() + space + 1) : Ran::no;
+        if (ran != Ran::no && !(ran == Ran::failed && *program == first)) return ran;   // as typed: a document's name
+        // A program found by its name that did not start (a no to Windows' question for it) ends it there (Ran::failed);
+        // so does a path, or one in the folder shown, that is no file.
         if ((program && *program != first) || command.find_first_of(L"\\/") != std::wstring::npos) return Ran::no;
     } else if (quoted && !PathIsURLW(command.c_str()) && command.find_first_of(L"\\/") != std::wstring::npos) {
         return Ran::no;   // in quotes all of it is one name, and the same holds: Windows would add .exe there too
@@ -718,21 +776,92 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
     return run(commandProgram(command), nullptr);
 }
 
-Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, int plain, Started* started) {
+Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, const Filled& fill, Started* started,
+              std::wstring* found, bool held) {
     // The program is the first word, up to a blank or all that one pair of quotes holds ("my tool"); fillCodes puts one
-    // blank between the words, and a pair round every word with a blank.
+    // blank between the words, and a pair round every word with a blank. Found once for all the runs of a line: each
+    // look reads the tools folder and every folder on the PATH.
     bool quoted = line.starts_with(L'"');
     size_t end = quoted ? line.find(L'"', 1) : line.find(L' ');
     size_t space = quoted && end != line.npos ? line.find(L' ', end) : end;
-    std::optional<std::wstring> program = commandProgram(quoted ? line.substr(1, end - 1) : line.substr(0, end));
-    if (!program || namesFolder(workDir, *program)) return Ran::no;   // as in runCommand (4.4, 5.3)
-    if (leavesShare(*program, workDir)) return Ran::network;
-    if (plain < shellOf(*program)) return Ran::shell;
-    const wchar_t* args = space == line.npos ? nullptr : line.c_str() + space + 1;
+    bool known = found && !found->empty();
+    std::optional<std::wstring> program =
+        known ? *found : commandProgram(quoted ? line.substr(1, end - 1) : line.substr(0, end));
+    if (!known && (!program || namesFolder(workDir, *program))) return Ran::no;   // as in runCommand (4.4, 5.3)
+    bool distribution = registeredDistribution(*program);   // as wsl: its values go to bash, in a folder of its own
+    if (!known) {
+        // Nor one the line starts through it (wt -d . cmd ...), by its name or by what it is found to be on the PATH
+        // (npm and code are .cmd files there).
+        if (workDir.starts_with(L"\\\\")) {   // named: the line's program, or the word of it that leaves (code)
+            std::wstring leaf = leafName(*program), leaving;
+            if (leavesNetworkFolder(*program) || distribution) leaving = leaf.substr(0, leaf.size() - extensionOf(leaf).size());
+            else if (lineLeaves(*program, fill)) leaving = fill.leavesWord;
+            for (size_t i = 0; i < fill.called.size() && shellOf(*program) && leaving.empty(); ++i)
+                if (std::optional<std::wstring> named = commandProgram(fill.called[i]); named && leavesNetworkFolder(*named))
+                    leaving = fill.called[i];
+            if (!leaving.empty()) {
+                if (started) started->program = leaving;
+                return Ran::network;
+            }
+        }
+        if (found) *found = *program;
+    }
+    // A program that starts another hands it the values (cmd /c powershell): the strictest of them decides. A
+    // PowerShell script started with -File gets them as they are.
+    int needed = distribution ? 3 : fill.script ? std::max(1, fill.inner) : plainNeeded(*program, fill.inner);
+    std::wstring leaf = leafName(*program), own = leaf.substr(0, leaf.size() - extensionOf(leaf).size());   // "cmd"
+    if (fill.plain < needed) {   // named: the shell the line names, or the line's own program
+        bool ownTakes = fill.plain >= shellOf(*program);   // the line's own program would take it
+        if (started) started->program = needed > shellOf(*program) && ownTakes ? fill.innerWord : own;
+        return Ran::shell;
+    }
+    std::wstring rest = space == line.npos ? L"" : line.substr(space + 1);
+    bool elsewhere = startsElsewhere(*program, rest, workDir);   // wt, psexec, runas; or one the line starts
+    if (elsewhere || !fill.elsewhere.empty()) {
+        if (started) started->program = elsewhere ? own : fill.elsewhere;
+        return Ran::folder;
+    }
+    std::wstring name = toLower(leafName(*program));
+    if (name == L"cmd.exe" || name == L"cmd") rest = cmdArguments(rest, fill.phrase);   // a quoted name stays quoted
+    const wchar_t* args = space == line.npos ? nullptr : rest.c_str();
     const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();
     if (started) started->program = *program;
     HANDLE* process = started ? &started->process : nullptr;
-    return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir, process) ? Ran::yes : Ran::no;
+    // Finding the program can take a while (a folder on the PATH that doesn't answer): a window closed meanwhile, after
+    // its word that this stops the runs not started (5.3), starts none.
+    if (held && !IsWindow(owner)) return Ran::no;
+    // cmd or a launcher looks for what it starts by a bare name in the folder it starts in, the folder shown, before the
+    // PATH: one put there beside the files (a certutil.bat for "cmd /k certutil -hashfile %n SHA256"), or by a run
+    // before this one, would run in place of the PATH's. Looked at before each run; ".\name" runs that one.
+    // So is a quoted command right after a cmd's /c or /k, which cmd runs as one file's name when one of that whole
+    // name is there. Its names have no blank then (2): any quoted text with one is the user's.
+    std::vector<std::wstring> looks = fill.lookups;
+    if (needed >= 2)
+        for (std::wstring& text : quotedCommands(line)) looks.push_back(std::move(text));
+    for (const std::wstring& looked : looks)
+        if (!workDir.empty() && takenFromFolder(workDir, looked)) {
+            if (started) started->program = looked;
+            return Ran::planted;
+        }
+    return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir, process) ? Ran::yes
+                                                                                           : notStarted(started);
+}
+
+std::vector<std::wstring> wslDistributions() {
+    std::vector<std::wstring> found;
+    HKEY lxss = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &lxss) !=
+        ERROR_SUCCESS)
+        return found;
+    wchar_t sub[MAX_PATH], name[MAX_PATH];
+    for (DWORD i = 0, n = MAX_PATH; RegEnumKeyExW(lxss, i, sub, &n, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+         ++i, n = MAX_PATH) {
+        DWORD size = sizeof name;
+        if (RegGetValueW(lxss, sub, L"DistributionName", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS)
+            found.push_back(toLower(name));
+    }
+    RegCloseKey(lxss);
+    return found;
 }
 
 std::optional<Terminal> terminalProgram() {

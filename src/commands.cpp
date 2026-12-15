@@ -73,7 +73,9 @@ void App::goToTyped(bool notes) {
     // tab. With no folder shown (This PC, a tab not available) the home folder, as for Ctrl+`: Windows would give the
     // program Qoqdir's own working folder, System32 (5.3).
     std::wstring dir = terminalFolder();
-    if (refused(dir)) return stop();   // the program would start in another folder (5.4)
+    // The program would start in another folder, or be given other items: one whose name ends in a period, or a
+    // device's, would be another to it (5.4).
+    if (refused(dir, fill.items ? list_.selectedItems() : std::vector<Item>{})) return stop();
     // A line of the notes was not typed just now: not without a yes. Nor one that runs more than 15 times, or works on
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();
@@ -85,14 +87,32 @@ void App::goToTyped(bool notes) {
     // it) runs file by file, each run once the one before has ended: three 7zr adding to one archive (7zr a %e.7z %n)
     // would collide, and 16 ffmpeg at once would choke the PC. An exit code other than 0 is told once a run has ended
     // (WM_APP_ENDED). A run its user stops (Ctrl+C, or its window closed) stops those not started yet: Windows ends such
-    // a program with 0xC000013A, and 7-Zip and ffmpeg, which catch it, with 255. Not a run of `cmd /k` or `powershell
-    // -NoExit`, whose window stays open to be read: closing it is its end, and the next run goes on. Closing Qoqdir stops
-    // them too, after a word (queues_). A line without codes (cmd, python, ssh: used to talk to) is not waited for, nor
-    // a program with a window, which shows its own errors (5.3).
-    inBackground([wnd = wnd_, seq = ++commands_, runs = std::move(fill.runs), text, dir, used = fill.used,
-                  plain = fill.plain, hold = holdProcess(), standIn = consoleStandIn_]() mutable {
+    // a program with 0xC000013A, and 7-Zip and ffmpeg, which catch it, with 255 (userStopped). Not a run of `cmd /k` or
+    // `powershell -NoExit`, whose window stays open to be read: closing it is its end, and the next run goes on. Closing
+    // Qoqdir stops them too, after a word (queues_), from the Enter on: finding and starting the first can take a while.
+    // A line without codes (cmd, python, ssh: used to talk to) is not waited for, nor a program with a window, which
+    // shows its own errors (5.3).
+    bool queued = fill.used && fill.runs.size() > 1;
+    if (queued) {
+        ++queues_;
+        queueTold_ = false;   // a line begun since a close was held is held for once more
+    }
+    std::vector<std::wstring> toRun = std::exchange(fill.runs, {});   // the rest of `fill` is the line's check (runFilled)
+    inBackground([wnd = wnd_, seq = ++commands_, runs = std::move(toRun), fill, text, typed, dir, queued,
+                  counted = queued, hold = holdProcess(), standIn = consoleStandIn_]() mutable {
+        bool used = fill.used;
+        // A WSL distribution named in the line by its own name (wsldl's launchers): as wsl, it hands the values to bash
+        // in a folder of its own (shellOf, leavesNetworkFolder).
+        if (used && namesProgram(typed, wslDistributions())) {
+            if (fill.inner < 3) fill.innerWord = L"a WSL distribution";
+            if (!fill.leaves) fill.leavesWord = L"a WSL distribution";
+            fill.inner = 3;
+            fill.leaves = true;
+        }
         Ran ran = Ran::yes;   // each in turn, until one does not start
-        bool told = false, queued = false;   // the reply given (once the first run waited for has started); queues_ told
+        std::wstring found;   // the line's program, found for its first run
+        std::wstring named;   // what decided a refusal (CommandDone::named)
+        bool told = false;    // the reply given, once the first run waited for has started
         ProgramsEnded end;
         end.runs = runs.size();
         // queues_ is told while runs are still to start: once the last has started, a close has none to stop.
@@ -100,10 +120,19 @@ void App::goToTyped(bool notes) {
             if (std::exchange(queued, false)) PostMessageW(wnd, WM_APP_QUEUE, 0, kFromWorker);
         };
         for (size_t i = 0; i < runs.size() && ran == Ran::yes && !end.cut; ++i) {
-            if (told && !IsWindow(wnd)) break;   // the window closed: the runs not started stay so
+            // The window closed, after a word when the line was counted in queues_: the runs not started stay so.
+            if ((told || counted) && !IsWindow(wnd)) break;
             Started s;
-            ran = used ? runFilled(wnd, runs[i], dir, plain, &s) : runCommand(wnd, runs[i], dir, &s);
-            if (ran != Ran::yes && told) end.cut = i + 1;   // the reply said it started: this is told on its own
+            ran = used ? runFilled(wnd, runs[i], dir, fill, &s, &found, counted) : runCommand(wnd, runs[i], dir, &s);
+            if (ran != Ran::yes && ran != Ran::no) named = s.program;   // what decided (CommandDone::named)
+            // After the first run, told with the runs' end and its number: a program put in the folder shown, or one
+            // Windows didn't start, with its reason.
+            if (ran == Ran::planted && i > 0) end.planted = s.program;
+            if (ran == Ran::failed && i > 0) end.why = s.program;
+            if (ran != Ran::yes && (told || i > 0)) {   // told on its own, after the reply
+                end.cut = i + 1;
+                if (end.program.empty()) end.program = leafName(found);   // a window's program, none waited for
+            }
             if (!s.process) continue;
             if (used && (consoleProcess(s.process, s.program) || (!standIn.empty() && samePath(s.program, standIn)))) {
                 end.program = leafName(s.program);
@@ -112,14 +141,13 @@ void App::goToTyped(bool notes) {
                     hold.reset();   // started: a close doesn't wait for the runs, it stops those not started
                 }
                 if (i + 1 == runs.size()) unqueue();
-                else if (!queued) queued = PostMessageW(wnd, WM_APP_QUEUE, 1, kFromWorker) != FALSE;
                 // Waited for serving this thread's COM meanwhile, as a thread of a single-threaded apartment must.
                 DWORD index = 0, code = 0;
                 if (FAILED(CoWaitForMultipleHandles(0, INFINITE, 1, &s.process, &index)))
                     WaitForSingleObject(s.process, INFINITE);
                 GetExitCodeProcess(s.process, &code);
                 ++end.ran;
-                if ((code == DWORD(STATUS_CONTROL_C_EXIT) || code == 255) && !keepsWindowOpen(runs[i])) {   // stopped
+                if (userStopped(s.program, code, typed) && !keepsWindowOpen(runs[i])) {   // stopped
                     end.stopped = true;
                     if (i + 1 < runs.size()) end.cut = i + 1;
                 } else if (code && code != DWORD(STATUS_CONTROL_C_EXIT) && !end.failed++) {
@@ -128,7 +156,9 @@ void App::goToTyped(bool notes) {
             }
             CloseHandle(s.process);
         }
-        if (!told) post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, ran, text}));
+        // A run after the first that didn't start is told with the runs' end: the line did start.
+        Ran said = end.cut > 1 ? Ran::yes : ran;
+        if (!told) post(wnd, WM_APP_COMMAND, 0, std::make_unique<CommandDone>(CommandDone{seq, said, text, named}));
         unqueue();
         if (end.failed || end.cut) post(wnd, WM_APP_ENDED, 0, std::make_unique<ProgramsEnded>(std::move(end)));
     });

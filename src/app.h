@@ -54,6 +54,9 @@ struct CommandDone {   // a typed command's reply from its worker (goToTyped)
     UINT seq;
     Ran ran;
     std::wstring text;   // as typed
+    std::wstring named{};   // Ran::planted: the program found in the folder shown; Ran::folder: the one starting;
+                            // Ran::shell: the shell the line names that took the stricter limits; Ran::failed:
+                            // Windows' reason the program didn't start
 };
 
 struct ProgramsEnded {   // what a line's console runs came to, once over, if anything is to be told (goToTyped)
@@ -64,6 +67,8 @@ struct ProgramsEnded {   // what a line's console runs came to, once over, if an
     size_t runs = 0;        // runs the line has
     size_t cut = 0;         // the run, from 1, that stopped the rest: its user stopped it, or it couldn't start
     bool stopped = false;   // ...its user stopped it: its window closed, or Ctrl+C
+    std::wstring planted{}; // ...it didn't start, as a program it names is in the folder shown (one a run put there)
+    std::wstring why{};     // ...or as Windows didn't start it: Windows' reason
 };
 
 struct PutDone {   // Move or Copy picked items here, its reply from its worker (putPicked)
@@ -371,7 +376,7 @@ private:
     bool askNotes_ = true;          // a line of them asks before it runs a command or opens a file (5.12)
     std::function<int(const std::wstring&)> answers_;   // a test's answer to that, or "Open N files?", for the user
     std::wstring consoleStandIn_;   // a test's program, counted as a console one: Windows' would show a window
-    int queues_ = 0;                // lines running a console program file by file, with runs still to start
+    int queues_ = 0;                // lines with codes and several runs, with runs still to start (goToTyped)
     bool queueTold_ = false;        // a close was held once for them: the next one stops their runs not started
     int notesHeight_ = 190;         // in 96-DPI units; their splitter sets it
     bool notesVisible() const { return notes_ && treeShown_ && notesShown_; }

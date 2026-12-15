@@ -6904,6 +6904,57 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // Making a symbolic link takes Developer Mode or an administrator, as on GitHub's machines; elsewhere the step says
     // that part was not checked.
     auto throughLink = std::make_shared<int>(-1);   // -1: no link made; else 1 if a path was taken wrongly
+    // cmd or a launcher takes what it starts by a bare name from the folder it starts in, the folder shown, first: a
+    // line whose cmd would start one that is there runs nothing (5.12). Found as cmd finds it: a .bat by its bare name.
+    auto taken = std::make_shared<std::wstring>();
+    add(L"a program cmd would start, put in the folder shown, is found there by its bare name, and a name that is no "
+        L"file there, or another kind of file, by its bare name or its whole one, nor a script given whole (5.12)",
+        [=, this] {
+            writeFile(path(L"qoqdir-planted.bat"), "@rem");
+            writeFile(path(L"qoqdir-text.txt"), "");
+            writeFile(path(L"qoqdir-script.js"), "");   // node's to read: node qoqdir-script.js
+            // A quoted command cmd would take as a file's name in a subfolder ("type sub x\a.txt" with sub x\a.txt.bat).
+            CreateDirectoryW(path(L"qoqdir-sub x").c_str(), nullptr);
+            writeFile(path(L"qoqdir-sub x\\qoqdir-p.bat"), "@rem");
+            // Looked at as cmd would, which this PC may have told to take none from there: not for this step.
+            const wchar_t* name = L"NoDefaultCurrentDirectoryInExePath";
+            wchar_t was[64];
+            DWORD had = GetEnvironmentVariableW(name, was, DWORD(std::size(was)));
+            SetEnvironmentVariableW(name, nullptr);
+            *taken = std::wstring(takenFromFolder(dir, L"qoqdir-planted") ? L"" : L"missed; ") +
+                     (takenFromFolder(dir, L"qoqdir-nothing") ? L"one that isn't there; " : L"") +
+                     (takenFromFolder(dir, L"qoqdir-text") ? L"a text file; " : L"") +
+                     (takenFromFolder(dir, L"qoqdir-text.txt") ? L"a text file by its whole name; " : L"") +
+                     (takenFromFolder(dir, L"qoqdir-script.js") ? L"a script by its whole name; " : L"") +
+                     (takenFromFolder(dir, L"qoqdir-sub x\\qoqdir-p") ? L"" : L"missed in a subfolder");
+            SetEnvironmentVariableW(name, had && had < std::size(was) ? was : nullptr);
+            DeleteFileW(path(L"qoqdir-planted.bat").c_str());
+            DeleteFileW(path(L"qoqdir-text.txt").c_str());
+            DeleteFileW(path(L"qoqdir-script.js").c_str());
+            DeleteFileW(path(L"qoqdir-sub x\\qoqdir-p.bat").c_str());
+            RemoveDirectoryW(path(L"qoqdir-sub x").c_str());
+        },
+        [=, this] {
+            selfTest_->note = *taken;
+            return taken->empty() && idle() && !listed(L"qoqdir-planted.bat") && !listed(L"qoqdir-text.txt") &&
+                   !listed(L"qoqdir-script.js") && !listed(L"qoqdir-sub x");
+        });
+    // A program found that Windows doesn't start (a file it can't run, a no to its question) is told with Windows'
+    // reason, not as one that can't be found (5.3).
+    auto badStart = std::make_shared<std::wstring>();
+    add(L"a program found that Windows can't start is told with Windows' reason, not as not found (5.3)",
+        [=, this] {
+            writeFile(path(L"qoqdir-bad.exe"), "not a program");
+            Started s;
+            Ran ran = runCommand(wnd_, path(L"qoqdir-bad.exe"), dir, &s);
+            *badStart = ran == Ran::failed && !s.program.empty() ? L"" : L"not told as failed";
+            if (s.process) CloseHandle(s.process);
+            DeleteFileW(path(L"qoqdir-bad.exe").c_str());
+        },
+        [=, this] {
+            selfTest_->note = *badStart;
+            return badStart->empty() && idle() && !listed(L"qoqdir-bad.exe");
+        });
     add(L"a path through a symbolic link counts as on the network, through a junction and in the link's own folder as "
         L"on this PC (4.1)",
         [=] {
@@ -6978,7 +7029,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a folder there, or a shortcut there to one, is never run by its name, alone or with arguments (4.4)",
         [=, this] {
             *strayRan = runCommand(wnd_, L"v1.2", named) != Ran::no || runCommand(wnd_, L"v1.2.lnk", named) != Ran::no ||
-                        runCommand(wnd_, L"v1.2.lnk x", named) != Ran::no || runFilled(wnd_, L"v1.2 x", named, 2) != Ran::no;
+                        runCommand(wnd_, L"v1.2.lnk x", named) != Ran::no ||
+                        runFilled(wnd_, L"v1.2 x", named, Filled{}) != Ran::no;
         },
         [=, this] { return !*strayRan; });
     add(L"(remove that folder)", [=] { deleteTree(named); },
@@ -7214,10 +7266,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return IsWindow(wnd_) && queueTold_ &&
-                   message() == L"A line is still running file by file: closing again stops the runs not started yet";
+                   message() == L"A line is still starting its runs: closing again stops those not started yet";
         });
     add(L"...and the line goes on to its end, after which a close is not held any more (5.3)", nullptr,
         [=, this] { return queues_ == 0 && !queueTold_ && rowsOf().size() == 4; }, 20000);
+    // Held from the Enter on: the program is found and started on a worker, which a close could beat to it.
+    auto heldAtOnce = std::make_shared<bool>(false);
+    add(L"a close is held from the moment such a line is entered, before its first run has started (5.3)",
+        [=, this] {
+            writeFile(kept + L".runs", "");
+            list_.select({L"0.txt", L"4.txt"}, L"0.txt");
+            goTo(probe + L" sleep-300 %b");
+            *heldAtOnce = queues_ == 1;
+        },
+        [=, this] { return *heldAtOnce && queues_ == 0 && !queueTold_ && rowsOf().size() == 4; }, 20000);
     // A program with a window of its own shows its errors itself: an end with code 3 is not told. And not every program
     // that ends with one has failed: Explorer started on a folder hands it to the Explorer running and ends with 1.
     add(L"a program with a window of its own is not waited for: its errors are its own to show (5.3)",
@@ -7255,7 +7317,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             writeFile(path(L"qoqdir-tool.cmd"), "@rem");
             const std::wstring share = L"\\\\192.0.2.1\\share";
             ULONGLONG refusedAt = GetTickCount64();
-            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, 2), runCommand(wnd_, L"cmd /c rem x", share)};
+            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share)};
             selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - refusedAt) + L" ms";
             DeleteFileW(path(L"qoqdir-tool.cmd").c_str());
         },
@@ -7404,7 +7466,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return commandsDone_ == commands_ && asked->size() == 1 &&
-                   message() == L"Not run: a shell gets only plain names from a code";
+                   message() == L"Not run: a shell gets only plain names from a code (cmd in the line); use %n "
+                                L"rather than a path, rename the file or its folder, or start the program directly, not "
+                                L"through a shell";
+        });
+    add(L"...and names the line's own shell, not one the line names, when its own takes the name no more (5.12)",
+        [=, this] { noteLine(L"cmd /c powershell -c rem %n", 1); },   // code&c.txt still selected
+        [=, this] {
+            return commandsDone_ == commands_ && asked->size() == 1 &&
+                   message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)");
         });
     // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
     const std::wstring spaced = path(kSpacedProbe);
@@ -7694,6 +7764,25 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                            [&](const std::wstring& f) { return f.find(ends + L"\\") != std::wstring::npos; });
             return !cut && message() == endsRefused;
         });
+    // A line with codes hands the selected items on by name or path, which a program would take for other items.
+    auto commandsThen = std::make_shared<UINT>(0);
+    add(L"...and a line with a code for the selection runs nothing on it (5.4, 5.12)",
+        [=, this] {
+            setMessage(L"");
+            focusRow(L"report.");
+            *commandsThen = commands_;
+            goTo(probe + L" %f");
+        },
+        [=, this] {
+            return commands_ == *commandsThen &&
+                   message() == endsRefused;
+        });
+    add(L"(the address bar as it was, the list with the focus)",
+        [=, this] {
+            SetWindowTextW(address_, locationText(tab().path).c_str());
+            focusList();
+        },
+        nullptr);
     // A name Windows takes for a device (CON, com1; on older Windows COM0 too), which WSL or a checkout made on
     // Linux can give a file: Windows' shell has no item for it either. One item was handed on by its path, which the
     // shell refuses, and the command did nothing without a word; with another item it went by name, and was done.
@@ -8722,7 +8811,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             setMessage(L"");
             goTo(L"nul");
         },
-        [=, this] { return commandsDone_ > *typedBefore && message() == L"Can't find \"nul\"" && at(dir); });
+        [=, this] {
+            return commandsDone_ > *typedBefore &&
+                   message() == L"Can't find \"nul\": check its name, or put the program in qoqdir-tools" && at(dir);
+        });
     add(L"(Esc puts the path back)", [=, this] { selfTestKey(VK_ESCAPE); }, [=, this] { return at(dir); });
     // Junctions, as mklink /J makes them: one that leads back to the folder it is in, opened again and again, and one
     // that leads to itself, which Windows can't follow (4.3).

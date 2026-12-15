@@ -82,6 +82,12 @@ Windows can find them by name.
 
 Qoqdir never runs a program from the folder you're looking at, so a file
 someone left in your Downloads folder can't pretend to be one of your tools.
+A shell like `cmd` would: it looks in the folder you're in first. So a line
+with placeholders that goes through cmd, or through a launcher like `sudo` or
+`wt`, doesn't run while a program named like one of its words sits in that
+folder (a `certutil.bat` or `certutil.exe` for `cmd /k certutil ...`), and
+the status bar says which. Write `.\certutil` if you do mean that one. cmd
+only looks on the PATH and in the folder you're in, not in `qoqdir-tools`.
 
 ## Examples to copy
 
@@ -179,11 +185,29 @@ hasn't got to yet are skipped. A `cmd /k` window is the exception: you close it
 once you've read it, so the next file goes on. If you close Qoqdir in the
 middle, it warns you first; close it once more and the rest is skipped.
 
-cmd, PowerShell and batch files are treated with care. They only get names
-made of letters, digits, spaces and `\ . _ - :`, because they'd read other
-characters, like `&`, as part of a command. A line that would give them such a
-name doesn't run, and the status bar says why. VS Code's `code` is a batch file
-too.
+Shells are treated with care, because they'd read characters like `&` in a
+name as part of a command:
+
+- cmd and batch files only get names made of letters, digits, spaces and
+  `\ . _ - :`. VS Code's `code` is a batch file too.
+- PowerShell, Windows Terminal (`wt`) and the programs that run something as
+  administrator (`sudo`, `gsudo`, `runas`, `psexec`) get the same without
+  spaces, as the name would be split there. So `%f` and `%d` only work with
+  them in folders whose path has no space. A PowerShell script started with
+  `-File` gets names with spaces fine. A name that starts with a digit goes to
+  PowerShell as `.\name`, as it would read `0x10` as the number 16.
+- bash, WSL and ssh get no `\` or spaces either, so `%f` and `%d` never work
+  with them: use `%n` and the other plain names.
+
+The same goes for a shell started from the line: when a line that goes
+through a shell or a launcher (cmd, PowerShell, bash, wt, sudo) names another
+shell anywhere (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`),
+its names get that shell's limits, and the status bar names the word. A cmd
+started that way, or a command in quotes after `cmd /k`, gets no spaces.
+A line that would give a shell such a name doesn't run, and the status bar
+says why. Windows Terminal starts in a folder of its own, so write
+`wt -d . ...` to run something in it in the folder shown; the same goes for
+`psexec -w` with the folder and `runas /env`.
 
 A command you type without placeholders, like `cmd` or `python`, simply opens
 the program and leaves it to you.

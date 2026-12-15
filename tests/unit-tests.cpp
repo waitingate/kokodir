@@ -686,12 +686,301 @@ int main(int argc, char** argv) {
         Filled wrong = fillCodes(L"tool x%F", dir, three, home);
         CHECK(!wrong.used && wrong.runs == std::vector<std::wstring>{L"tool x%F"});
         // How plain the values are that went in: the least of them counts.
-        CHECK(fillCodes(L"tool %b", L"D:\\w", {L"ab_1.txt"}, home).plain == 2 &&
-              fillCodes(L"tool %f", L"D:\\w", {L"ab_1.txt"}, home).plain == 1 &&
+        CHECK(leavesNetworkFolder(L"C:\\x\\ubuntu2204.exe") && leavesNetworkFolder(L"debian.exe") &&
+              !leavesNetworkFolder(L"C:\\x\\7zr.exe"));
+        CHECK(fillCodes(L"tool %b", L"D:\\w", {L"ab_1.txt"}, home).plain == 3 &&
+              fillCodes(L"tool %f", L"D:\\w", {L"ab_1.txt"}, home).plain == 2 &&
               fillCodes(L"tool %n", L"D:\\w", {L"a b"}, home).plain == 1 &&
               fillCodes(L"tool %n %b", L"D:\\w", {L"a&b.txt"}, home).plain == 0 &&
               fillCodes(L"tool %n", L"D:\\w", {L"100%.txt"}, home).plain == 0 &&
-              fillCodes(L"tool 50%% x", L"D:\\w", {}, home).plain == 2);
+              fillCodes(L"tool 50%% x", L"D:\\w", {}, home).plain == 3);
+        // PowerShell reads a -Command's words again as code: a blank in a value would split it there (".. -Recurse"
+        // to Remove-Item). A backslash it takes as it is; cmd takes a blank in quotes (5.12).
+        CHECK(fillCodes(L"powershell -c Get-FileHash %n", L"D:\\w", {L"my file.txt"}, home).plain <
+                  shellOf(L"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe") &&
+              fillCodes(L"pwsh -c Remove-Item %n", L"D:\\w", {L".. -Recurse"}, home).plain < shellOf(L"pwsh.exe") &&
+              fillCodes(L"x.ps1 %n", L"D:\\w", {L"a b"}, home).plain < shellOf(L"D:\\w\\x.ps1") &&
+              fillCodes(L"powershell -c Get-FileHash %f", L"D:\\w", {L"ab_1.txt"}, home).plain >=
+                  shellOf(L"powershell.exe") &&
+              fillCodes(L"cmd /c type %n", L"D:\\w", {L"a b.txt"}, home).plain >= shellOf(L"cmd.exe"));
+        // ssh, the other Unix shells and WSL's distributions join their arguments into one line for a shell, as bash
+        // -c does: no backslash or blank either. conhost runs any of them.
+        for (const wchar_t* shell : {L"ssh.exe", L"zsh", L"fish.exe", L"dash", L"busybox.exe", L"ubuntu2204.exe",
+                                     L"debian.exe", L"kali.exe", L"plink.exe", L"conhost.exe"})
+            CHECK(shellOf(shell) == shellOf(L"bash.exe"));
+        CHECK(shellOf(L"bash.exe") > shellOf(L"pwsh.exe") && shellOf(L"pwsh.exe") > shellOf(L"cmd.exe") &&
+              shellOf(L"cmd.exe") > shellOf(L"7zr.exe"));
+        // So do mintty, Git's git-bash, BusyBox in any build and MSYS2's launchers.
+        for (const wchar_t* shell : {L"mintty.exe", L"git-bash.exe", L"busybox64u.exe", L"ucrt64.exe", L"mingw64.exe",
+                                     L"msys2.exe", L"clang64.exe"})
+            CHECK(shellOf(shell) == shellOf(L"bash.exe"));
+        // A shell that starts another (cmd /c powershell, wt bash) hands it the values: the line's other words count too,
+        // those with no code in them, a value's never.
+        Filled through = fillCodes(L"cmd /c powershell -c Copy-Item %n backup", L"D:\\w", {L"old notes.txt"}, home);
+        CHECK(through.inner == shellOf(L"powershell.exe") && through.plain < through.inner);
+        CHECK(fillCodes(L"wt bash -c x %n", L"D:\\w", {L"a.txt"}, home).inner == shellOf(L"bash.exe") &&
+              fillCodes(L"cmd /c type %n", L"D:\\w", {L"bash"}, home).inner == 0);
+        // Inside a quoted command too, which cmd /c takes the quotes off and reads again: there a blank in a value
+        // would split it, so its values take no blank, and its words count as the line's.
+        Filled phrase = fillCodes(L"cmd /k \"certutil -hashfile %n SHA256\"", L"D:\\w", {L"a.txt"}, home);
+        CHECK(phrase.phrase && phrase.inner >= 2);
+        Filled inPhrase = fillCodes(L"cmd /c \"powershell -c Remove-Item %n\"", L"D:\\w", {L".. -Recurse"}, home);
+        CHECK(inPhrase.plain < inPhrase.inner);
+        CHECK(!fillCodes(L"cmd /k %n", L"D:\\w", {L"a b.txt"}, home).phrase &&
+              !fillCodes(L"cmd /k \"%f\"", L"D:\\w", {L"a b.txt"}, home).phrase);
+        CHECK_EQ(cmdArguments(L"/k \"certutil -hashfile a.txt SHA256\"", true), L"/k \"certutil -hashfile a.txt SHA256\"");
+        // A launcher that is no shell itself (sudo, gsudo, psexec) hands the rest to the one named after it.
+        CHECK(plainNeeded(L"C:\\Windows\\System32\\sudo.exe",
+                          fillCodes(L"sudo cmd /c del %n", L"D:\\w", {L"x&calc.txt"}, home).inner) >
+              fillCodes(L"sudo cmd /c del %n", L"D:\\w", {L"x&calc.txt"}, home).plain);
+        // A program in the line that can't stay in a network folder (cmd under wt or PowerShell) counts as the first's.
+        CHECK(fillCodes(L"wt -d . cmd /k type %n", L"D:\\w", {L"a.txt"}, home).leaves &&
+              fillCodes(L"powershell -c cmd /c type %n", L"D:\\w", {L"a.txt"}, home).leaves &&
+              !fillCodes(L"7zr a x.7z %n", L"D:\\w", {L"a.txt"}, home).leaves);
+        // Only wt's own -d counts, before its command line, and in each of its ";" parts.
+        CHECK(startsElsewhere(L"wt.exe", L"rm -d a.txt") && startsElsewhere(L"wt", L"-d . cmd ; nt cmd") &&
+              !startsElsewhere(L"wt", L"-d . cmd ; nt -d . cmd") && !startsElsewhere(L"wt", L"-p Ubuntu -d . bash") &&
+              !startsElsewhere(L"wt", L"new-tab -d . cmd"));
+        // ...and only to the folder shown: "." or its path.
+        CHECK(startsElsewhere(L"wt", L"-d C:\\ cmd /c del a.txt", L"D:\\w") &&
+              !startsElsewhere(L"wt", L"-d D:\\w cmd /c del a.txt", L"D:\\w") &&
+              !startsElsewhere(L"wt", L"-d \"D:\\my work\" cmd", L"D:\\my work"));
+        // A cmd named later gets no pair of quotes of Qoqdir's: its values take no blank, whoever starts it.
+        Filled later = fillCodes(L"sudo cmd /c %n", L"D:\\w", {L"a b.txt"}, home);
+        CHECK(later.plain < plainNeeded(L"C:\\Windows\\System32\\sudo.exe", later.inner));
+        // Launchers that may hand the line to cmd (gsudo, runas, psexec) take no blank either.
+        CHECK(shellOf(L"gsudo.exe") == 2 && shellOf(L"sudo") == 2 && shellOf(L"runas.exe") == 2 &&
+              shellOf(L"PsExec64.exe") == 2);
+        // A quoted program after /c, with more after it, is no quoted command: it gets the pair as a name does.
+        Filled tool = fillCodes(L"cmd /c \"D:\\my tools\\x.bat\" %n", L"D:\\w", {L"a b.txt"}, home);
+        CHECK(!tool.phrase && tool.plain >= plainNeeded(L"cmd.exe", tool.inner));
+        // A blank before the program, or quotes round it, hides nothing.
+        CHECK(fillCodes(L"  cmd /k \"certutil -hashfile %n SHA256\"", L"D:\\w", {L"a.txt"}, home).phrase &&
+              fillCodes(L"\"cmd\" /k \"certutil -hashfile %n SHA256\"", L"D:\\w", {L"a.txt"}, home).phrase);
+        // A word that is no program (an option, a pattern, a file of another kind) counts as none.
+        CHECK(fillCodes(L"7zr a ubuntu-backup.7z %N", L"D:\\w", {L"a b.txt"}, home).inner == 0 &&
+              !fillCodes(L"7zr a %e.7z %N -xr!*.cmd", L"D:\\w", {L"a.txt"}, home).leaves);
+        // bash named later may be WSL's, which can't stay in a network folder.
+        CHECK(fillCodes(L"wt -d . bash -c \"ls %n\"", L"D:\\w", {L"a.txt"}, home).leaves);
+        // A distribution registered on the PC is named by its launcher's name (wsldl names it so): a word of the line
+        // that names one, as a program would be named, never a value or another kind of file.
+        CHECK(namesProgram(L"Arch run cat %n", {L"arch"}) && namesProgram(L"wt -d . \"arch\" run x", {L"arch"}) &&
+              !namesProgram(L"7zr a arch.7z %N", {L"arch"}) && !namesProgram(L"tool %n", {L"arch"}) &&
+              !namesProgram(L"arch x", {}));
+        // A Store launcher named unlike its registered distribution is found by its letters and digits (ubuntu2204 for
+        // Ubuntu-22.04, openSUSE-Leap-15.5), or as the start of it (kali for kali-linux); a docker image named like none
+        // registered is not.
+        CHECK(namesProgram(L"cmd /c kali run cat %f", {L"kali-linux"}) &&
+              namesProgram(L"ubuntu2204 run ls %n", {L"ubuntu-22.04"}) &&
+              namesProgram(L"openSUSE-Leap-15.5 run x", {L"opensuse-leap-15.5"}) &&
+              !namesProgram(L"cmd /k docker run alpine ls", {L"ubuntu"}) && !namesProgram(L"cmd /k tool kal", {L"kali-linux"}));
+        // A folder's path named like a registered distribution is no launcher (D:\VMs\Ubuntu); its .exe is.
+        CHECK(!namesProgram(L"powershell -c Copy-Item %f D:\\VMs\\Ubuntu", {L"ubuntu"}) &&
+              namesProgram(L"C:\\x\\ubuntu.exe run ls %n", {L"ubuntu"}));
+        // More WSL launchers: Pengwin's, WLinux's, WSLg's.
+        CHECK(shellOf(L"pengwin") == 3 && shellOf(L"wlinux") == 3 && shellOf(L"wslg") == 3);
+        // A quoted program's path is one word: its pieces name no program ("Files\cmd", Git's bash on a share).
+        Filled gitBash = fillCodes(L"\"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"ls %n\"", L"D:\\w", {L"a.txt"}, home);
+        CHECK(!gitBash.leaves && gitBash.inner == 0 &&
+              fillCodes(L"\"D:\\Program Files\\cmd tools\\x.exe\" %n", L"D:\\w", {L"a b.txt"}, home).inner == 0);
+        // A name from a code goes as it is, cmd's own command too: the user chose that file (cmd /k %n on build.bat).
+        CHECK_EQ(runs(L"cmd /k %n", L"D:\\w", {L"build.bat"}), L"cmd /k build.bat");
+        // Every word of a shell's line that names a shell counts, split at cmd's operators too (start, call and glued
+        // ones start what follows them); the word is kept for the message. A false hit only makes the line stricter.
+        Filled glued = fillCodes(L"cmd /c cd&&powershell -c Remove-Item %n", L"D:\\w", {L".. -Recurse"}, home);
+        CHECK(glued.inner == 2 && glued.innerWord == L"powershell" && glued.plain < glued.inner);
+        CHECK(fillCodes(L"cmd /c start powershell -NoExit -c Remove-Item %n", L"D:\\w", {L"a.txt"}, home).inner == 2 &&
+              fillCodes(L"cmd /c type %n | bash -c x", L"D:\\w", {L"a.txt"}, home).inner == 3 &&
+              fillCodes(L"cmd /c \"C:\\Program Files\\Git\\bin\\bash\" -c \"rm %n\"", L"D:\\w", {L"a.txt"}, home).inner ==
+                  3 &&
+              fillCodes(L"cmd /k findstr /i bash %n", L"D:\\w", {L"a.txt"}, home).inner == 3);
+        // A line that goes through cmd or a launcher: every bare word of it, split at cmd's operators too, for the
+        // folder shown to be looked at for a program of that name (runFilled); not cmd's own commands, options, paths
+        // or values. Not a line PowerShell alone runs, which never looks there.
+        const std::vector<std::wstring> hash{L"certutil", L"SHA256"}, piped{L"certutil", L"SHA256", L"findstr"},
+            elevated{L"certutil", L"SHA256"}, wtGit{L"cmd", L"git", L"log"};
+        CHECK(fillCodes(L"cmd /k certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups == hash &&
+              fillCodes(L"cmd /k certutil -hashfile %n SHA256|findstr /v :", L"D:\\w", {L"a.txt"}, home).lookups ==
+                  piped &&
+              fillCodes(L"gsudo -s certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups == elevated &&
+              fillCodes(L"wt -w 0 nt -d . cmd /k git log -- %n", L"D:\\w", {L"a.txt"}, home).lookups.size() >= 3 &&
+              fillCodes(L"pwsh -c certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups.empty() &&
+              fillCodes(L"cmd /k %n", L"D:\\w", {L"a.bat"}, home).lookups.empty() &&
+              fillCodes(L"cmd /c type %n & del x.tmp", L"D:\\w", {L"a.txt"}, home).lookups ==
+                  std::vector<std::wstring>{L"x.tmp"} &&
+              fillCodes(L"cmd /k .\\build.bat %n", L"D:\\w", {L"a.txt"}, home).lookups.empty());
+        // A quoted program's path with more after it inside the quotes is a command (convert.bat %n %b.mp3), also when
+        // it ends in a file or a path; a path alone of any kind, blanks and dots in its folders too, is a name.
+        CHECK(fillCodes(L"cmd /k \"C:\\tools\\convert.bat %n %b.mp3\"", L"D:\\w", {L"a.wav"}, home).phrase &&
+              fillCodes(L"cmd /c \"C:\\tools\\sync.bat %n D:\\dest\"", L"D:\\w", {L"a.txt"}, home).phrase &&
+              !fillCodes(L"cmd /c \"D:\\my v1.2 tools\\x.bat\" %n", L"D:\\w", {L"a.txt"}, home).phrase);
+        // A shell's name ends at "/" as cmd ends a command's (powershell/c), and a Unix shell or WSL that names cmd
+        // starts it: its words are looked for in the folder shown.
+        Filled wslCmd = fillCodes(L"wsl cmd.exe /c certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home);
+        Filled bashCmd = fillCodes(L"bash -c \"cmd //c certutil -hashfile %n SHA256\"", L"D:\\w", {L"a.txt"}, home);
+        CHECK(fillCodes(L"cmd /c powershell/c Remove-Item %n", L"D:\\w", {L"a.txt"}, home).inner == 2 &&
+              fillCodes(L"cmd /c cmd/c type %n", L"D:\\w", {L"a.txt"}, home).inner == 2 &&
+              std::find(wslCmd.lookups.begin(), wslCmd.lookups.end(), L"certutil") != wslCmd.lookups.end() &&
+              std::find(bashCmd.lookups.begin(), bashCmd.lookups.end(), L"certutil") != bashCmd.lookups.end());
+        // wt's parts end at any ";" of its own, glued to a word too, but "\;"; one started later in the line keeps its
+        // parts. psexec's -w is the folder shown, as wt's -d.
+        CHECK(startsElsewhere(L"wt", L"-d . cmd /k type a.txt; cmd /k del a.txt", L"D:\\w") &&
+              !startsElsewhere(L"wt", L"-d . cmd /k echo a\\;b", L"D:\\w") &&
+              fillCodes(L"sudo wt -d . cmd /k type %n ; cmd /k del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"wt" &&
+              startsElsewhere(L"psexec", L"-s -w C:\\Temp cmd /c del a.txt", L"D:\\w") &&
+              !startsElsewhere(L"psexec", L"-s -w D:\\w cmd /c del a.txt", L"D:\\w") &&
+              fillCodes(L"sudo psexec -w %d cmd /c del %n", L"D:\\w", {L"a.txt"}, home).elsewhere.empty());
+        // A quoted program's path with an option, a code or an operator after it inside the quotes is a command too
+        // (ffmpeg -i %n); a path with "&" or a code inside its own names is not (R&D, my files\%n).
+        Filled prep = fillCodes(L"sudo cmd /c \"D:\\tools\\prep & certutil -hashfile %n SHA256 > %b.sha\"", L"D:\\w",
+                                {L"a.txt"}, home);
+        CHECK(fillCodes(L"cmd /k \"D:\\bin\\ffmpeg -i %n %b.mp3\"", L"D:\\w", {L"a.mov"}, home).phrase &&
+              std::find(prep.lookups.begin(), prep.lookups.end(), L"certutil") != prep.lookups.end() &&
+              !fillCodes(L"cmd /c \"D:\\R&D\\x.bat\" %n", L"D:\\w", {L"a.txt"}, home).phrase &&
+              !fillCodes(L"cmd /k \"%d\\my files\\%n\"", L"D:\\w", {L"a.txt"}, home).phrase);
+        // A batch file of the user's named like a WSL launcher is a batch file (ubuntu-sync.bat); pwsh's
+        // -ConfigurationFile takes a value, no script; psexec's -w counts among its own options only.
+        CHECK(shellOf(L"ubuntu-sync.bat") == 1 && shellOf(L"ubuntu2204") == 3 &&
+              !fillCodes(L"pwsh -ConfigurationFile x.ps1 -c Remove-Item %n", L"D:\\w", {L"a.txt"}, home).script &&
+              startsElsewhere(L"psexec", L"-s cmd /c tool -w D:\\w", L"D:\\w") &&
+              !startsElsewhere(L"psexec", L"\\\\pc -u me -i 1 -w D:\\w cmd", L"D:\\w"));
+        // A docker image named like a WSL launcher is docker's (alpine, ubuntu): later words count as distributions only
+        // when registered on the PC (the worker's namesProgram). A document named so is none either.
+        Filled docker = fillCodes(L"cmd /k docker run --rm -v %d:/data alpine ls /data", L"D:\\w", {}, home);
+        CHECK(docker.inner == 0 && !docker.leaves &&
+              fillCodes(L"cmd /k docker run -v %d:/w ubuntu ls", L"D:\\w", {}, home).inner == 0 &&
+              shellOf(L"ubuntu-notes.txt") == 0 && !leavesNetworkFolder(L"ubuntu-notes.txt") && shellOf(L"ubuntu") == 3);
+        // What can't stay in a network folder is named for the message.
+        CHECK(fillCodes(L"wt -d . cmd /k type %n", L"D:\\w", {L"a.txt"}, home).leavesWord == L"cmd" &&
+              fillCodes(L"cmd /c bash -c ls %n", L"D:\\w", {L"a"}, home).leavesWord == L"bash");
+        // A wt started later in the line is found where it stands as a word, not inside a path (D:\wt-old); a part of
+        // wt's that opens no tab or pane (focus-tab) needs no -d.
+        CHECK(fillCodes(L"cmd /c copy %n D:\\wt-old & wt -d . bash", L"D:\\w", {L"a.txt"}, home).elsewhere.empty() &&
+              !startsElsewhere(L"wt", L"-d . cmd ; focus-tab -t 0", L"D:\\w") &&
+              !startsElsewhere(L"wt", L"-d . cmd ; ft -t 0 ; mf left", L"D:\\w"));
+        // Only a program's name can't stay in a network folder: not a web address or a document's name, as typed.
+        CHECK(!leavesNetworkFolder(L"https://en.wikipedia.org/wiki/Ubuntu") &&
+              !leavesNetworkFolder(L"https://github.com/gerardog/gsudo") && !leavesNetworkFolder(L"http://localhost/gsudo") &&
+              !leavesNetworkFolder(L"ubuntu.txt") && leavesNetworkFolder(L"C:\\x\\gsudo.exe") && leavesNetworkFolder(L"cmd") &&
+              leavesNetworkFolder(L"C:\\x\\npm.cmd"));
+        // pwsh's own first word in quotes, blanks and all, is its script; a lone "-" in a folder's name is no option
+        // (Explorer's "tools - Copy").
+        Filled spacedScript = fillCodes(L"pwsh \"my script.ps1\" %n", L"D:\\w", {L"a b.txt"}, home);
+        CHECK(spacedScript.script && spacedScript.runs.size() == 1 &&
+              spacedScript.runs[0] == L"pwsh \"my script.ps1\" \"a b.txt\"" &&
+              !fillCodes(L"cmd /c \"D:\\tools - Copy\\x.bat\" %n", L"D:\\w", {L"a.txt"}, home).phrase);
+        // A quoted script's path with an argument inside the quotes is a command (convert.py settings.ini).
+        CHECK(fillCodes(L"cmd /c \"D:\\tools\\convert.py settings.ini\" %n", L"D:\\w", {L"a.txt"}, home).phrase);
+        // A line whose program is no shell or launcher starts nothing by a name in it: no folder of its own, no lookups.
+        CHECK(fillCodes(L"findstr /i runas %n", L"D:\\w", {L"a.txt"}, home).elsewhere.empty() &&
+              fillCodes(L"findstr /i cmd %N", L"D:\\w", {L"a.txt"}, home).lookups.empty());
+        // A command name ends at "/" (findstr/n), and at cmd's other separators: for /f's ('...'), "," and "=".
+        Filled slash = fillCodes(L"cmd /k findstr/n TODO %n", L"D:\\w", {L"a.txt"}, home);
+        Filled forF = fillCodes(L"cmd /c for /f %i in ('certutil -hashfile %n SHA256') do @echo %i", L"D:\\w",
+                                {L"a.txt"}, home);
+        CHECK(std::find(slash.lookups.begin(), slash.lookups.end(), L"findstr") != slash.lookups.end() &&
+              std::find(forF.lookups.begin(), forF.lookups.end(), L"certutil") != forF.lookups.end());
+        // cmd runs a quoted command right after /c or /k as one file's name when a file of that whole name is there
+        // (its first rule for quotes): such text, as a run has it filled in, is looked for too (runFilled).
+        const std::vector<std::wstring> quotedOne{L"certutil -hashfile a.txt SHA256"}, quotedNested{L"dir a.txt"};
+        CHECK(quotedCommands(L"cmd /k \"certutil -hashfile a.txt SHA256\"") == quotedOne &&
+              quotedCommands(L"sudo cmd /C \"dir a.txt\" & x") == quotedNested &&
+              quotedCommands(L"cmd /k certutil \"a b\"").empty() && quotedCommands(L"cmd /k \"a&b c\"").empty() &&
+              quotedCommands(L"cmd /k \"ab\"").empty());
+        // A quoted path of any kind alone is a name (a script, a document), not a command.
+        CHECK(!fillCodes(L"cmd /c \"%d\\my tool.py\" %n", L"D:\\w", {L"a.txt"}, home).phrase &&
+              !fillCodes(L"cmd /k \"D:\\my docs\\my notes.txt\"", L"D:\\w", {}, home).phrase);
+        // Shells of other kinds: nushell, the C shells, xonsh, elvish; PowerShell's preview.
+        CHECK(shellOf(L"nu") == 3 && shellOf(L"tcsh") == 3 && shellOf(L"csh") == 3 && shellOf(L"xonsh") == 3 &&
+              shellOf(L"elvish") == 3 && shellOf(L"pwsh-preview") == 2);
+        // A quoted path with more inside the quotes is a command: its words count, and are looked for (certutil).
+        Filled inside = fillCodes(L"cmd /k \"C:\\tools\\prep.bat & certutil -hashfile %n SHA256\"", L"D:\\w", {L"a.txt"},
+                                  home);
+        CHECK(std::find(inside.lookups.begin(), inside.lookups.end(), L"certutil") != inside.lookups.end());
+        // A program the line starts that starts in a folder of its own (wt without -d, psexec without -w), named after
+        // the line's own: the line runs nothing.
+        CHECK(fillCodes(L"sudo wt cmd /k del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"wt" &&
+              fillCodes(L"sudo wt -d . cmd /k del %n", L"D:\\w", {L"a.txt"}, home).elsewhere.empty() &&
+              fillCodes(L"cmd /c start psexec -s cmd /c del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"psexec");
+        // A name with any extension may be a program cmd starts (python3.12): looked for as one.
+        Filled dotted = fillCodes(L"cmd /k python3.12 x.py %n", L"D:\\w", {L"a.txt"}, home);
+        CHECK(std::find(dotted.lookups.begin(), dotted.lookups.end(), L"python3.12") != dotted.lookups.end());
+        // cmd's own command in quotes keeps its quotes alone: cmd takes them off itself.
+        CHECK_EQ(cmdArguments(L"/c \"dir\" a.txt"), L"/c \"dir\" a.txt");
+        // What decided a refusal is named: the quoted command, the shell the line names.
+        CHECK(fillCodes(L"cmd /k \"certutil -hashfile %n SHA256\"", L"D:\\w", {L"a b.txt"}, home).innerWord ==
+              L"the command in quotes");
+        // A path in quotes is no line of words: its parentheses split nothing (Program Files (x86)).
+        CHECK(fillCodes(L"\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -File x.ps1 %f", L"D:\\w", {L"a.txt"},
+                        home).inner == 0);
+        CHECK(fillCodes(L"wt -w 0 nt -d . cmd /k type %n", L"D:\\w", {L"a.txt"}, home).leaves);
+        // pwsh's first word that is a .ps1 is its script, as after -File: blanks pass.
+        Filled pwshScript = fillCodes(L"pwsh -NoProfile x.ps1 %n", L"D:\\w", {L"a b.txt"}, home);
+        CHECK(pwshScript.script && pwshScript.inner == 0);
+        // A quoted command after /c with no code in it is a command, not a program's name: its quotes are cmd's.
+        CHECK(fillCodes(L"cmd /c \"dir /b\" > %p.txt", L"D:\\w\\photos", {}, home).phrase &&
+              !fillCodes(L"cmd /c \"%d\\my tool.bat\" %n", L"D:\\w", {L"a b.txt"}, home).phrase &&
+              fillCodes(L"cmd /k \"C:\\tools\\hash.bat %n\"", L"D:\\w", {L"a.txt"}, home).phrase &&
+              !fillCodes(L"cmd /c \"D:\\my tools\\x.bat\" %n", L"D:\\w", {L"a.txt"}, home).phrase);
+        // PowerShell reads a name that starts as a number as one (0x10 is 16, 1kb 1024): it gets .\ in front.
+        CHECK_EQ(runs(L"powershell -c Remove-Item %n", L"D:\\w", {L"0x10"}), L"powershell -c Remove-Item .\\0x10");
+        CHECK_EQ(runs(L"tool %n", L"D:\\w", {L"0x10"}), L"tool 0x10");
+        CHECK_EQ(runs(L"pwsh -File tidy.ps1 %n", L"D:\\w", {L"2024.txt"}), L"pwsh -File tidy.ps1 2024.txt");
+        CHECK_EQ(runs(L"powershell -c \"Get-FileHash %n\"", L"D:\\w", {L"0x10"}), L"powershell -c \"Get-FileHash .\\0x10\"");
+        CHECK_EQ(runs(L"powershell -c Remove-Item -LiteralPath:%n", L"D:\\w", {L"0x10"}),
+                 L"powershell -c Remove-Item -LiteralPath:.\\0x10");
+        CHECK_EQ(runs(L"pwsh-preview -c Get-Item %n", L"D:\\w", {L"0x10"}), L"pwsh-preview -c Get-Item .\\0x10");
+        CHECK_EQ(runs(L"robocopy %d D:\\bak\\pwsh %n", L"D:\\w", {L"2024.txt"}), L"robocopy D:\\w D:\\bak\\pwsh 2024.txt");
+        CHECK_EQ(runs(L"powershell -c Copy-Item %n bak_%n", L"D:\\w", {L"2024.txt"}),
+                 L"powershell -c Copy-Item .\\2024.txt bak_2024.txt");
+        // psexec starts its program in System32 unless given -w.
+        CHECK(startsElsewhere(L"psexec.exe", L"-s cmd /c del a.txt", L"D:\\w") &&
+              !startsElsewhere(L"psexec.exe", L"-w D:\\w -s cmd /c del a.txt", L"D:\\w"));
+        // gsudo may hand its line to cmd /c, which can't stay in a network folder.
+        CHECK(leavesNetworkFolder(L"C:\\x\\gsudo.exe"));
+        // A path with no program's kind is a folder or a file to the line, whatever its last name (D:\ISO\Ubuntu), and
+        // Git's bash given by its path is no WSL's.
+        CHECK(fillCodes(L"cmd /c copy %n D:\\ISO\\Ubuntu", L"D:\\w", {L"a.txt"}, home).inner < 3 &&
+              !fillCodes(L"wt -d . \"C:\\Program Files\\Git\\bin\\bash.exe\" -c x %n", L"D:\\w", {L"a.txt"}, home).leaves);
+        // The programs named after the line's own, for a network folder to be checked for them by what they are found
+        // to be (npm is a .cmd).
+        const std::vector<std::wstring> npm{L"npm", L"run", L"fmt"};
+        CHECK(fillCodes(L"wt -d . npm run fmt -- %n", L"D:\\w", {L"a.txt"}, home).called == npm);
+        // A script after -File in quotes, a relative one too, is the script's: blanks pass.
+        Filled relativeScript = fillCodes(L"powershell -File \"scripts\\x.ps1\" %f", L"D:\\my w", {L"a b.txt"}, home);
+        CHECK(relativeScript.script && relativeScript.inner == 0);
+        // A quoted path among the words is one word: its pieces name no program ("D:\cmd tools").
+        Filled quotedPath = fillCodes(L"7zr a x.7z \"D:\\cmd tools\\list.txt\" %N", L"D:\\w", {L"a.txt"}, home);
+        CHECK(!quotedPath.leaves && quotedPath.inner == 0);
+        // PowerShell's -File hands the script its arguments as they are: a blank in a value is no split there.
+        Filled script = fillCodes(L"powershell -ExecutionPolicy Bypass -File D:\\tools\\tidy.ps1 %f", L"D:\\my w",
+                                  {L"a b.txt"}, home);
+        CHECK(script.script && script.plain >= 1 &&
+              !fillCodes(L"pwsh -c Get-FileHash %n", L"D:\\w", {L"a.txt"}, home).script);
+        // wt's -d with its value joined to it.
+        CHECK(!startsElsewhere(L"wt", L"-d. cmd", L"D:\\w"));
+        // Only a shell or a launcher starts what the line names: others take such a word as a word (findstr /i bash).
+        CHECK(plainNeeded(L"findstr.exe", 3) == 0 && plainNeeded(L"cmd.exe", 3) == 3 && plainNeeded(L"sudo.exe", 0) == 2);
+        CHECK(!lineLeaves(L"findstr.exe", fillCodes(L"findstr /i cmd %N", L"D:\\w", {L"a.txt"}, home)) &&
+              lineLeaves(L"wt.exe", fillCodes(L"wt -d . cmd /k type %n", L"D:\\w", {L"a.txt"}, home)) &&
+              lineLeaves(L"C:\\Windows\\System32\\cmd.exe", fillCodes(L"cmd /c type %n", L"D:\\w", {L"a.txt"}, home)));
+        // wt's -d in its other form.
+        CHECK(!startsElsewhere(L"wt", L"--startingDirectory=. cmd", L"D:\\w"));
+        CHECK(shellOf(L"pengwin.exe") == 3 && shellOf(L"wlinux") == 3 && shellOf(L"wslg.exe") == 3 &&
+              leavesNetworkFolder(L"C:\\x\\pengwin.exe"));
+        // Windows Terminal starts in its profile's folder unless given one: a name from a code would be another file there.
+        CHECK(startsElsewhere(L"C:\\x\\wt.exe", L"cmd /c del a.txt") && startsElsewhere(L"WT", L"") &&
+              !startsElsewhere(L"wt.exe", L"-d . cmd /c del a.txt") &&
+              !startsElsewhere(L"wt.exe", L"--startingDirectory D:\\w cmd", L"D:\\w") &&
+              !startsElsewhere(L"cmd.exe", L"/c del a"));
+        // cmd takes the quotes off a first word after /c or /k that isn't a program's name ("a b.txt": it would run
+        // "a", from the folder shown first): that word goes in one more pair, which cmd takes off instead.
+        CHECK_EQ(cmdArguments(L"/k \"a b.txt\""), L"/k \"\"a b.txt\"\"");
+        CHECK_EQ(cmdArguments(L"/q /C \"D:\\my files\\x.bat\" \"a b\""), L"/q /C \"\"D:\\my files\\x.bat\" \"a b\"\"");
+        CHECK_EQ(cmdArguments(L"/S /K \"x y\""), L"/S /K \"\"x y\"\"");
+        CHECK_EQ(cmdArguments(L"/c type \"a b.txt\""), L"/c type \"a b.txt\"");
+        CHECK_EQ(cmdArguments(L"/c"), L"/c");
+        CHECK_EQ(cmdArguments(L""), L"");
         // %{...}: the moment the line runs, as its pattern says, the same in every run of it. It needs no selection and
         // no folder shown, and ends at its "}", whatever follows.
         const SYSTEMTIME at{2026, 3, 6, 7, 9, 5, 4, 0};   // Saturday 7 March 2026, 09:05:04
@@ -707,7 +996,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(dated(L"md %{%d.%m.%y_%H-%M-%S}", L""), L"md 07.03.26_09-05-04");
         CHECK_EQ(dated(L"tool %n_%{%S}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
         CHECK_EQ(dated(L"tool \"%{%Y} x\" %{%m}x %%{%Y} %{%F}"), L"tool \"2026 x\" 03x %{%Y} 2026-03-07");
-        CHECK(fillCodes(L"cmd /c md %{%F}", L"D:\\w", {}, home, CP_ACP, &at).plain == 2);
+        CHECK(fillCodes(L"cmd /c md %{%F}", L"D:\\w", {}, home, CP_ACP, &at).plain == 3);
         // "%%{...}" stays as typed up to its "}": the conversions in it ("%d", "%F") are no codes then.
         CHECK_EQ(dated(L"tool %%{%Y-%m-%d} %%{%F} %%{x"), L"tool %{%Y-%m-%d} %{%F} %{x");
         // Windows' variables of one letter don't reach into a date's pattern ("%Y%" in "%{%Y%m}").
@@ -728,6 +1017,26 @@ int main(int argc, char** argv) {
               keepsWindowOpen(L"powershell -NoExit -Command Get-FileHash a.txt") && keepsWindowOpen(L"pwsh -noexit"));
         CHECK(!keepsWindowOpen(L"cmd /c dir") && !keepsWindowOpen(L"7zr a x.7z /k") &&
               !keepsWindowOpen(L"powershell -Command x") && !keepsWindowOpen(L""));
+        // Only cmd's own /k and PowerShell's own -NoExit, in the forms it takes, before the command.
+        CHECK(!keepsWindowOpen(L"cmd /c tool /k") && !keepsWindowOpen(L"powershell -c Write-Output -NoExit") &&
+              keepsWindowOpen(L"powershell -noe -c x") && keepsWindowOpen(L"pwsh /NoExit") &&
+              keepsWindowOpen(L"powershell -ExecutionPolicy Bypass -NoExit -File a.ps1"));
+        // A word that is no switch, nor a switch's value, is the command or the script: what follows is its own.
+        CHECK(!keepsWindowOpen(L"pwsh x.ps1 -noexit") && !keepsWindowOpen(L"powershell Write-Host -noexit") &&
+              !keepsWindowOpen(L"powershell -e abc -noexit"));
+        CHECK(!keepsWindowOpen(L"pwsh -NoProfile x.ps1 -noexit") &&
+              keepsWindowOpen(L"powershell -ep Bypass -WindowStyle Normal -NoExit -c x"));
+        // A stop: Windows' code for Ctrl+C from any program; 255 only from those that end so on Ctrl+C, 7-Zip and
+        // ffmpeg. ssh ends with 255 when it can't connect, as programs built with Cygwin do on exit(-1).
+        CHECK(userStopped(L"C:\\x\\7zr.exe", 255) && userStopped(L"ffmpeg.exe", 255) &&
+              userStopped(L"ssh.exe", 0xC000013A) && !userStopped(L"C:\\Windows\\System32\\OpenSSH\\ssh.exe", 255) &&
+              !userStopped(L"7zr.exe", 2) && !userStopped(L"7zr.exe", 0));
+        // ...also through a cmd or a batch file that started them, which hands their code on.
+        CHECK(userStopped(L"C:\\Windows\\System32\\cmd.exe", 255, L"cmd /c 7zr a x.7z a.txt") &&
+              !userStopped(L"C:\\Windows\\System32\\cmd.exe", 255, L"cmd /c ssh host") &&
+              !userStopped(L"C:\\Windows\\System32\\cmd.exe", 255, L"cmd /c type %n"));
+        CHECK(userStopped(L"C:\\Windows\\System32\\cmd.exe", 255, L"cmd /c \"7zr a %e.7z %n\"") &&
+              !userStopped(L"C:\\x\\ssh.exe", 255, L"ssh host ffmpeg -i x.mov y.mp4"));
         const SYSTEMTIME early{2005, 1, 6, 1, 0, 0, 0, 0};   // %y keeps its leading zero, as date's does
         CHECK_EQ(fillCodes(L"tool %{%y%m%d_%H%M%S}", L"D:\\w", {}, home, CP_ACP, &early).runs.at(0), L"tool 050101_000000");
         const std::wstring takes = L"} is not a date: it takes %Y %y %m %d %H %M %S %F and - _ .";
@@ -770,10 +1079,12 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"tool %%{%d x}", L"", {}), L"error: %d needs a folder shown: open one first");
 
         // Which programs read their arguments as commands, and how much of a value they take.
-        CHECK(shellOf(L"C:\\Windows\\System32\\cmd.exe") == 1 && shellOf(L"CMD") == 1 && shellOf(L"pwsh.EXE") == 1 &&
-              shellOf(L"powershell") == 1 && shellOf(L"C:\\x\\wt.exe") == 1 && shellOf(L"D:\\tools\\backup.BAT") == 1 &&
-              shellOf(L"run.cmd") == 1 && shellOf(L"a.ps1") == 1);
-        CHECK(shellOf(L"C:\\Windows\\System32\\bash.exe") == 2 && shellOf(L"sh") == 2 && shellOf(L"wsl.exe") == 2);
+        CHECK(shellOf(L"C:\\Windows\\System32\\cmd.exe") == 1 && shellOf(L"CMD") == 1 &&
+              shellOf(L"D:\\tools\\backup.BAT") == 1 && shellOf(L"run.cmd") == 1);
+        // Windows Terminal hands its command line on as it is: a cmd in it would take a quoted name's quotes off.
+        CHECK(shellOf(L"pwsh.EXE") == 2 && shellOf(L"powershell") == 2 && shellOf(L"a.ps1") == 2 &&
+              shellOf(L"C:\\x\\wt.exe") == 2);
+        CHECK(shellOf(L"C:\\Windows\\System32\\bash.exe") == 3 && shellOf(L"sh") == 3 && shellOf(L"wsl.exe") == 3);
         CHECK(shellOf(L"robocopy.exe") == 0 && shellOf(L"C:\\cmd\\notepad.exe") == 0 && shellOf(L"cmdx") == 0 &&
               shellOf(L"my cmd.exe") == 0 && shellOf(L"notes.txt") == 0 && shellOf(L"") == 0);
         // A lone half of a surrogate pair, which UTF-8 can't hold, becomes "?"; a whole pair stays.

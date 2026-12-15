@@ -843,9 +843,30 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         if (c->seq != commands_) return 0;   // one typed since decides what the address bar shows
         bool untouched = windowText(address_) == c->text;
         if (c->ran != Ran::yes) {
-            warn(c->ran == Ran::shell     ? L"Not run: a shell gets only plain names from a code"
-                 : c->ran == Ran::network ? L"Not run: cmd and WSL can't start in a network folder"
-                                          : L"Can't find \"" + c->text + L"\"");
+            // Each with what to do instead.
+            warn(c->ran == Ran::shell && c->named == kQuotedCommand
+                     ? std::wstring(L"Not run: cmd reads a command in quotes again, where a blank splits a name; take the "
+                                    L"quotes off, or rename the file or its folder")
+                 : c->ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
+                                            (c->named.empty() ? L"" : L" (" + c->named + L" in the line)") +
+                                            L"; use %n rather than a path, rename the file or its folder, or start "
+                                            L"the program directly, not through a shell"
+                 : c->ran == Ran::network
+                     ? L"Not run: cmd and WSL can't start in a network folder" +
+                           (c->named.empty() ? L"" : L" (" + c->named + L" in the line)") +
+                           L"; open it through a drive letter"
+                 : c->ran == Ran::folder
+                     ? L"Not run: " + c->named + L" starts in a folder of its own; give it this one (wt -d ., psexec -w " +
+                           L"and the folder, runas /env)"
+                 : c->ran == Ran::planted && c->named.find_first_of(L" \t") != c->named.npos   // a quoted command
+                     ? L"Not run: a file \"" + c->named + L"\" is in the folder shown, and cmd would run it in place " +
+                           L"of the command in quotes; move it away"
+                 : c->ran == Ran::planted
+                     ? L"Not run: \"" + c->named + L"\" is also in the folder shown, where it would be taken first; " +
+                           L"move it away, or write .\\" + c->named + L" to run that one or the full path of the other"
+                 : c->ran == Ran::failed
+                     ? L"Couldn't start \"" + c->text + L"\": " + c->named
+                     : L"Can't find \"" + c->text + L"\": check its name, or put the program in qoqdir-tools");
             // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
             // on the PATH that doesn't answer makes the reply late.
             if (untouched && GetFocus() == address_) focusEdit(address_);
@@ -863,7 +884,20 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             return L"code " + exitCodeText(e->code) +
                    (of > 1 ? L" in " + digits(e->failed) + L" of " + digits(of) + L" runs" : L"");
         };
-        if (e->cut)
+        bool whole = e->planted.find_first_of(L" \t") != e->planted.npos;   // a file named as a quoted command
+        std::wstring why = e->why.ends_with(L'.') ? e->why.substr(0, e->why.size() - 1) : e->why;
+        if (e->cut && !e->planted.empty())   // put there by a run before it, as an archive unpacked
+            setMessage(L"Not run from run " + digits(e->cut) + L" of " + digits(e->runs) +
+                       (whole ? L": a file \"" + e->planted + L"\" is in the folder shown, and cmd would run it in place "
+                                L"of the command in quotes; move it away"
+                              : L": \"" + e->planted + L"\" is also in the folder shown, where it would be taken first; "
+                                L"move it away, or write .\\" + e->planted + L" to run that one or the full path of "
+                                L"the other") +
+                       (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
+        else if (e->cut && !e->why.empty())
+            setMessage(L"Run " + digits(e->cut) + L" of " + digits(e->runs) + L" didn't start: " + why +
+                       L"; the rest were not started" + (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
+        else if (e->cut)
             setMessage(e->program + (e->stopped ? L" was stopped at run " : L" didn't start for run ") + digits(e->cut) +
                        L" of " + digits(e->runs) + L": the rest were not started" +
                        (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
@@ -871,11 +905,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             setMessage(e->program + L" ended with " + codeIn(e->ran));
         return 0;
     }
-    case WM_APP_QUEUE:   // a line began running a console program file by file, or started its last run (goToTyped)
-        if (lp == kFromWorker) {
-            queues_ = std::max(0, queues_ + (wp ? 1 : -1));
-            if (wp || !queues_) queueTold_ = false;   // a line begun since a close was held is held for once more
-        }
+    case WM_APP_QUEUE:   // a line running file by file has started its last run, or ended (goToTyped counted it in)
+        if (lp == kFromWorker && queues_ > 0 && !--queues_) queueTold_ = false;
         return 0;
     case WM_APP_TABS_READ: {
         std::unique_ptr<std::vector<std::wstring>> folders(reinterpret_cast<std::vector<std::wstring>*>(lp));
@@ -980,10 +1011,11 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // A window going with many tabs offers to save them, so a set isn't lost by one click (5.7). Saved here and
         // now: when that fails the window stays and says so (closeWith). A self-test never asks.
         if (asking_) return 0;   // a second close while the question is up (a script's WinClose) would save twice
-        // A line running a console program file by file stops with the window, its runs not started yet with it: said
-        // once, so that a close doesn't cut it short unseen (5.3). The run going on goes on by itself.
+        // A line with codes still starting its runs (a console program's file by file) stops with the window, its runs
+        // not started yet with it: said once, so that a close doesn't cut it short unseen (5.3). The run going on goes
+        // on by itself.
         if (queues_ && !std::exchange(queueTold_, true)) {
-            setMessage(L"A line is still running file by file: closing again stops the runs not started yet");
+            setMessage(L"A line is still starting its runs: closing again stops those not started yet");
             return 0;
         }
         // A rename box open then is closed as Esc closes it, dropping the name typed so far (4.2), whatever follows:
