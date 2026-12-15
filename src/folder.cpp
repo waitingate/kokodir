@@ -450,16 +450,6 @@ bool distribution(const std::wstring& name) {
     return false;
 }
 
-// A PowerShell switch that takes the word after it ("-ExecutionPolicy Bypass"), in the forms it takes, lower case.
-bool psValueSwitch(std::wstring_view name) {
-    for (const wchar_t* full : {L"executionpolicy", L"windowstyle", L"version", L"inputformat", L"outputformat",
-                                L"configurationname", L"configurationfile", L"workingdirectory", L"settingsfile",
-                                L"custompipename", L"psconsolefile"})
-        if (name.size() >= 2 && std::wstring_view(full).starts_with(name)) return true;
-    return name == L"ep" || name == L"w" || name == L"v" || name == L"if" || name == L"of" || name == L"o" ||
-           name == L"wd";
-}
-
 // One of cmd's own commands, which it never looks for as a program.
 bool cmdCommand(const std::wstring& word) {
     std::wstring w = toLower(word);
@@ -511,10 +501,8 @@ bool keepsWindowOpen(const std::wstring& line) {
     if (words.empty()) return false;
     std::wstring program = programName(words[0]);
     bool cmd = program == L"cmd", ps = powerShell(program);
-    // Their own switches only, before the command: cmd's first /c, /k or /r decides; PowerShell's -NoExit counts in any
-    // form it takes (-noe at least, after "-", "--" or "/") before its -Command, -File or -EncodedCommand, or a word that
-    // is no switch's value: the command or script itself, which -Command or -File is taken for.
-    bool value = false;   // the word before was a switch that takes this one ("-ExecutionPolicy Bypass")
+    // cmd's first /c, /k or /r decides. PowerShell's -NoExit counts in any form it takes (-noe at least, after "-",
+    // "--" or "/"), anywhere in the line: one in its command's own words (echo -noexit) too, which is rare.
     for (size_t i = 1; i < words.size() && (cmd || ps); ++i) {
         std::wstring w = toLower(words[i]);
         if (cmd) {
@@ -523,16 +511,7 @@ bool keepsWindowOpen(const std::wstring& line) {
             continue;
         }
         size_t dashes = w.starts_with(L"--") ? 2 : w.starts_with(L'-') || w.starts_with(L'/') ? 1 : 0;
-        std::wstring_view name = std::wstring_view(w).substr(dashes);
-        if (!dashes || name.empty()) {
-            if (!std::exchange(value, false)) return false;
-            continue;
-        }
-        if (name.size() >= 3 && std::wstring_view(L"noexit").starts_with(name)) return true;
-        if (std::wstring_view(L"command").starts_with(name) || std::wstring_view(L"file").starts_with(name) ||
-            name == L"e" || name == L"ec" || (name.size() >= 2 && std::wstring_view(L"encodedcommand").starts_with(name)))
-            return false;
-        value = psValueSwitch(name);
+        if (dashes && w.size() >= dashes + 3 && std::wstring_view(L"noexit").starts_with(w.substr(dashes))) return true;
     }
     return false;
 }
@@ -562,23 +541,6 @@ bool userStopped(const std::wstring& program, DWORD code, const std::wstring& li
         return name == L"7z" || name == L"7za" || name == L"7zr" || name == L"7zz" || name == L"ffmpeg" ||
                name == L"ffprobe" || name == L"ffplay";
     });
-}
-
-bool startsElsewhere(const std::wstring& program, const std::wstring& args, const std::wstring& dir) {
-    std::wstring name = programName(program);
-    bool psexec = name == L"psexec" || name == L"psexec64";
-    if (!psexec && name != L"runas" && name != L"wt") return false;
-    std::vector<std::wstring> all = commandLineWords(L"x " + args);
-    // runas keeps the folder with /env. psexec and wt take this one first: psexec -w and the folder shown ("%d" in a
-    // line not yet filled in), wt -d . too; a -d later is another program's ("rm -d"). wt takes no ";" of its own
-    // either, which opens a tab of its profile's folder ("\;" is the command's).
-    if (name == L"runas")
-        return std::none_of(all.begin(), all.end(), [](const std::wstring& w) { return toLower(w) == L"/env"; });
-    std::wstring to = all.size() > 2 && all[1] == (psexec ? L"-w" : L"-d") ? all[2] : L"";
-    for (size_t i = 1; i < all.size() && !psexec; ++i)
-        for (size_t at = all[i].find(L';'); at != all[i].npos; at = all[i].find(L';', at + 1))
-            if (at == 0 || all[i][at - 1] != L'\\') return true;
-    return !(to == L"%d" || (!psexec && to == L".") || (!dir.empty() && !to.empty() && samePath(to, dir)));
 }
 
 int shellOf(const std::wstring& program) {
@@ -762,12 +724,13 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         if (f.error.empty() && !std::all_of(v.begin(), v.end(), [&](wchar_t c) { return fitsCodePage(c, codePage); }))
             f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another: rename it first";
     };
-    // A shell or a launcher as the line's program may start what the line names after it (cmd /c powershell, wt bash,
-    // sudo cmd): another shell there would split a value at a blank again (runFilled), and a wt, psexec or runas begins
-    // in a folder of its own. What cmd or a launcher starts by a bare name it takes from the folder shown first:
-    // runFilled looks there for each such word (not an option, a path, a value or one of cmd's own commands, type and
-    // del), of any kind, as cmd tries python3.12.exe for python3.12 (takenFromFolder). Only a shell starts them: to
-    // another program such a word is a word (findstr /i bash).
+    // A shell or a launcher as the line's program may start what the line names after it (cmd /c powershell, sudo
+    // cmd): another shell there would split a value at a blank again (runFilled). A wt, psexec or runas, there or as
+    // the line's program, begins in a folder of its own (Windows Terminal in its profile's, psexec and runas in
+    // System32), where a name is another file: nothing runs. What cmd or a launcher starts by a bare name it takes from
+    // the folder shown first: runFilled looks there for each such word (not an option, a path, a value or one of cmd's
+    // own commands, type and del), of any kind, as cmd tries python3.12.exe for python3.12 (takenFromFolder). Only a
+    // shell starts them: to another program such a word is a word (findstr /i bash).
     bool inQuotes = line.starts_with(L'"');   // the program, as runFilled takes it
     size_t end = std::min(inQuotes ? line.find(L'"', 1) : line.find_first_of(kBlanks), line.size());
     std::wstring own = programName(std::wstring(line.substr(inQuotes, end - inQuotes)));
@@ -776,8 +739,12 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             if (program == launcher) return true;
         return false;
     };
+    auto away = [](const std::wstring& program) {
+        return program == L"wt" || program == L"psexec" || program == L"psexec64" || program == L"runas";
+    };
     bool starting = shellOf(own) > 0, viaCmd = launches(own), cmd = own == L"cmd";
     toPowerShell = powerShell(own);
+    std::wstring elsewhere = away(own) ? own : L"";
     std::vector<std::wstring> later = lineWords(line.substr(std::min(end + inQuotes, line.size())));
     for (const std::wstring& word : later) {
         if (!starting || word.find(L'%') != word.npos) continue;   // a value is never a program
@@ -789,9 +756,11 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         viaCmd = viaCmd || launches(called);
         cmd = cmd || called == L"cmd";
         toPowerShell = toPowerShell || powerShell(called);
-        bool away = called == L"wt" || called == L"psexec" || called == L"psexec64" || called == L"runas";
-        if (away && f.elsewhere.empty()) f.elsewhere = called;   // starting in a folder of its own
+        if (away(called) && elsewhere.empty()) elsewhere = called;
     }
+    if (!elsewhere.empty())
+        f.error = elsewhere + L" starts in a folder of its own, where the names would be other files: use it without "
+                              L"codes";
     for (const std::wstring& word : later) {
         bool bare = viaCmd && !word.empty() && !word.starts_with(L'-') && word.find_first_of(L"%\\:") == word.npos &&
                     word.find_first_not_of(L'.') != word.npos && !cmdCommand(word);

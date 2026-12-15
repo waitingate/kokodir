@@ -79,13 +79,12 @@ struct Filled {
     bool used = false;                // codes went in
     bool items = false;               // ...and the selected items with them
     // What a shell or a launcher as the line's program may start: the words after it that name another (cmd /c
-    // powershell), which would split a value at a blank again (2, else 0); one of them, for the message; a wt, psexec
-    // or runas, which starts in a folder of its own; and the bare words that cmd or a launcher would take from the
-    // folder it starts in, the folder shown, before the PATH (runFilled looks there).
+    // powershell), which would split a value at a blank again (2, else 0); one of them, for the message; and the bare
+    // words that cmd or a launcher would take from the folder it starts in, the folder shown, before the PATH
+    // (runFilled looks there).
     int inner = 0;
     std::wstring innerWord{};
     bool quoted = false;              // quotes typed right after cmd's /c or /k, which it takes off (cmdArguments)
-    std::wstring elsewhere{};
     std::vector<std::wstring> lookups{};
     int plain = 3;                    // the least plain of the values: 3 letters, digits and . _ - : alone, 2 with \ too,
                                       // 1 with blanks as well, 0 more
@@ -113,10 +112,6 @@ std::wstring cmdArguments(const std::wstring& args);
 // Whether a run ended as one its user stopped: Windows' code for Ctrl+C or a closed window, from any program; 255
 // from 7-Zip and ffmpeg, which catch Ctrl+C. Others end with 255 for errors of their own (ssh that can't connect).
 bool userStopped(const std::wstring& program, DWORD code, const std::wstring& line = L"");
-// Whether a program started in a folder goes on in one of its own: Windows Terminal starts in its profile's (the user
-// folder) unless given this one first with -d, psexec and runas in System32 unless given -w and it first, or /env. A
-// name from a code would be another file there.
-bool startsElsewhere(const std::wstring& program, const std::wstring& args, const std::wstring& dir = L"");
 // Whether the program, as found on the PATH, can't stay in a network folder it is started in: cmd (and a .bat or .cmd
 // file it runs) goes on in C:\Windows, wsl and WSL's bash (System32's) in a folder of their own, where the names they
 // are given are other files. Git's bash takes one as it is.

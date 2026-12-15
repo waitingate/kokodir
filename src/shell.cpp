@@ -824,11 +824,6 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
         return Ran::shell;
     }
     std::wstring rest = space == line.npos ? L"" : line.substr(space + 1);
-    bool elsewhere = startsElsewhere(*program, rest, workDir);   // wt, psexec, runas; or one the line starts
-    if (elsewhere || (shell && !fill.elsewhere.empty())) {
-        if (started) started->program = elsewhere ? own : fill.elsewhere;
-        return Ran::folder;
-    }
     if (cmd && !fill.quoted) rest = cmdArguments(rest);   // a quoted name stays quoted
     const wchar_t* args = space == line.npos ? nullptr : rest.c_str();
     const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();

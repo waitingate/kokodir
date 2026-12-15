@@ -91,10 +91,9 @@ bool startProgram(HWND owner, const std::wstring& lnk);
 // inside subfolders).
 void openInExplorer(HWND owner, const std::wstring& dir, bool search);
 // How a typed command went: not started, started, refused as a shell given values less plain than it takes, as cmd
-// or WSL in a network folder, which they can't stay in (5.3), or a shell with codes there, which may start them, as
-// Windows Terminal starting in a folder of its own, or as cmd or a launcher that would take a program it starts from
-// the folder shown (Started::program names it).
-enum class Ran { no, yes, failed, shell, network, folder, planted };
+// or WSL in a network folder, which they can't stay in (5.3), or a shell with codes there, which may start them, or as
+// cmd or a launcher that would take a program it starts from the folder shown (Started::program names it).
+enum class Ran { no, yes, failed, shell, network, planted };
 // What a command started, for its end to be waited on: the program's process, or none (Windows gave none: a document
 // opened in a program already running), and the file it was started from. The process is the caller's to close.
 struct Started {
@@ -104,9 +103,8 @@ struct Started {
 Ran runCommand(HWND owner, const std::wstring& command, const std::wstring& workDir, Started* started = nullptr);
 // The same for a line with codes filled in (5.12): its first word is the program and the rest its arguments, whatever
 // all of it could be the name of. A shell is not started on values less plain than it takes (`fill` is the line's
-// Filled), nor in a network folder, nor a program that would start in a folder of its own (startsElsewhere). `found`:
-// the program found for the line's first run, kept there for the others. `held`: the window held its close for the
-// line, and starts no run once it has gone.
+// Filled), nor in a network folder. `found`: the program found for the line's first run, kept there for the others.
+// `held`: the window held its close for the line, and starts no run once it has gone.
 Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir, const Filled& fill,
               Started* started = nullptr, std::wstring* found = nullptr, bool held = false);
 // Whether a program runs in a console window of its own, which closes as it ends, what it said with it: a console

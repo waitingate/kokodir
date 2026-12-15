@@ -853,9 +853,6 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
                  : c->ran == Ran::network
                      ? std::wstring(L"Not run: cmd and WSL can't start in a network folder, nor a shell's line with "
                                     L"codes, which may start them; open it through a drive letter")
-                 : c->ran == Ran::folder
-                     ? L"Not run: " + c->named + L" starts in a folder of its own; give it this one (wt -d ., psexec -w " +
-                           L"and the folder, runas /env)"
                  : c->ran == Ran::planted
                      ? L"Not run: \"" + c->named + L"\" is also in the folder shown, where it would be taken first; " +
                            L"move it away, or write .\\" + c->named + L" to run that one or the full path of the other"

@@ -54,9 +54,9 @@ struct CommandDone {   // a typed command's reply from its worker (goToTyped)
     UINT seq;
     Ran ran;
     std::wstring text;   // as typed
-    std::wstring named{};   // Ran::planted: the program found in the folder shown; Ran::folder: the one starting;
-                            // Ran::shell: the shell the line names that took the stricter limits; Ran::failed:
-                            // Windows' reason the program didn't start
+    std::wstring named{};   // Ran::planted: the program found in the folder shown; Ran::shell: the shell the line
+                            // names that took the stricter limits; Ran::failed: Windows' reason the program didn't
+                            // start
 };
 
 struct ProgramsEnded {   // what a line's console runs came to, once over, if anything is to be told (goToTyped)

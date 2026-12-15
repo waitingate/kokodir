@@ -438,7 +438,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     wsl, a WSL distribution's launcher (`ubuntu`), WSL's bash (System32's) or
     gsudo, which may go through cmd, doesn't run in a network folder
     (`\\server\share`), nor a line with codes whose program is any shell or
-    launcher (5.12), which may start one (`wt -d . cmd ...`, `powershell -c
+    launcher (5.12), which may start one (`sudo cmd ...`, `powershell -c
     npm ...`): cmd would go on in C:\Windows and WSL in a folder of its own,
     the names it was given meaning files there ("Not run: cmd and WSL can't
     start in a network folder, nor a shell's line with codes, which may start
@@ -464,10 +464,11 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     operation was canceled by the user; the rest were not started"), and
     errors before it are told with it ("...; before it,
     code 2 in 1 of 2 runs"). Not a run of `cmd /k` or `powershell -NoExit`
-    (their own switch, before the command; `-noe` too), whose window stays
-    open to be read: closing it is its end, and the next run starts. 255 is a
-    stop only from 7-Zip and ffmpeg, also through a cmd or a batch file whose
-    line names them (`cmd /c 7zr ...`): ssh ends with it when it can't connect.
+    (cmd's own `/k`, before its command; `-NoExit` anywhere in the line,
+    `-noe` too), whose window stays open to be read: closing it is its end,
+    and the next run starts. 255 is a stop only from 7-Zip and ffmpeg, also
+    through a cmd or a batch file whose line names them (`cmd /c 7zr ...`):
+    ssh ends with it when it can't connect.
     Closing the window while a line with codes and several runs still has runs
     to start (from the Enter until the last has started) leaves it open, once,
     and once more for a line begun since: "A line is still starting its runs:
@@ -1104,14 +1105,14 @@ is on a monitor.
   - A shell runs its arguments as commands, so it only gets plain values:
     letters, digits and `\ . _ - :`, no blank. That holds for powershell, pwsh
     and `.ps1` files, as a -Command's words are read again and split at a
-    blank (`.. -Recurse` as a name), a -File script's too; for wt and the
-    launchers that start a program elevated (sudo, gsudo, runas, psexec),
-    which hand their line on as it is; and, with no `\` either, for bash and
-    the other Unix shells (sh, zsh, fish, dash, ksh, csh, tcsh, nu, xonsh,
-    elvish, busybox), wsl and WSL's distributions (`ubuntu`, `debian`,
-    `pengwin`..., and any registered on the PC, by its name, as wsldl names
-    their launchers), ssh, plink, mintty, Git's git-bash, MSYS2's launchers
-    and conhost, which hand their arguments joined to a shell. cmd and `.bat`
+    blank (`.. -Recurse` as a name), a -File script's too; for sudo and gsudo,
+    which start a program elevated and hand their line on as it is; and, with
+    no `\` either, for bash and the other Unix shells (sh, zsh, fish, dash,
+    ksh, csh, tcsh, nu, xonsh, elvish, busybox), wsl and WSL's distributions
+    (`ubuntu`, `debian`, `pengwin`..., and any registered on the PC, by its
+    name, as wsldl names their launchers), ssh, plink, mintty, Git's git-bash,
+    MSYS2's launchers and conhost, which hand their arguments joined to a
+    shell. cmd and `.bat`
     and `.cmd` files take blanks too, in the quotes Qoqdir puts round such a
     value, unless another word of the line names a shell or a launcher, which
     would split the value there again (`cmd /c powershell ...`, `cmd /c
@@ -1136,14 +1137,12 @@ is on a monitor.
     (`certutil -hashfile a.txt SHA256.bat`): "cmd could take a command in
     quotes for a file's name: take the quotes off". Without them it is the
     same command.
-  - Windows Terminal starts in its profile's folder unless given `-d .` or
-    `-d` and the folder shown first, psexec in System32 unless given `-w` and
-    the folder shown first, and runas there unless given `/env`; wt also
-    takes no `;` of its own (`\;` is the command's), which opens a tab in its
-    profile's folder. Without, the line runs nothing, nor does a shell's or a
-    launcher's line that names one of them later (`sudo wt ...`, `cmd /c start
-    psexec ...`): "Not run: wt starts in a folder of its own; give it this one
-    (wt -d ., psexec -w and the folder, runas /env)".
+  - wt, psexec and runas start in a folder of their own (Windows Terminal in
+    its profile's, psexec and runas in System32), where a name from a code is
+    another file, whatever options they are given. A line with codes runs
+    none of them, as its program or named after a shell or a launcher (`sudo
+    wt ...`, `cmd /c start psexec ...`): "wt starts in a folder of its own,
+    where the names would be other files: use it without codes".
   - PowerShell's commands read a word that starts as a number as one (`0x10`
     is 16, `1kb` 1024, `.5` a half), so in a line that starts PowerShell a
     name from a code that starts its word so, in quotes or after a parameter's
@@ -1371,8 +1370,8 @@ At least these, with concrete examples:
   ssh none either, cmd none when its line names another shell), cmd's quoted
   first word after `/c` and a quoted command there, which runs keep their
   window open and which codes are a stop, which can't stay in a network folder
-  (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt's
-  -d and psexec's -w first, runas /env; the words looked for in the folder
+  (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt,
+  psexec and runas with codes; the words looked for in the folder
   shown; a word naming a whole
   drive, share or home folder from a value's start, also as an older program
   gets it (`Ｅ` is E under 1252); characters an older program gets as others

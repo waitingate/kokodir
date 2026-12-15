@@ -777,13 +777,12 @@ int main(int argc, char** argv) {
         // folder shown to be looked at for a program of that name (runFilled); not cmd's own commands, options, paths
         // or values. Not a line PowerShell alone runs, which never looks there.
         const std::vector<std::wstring> hash{L"certutil", L"SHA256"}, piped{L"certutil", L"SHA256", L"findstr"},
-            wtGit{L"cmd", L"git", L"log"};
+            sudoGit{L"cmd", L"git", L"log"};
         CHECK(fillCodes(L"cmd /k certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups == hash &&
               fillCodes(L"cmd /k certutil -hashfile %n SHA256|findstr /v :", L"D:\\w", {L"a.txt"}, home).lookups ==
                   piped &&
               fillCodes(L"gsudo -s certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups == hash &&
-              fillCodes(L"wt -w 0 nt -d . cmd /k git log -- %n", L"D:\\w", {L"a.txt"}, home).lookups.size() >= 3 &&
-              fillCodes(L"wt -d . cmd /k git log -- %n", L"D:\\w", {L"a.txt"}, home).lookups == wtGit &&
+              fillCodes(L"sudo cmd /k git log -- %n", L"D:\\w", {L"a.txt"}, home).lookups == sudoGit &&
               fillCodes(L"pwsh -c certutil -hashfile %n SHA256", L"D:\\w", {L"a.txt"}, home).lookups.empty() &&
               fillCodes(L"cmd /k %n", L"D:\\w", {L"a.bat"}, home).lookups.empty() &&
               fillCodes(L"cmd /c type %n & del x.tmp", L"D:\\w", {L"a.txt"}, home).lookups ==
@@ -802,31 +801,21 @@ int main(int argc, char** argv) {
               looks(L"cmd /k findstr/n TODO %n", L"findstr") &&
               looks(L"cmd /c for /f %i in ('certutil -hashfile %n SHA256') do @echo %i", L"certutil") &&
               looks(L"cmd /k python3.12 x.py %n", L"python3.12"));
-        // A program the line starts that starts in a folder of its own (wt, psexec, runas), named after the line's own
-        // shell or launcher: the line runs nothing, whatever it is given (start it as the line's own). To another
-        // program it is a word.
-        CHECK(fillCodes(L"sudo wt cmd /k del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"wt" &&
-              fillCodes(L"sudo wt -d . cmd /k del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"wt" &&
-              fillCodes(L"cmd /c start psexec -s cmd /c del %n", L"D:\\w", {L"a.txt"}, home).elsewhere == L"psexec" &&
-              fillCodes(L"cmd /c copy %n D:\\wt-old", L"D:\\w", {L"a.txt"}, home).elsewhere.empty() &&
-              fillCodes(L"findstr /i runas %n", L"D:\\w", {L"a.txt"}, home).elsewhere.empty());
-        // Windows Terminal starts in its profile's folder unless given this one first, -d and "." or its path; a -d
-        // later is the command's (rm -d), and a ";" of its own opens another tab, in its profile's folder ("\;" is the
-        // command's). psexec starts in System32 unless given -w and the folder first, runas unless given /env.
-        CHECK(startsElsewhere(L"C:\\x\\wt.exe", L"cmd /c del a.txt") && startsElsewhere(L"WT", L"") &&
-              startsElsewhere(L"wt.exe", L"rm -d a.txt") && startsElsewhere(L"wt", L"-p Ubuntu -d . bash") &&
-              startsElsewhere(L"wt", L"-d . cmd ; nt -d . cmd") && startsElsewhere(L"wt", L"-d . cmd /k x;y") &&
-              startsElsewhere(L"wt", L"-d C:\\ cmd /c del a.txt", L"D:\\w") &&
-              !startsElsewhere(L"wt.exe", L"-d . cmd") &&
-              !startsElsewhere(L"wt", L"-d D:\\w cmd /c del a.txt", L"D:\\w") &&
-              !startsElsewhere(L"wt", L"-d \"D:\\my work\" cmd", L"D:\\my work") &&
-              !startsElsewhere(L"wt", L"-d . cmd /k echo a\\;b", L"D:\\w") && !startsElsewhere(L"cmd.exe", L"/c del a"));
-        CHECK(startsElsewhere(L"psexec.exe", L"-s cmd /c del a.txt", L"D:\\w") &&
-              startsElsewhere(L"psexec", L"-s -w D:\\w cmd /c del a.txt", L"D:\\w") &&
-              startsElsewhere(L"psexec", L"-w . cmd", L"D:\\w") &&
-              !startsElsewhere(L"PsExec64", L"-w D:\\w -s cmd /c del a.txt", L"D:\\w") &&
-              !startsElsewhere(L"psexec", L"-w %d -s cmd /c del %n") && startsElsewhere(L"runas", L"/user:x cmd") &&
-              !startsElsewhere(L"runas.exe", L"/ENV /user:x cmd"));
+        // wt, psexec and runas start in a folder of their own (Windows Terminal in its profile's, psexec and runas in
+        // System32), where a name is another file: a line with codes runs none of them, as its program, whatever its
+        // options, or named after its shell or launcher. To another program such a word is a word, and a line without
+        // codes is the user's.
+        const std::wstring ownFolder = L" starts in a folder of its own, where the names would be other files: use it "
+                                       L"without codes";
+        CHECK_EQ(runs(L"wt -d . cmd /k del %n", L"D:\\w", {L"a.txt"}), L"error: wt" + ownFolder);
+        CHECK_EQ(runs(L"\"C:\\x\\PsExec64.exe\" -w %d cmd /c del %n", L"D:\\w", {L"a.txt"}),
+                 L"error: psexec64" + ownFolder);
+        CHECK_EQ(runs(L"runas /env /user:x \"cmd /c type %n\"", L"D:\\w", {L"a.txt"}), L"error: runas" + ownFolder);
+        CHECK_EQ(runs(L"sudo wt -d . cmd /k del %n", L"D:\\w", {L"a.txt"}), L"error: wt" + ownFolder);
+        CHECK_EQ(runs(L"cmd /c start psexec -s cmd /c del %n", L"D:\\w", {L"a.txt"}), L"error: psexec" + ownFolder);
+        CHECK(fillCodes(L"cmd /c copy %n D:\\wt-old", L"D:\\w", {L"a.txt"}, home).error.empty() &&
+              fillCodes(L"findstr /i runas %n", L"D:\\w", {L"a.txt"}, home).error.empty() &&
+              fillCodes(L"wt -d . cmd", L"D:\\w", {L"a.txt"}, home).error.empty());
         // A batch file of the user's named like a WSL launcher is a batch file (ubuntu-sync.bat); a document named so
         // is none.
         CHECK(shellOf(L"ubuntu-sync.bat") == 1 && shellOf(L"ubuntu2204") == 3 && shellOf(L"ubuntu-notes.txt") == 0 &&
@@ -901,15 +890,14 @@ int main(int argc, char** argv) {
               keepsWindowOpen(L"powershell -NoExit -Command Get-FileHash a.txt") && keepsWindowOpen(L"pwsh -noexit"));
         CHECK(!keepsWindowOpen(L"cmd /c dir") && !keepsWindowOpen(L"7zr a x.7z /k") &&
               !keepsWindowOpen(L"powershell -Command x") && !keepsWindowOpen(L""));
-        // Only cmd's own /k and PowerShell's own -NoExit, in the forms it takes, before the command.
-        CHECK(!keepsWindowOpen(L"cmd /c tool /k") && !keepsWindowOpen(L"powershell -c Write-Output -NoExit") &&
-              keepsWindowOpen(L"powershell -noe -c x") && keepsWindowOpen(L"pwsh /NoExit") &&
-              keepsWindowOpen(L"powershell -ExecutionPolicy Bypass -NoExit -File a.ps1"));
-        // A word that is no switch, nor a switch's value, is the command or the script: what follows is its own.
-        CHECK(!keepsWindowOpen(L"pwsh x.ps1 -noexit") && !keepsWindowOpen(L"powershell Write-Host -noexit") &&
-              !keepsWindowOpen(L"powershell -e abc -noexit"));
-        CHECK(!keepsWindowOpen(L"pwsh -NoProfile x.ps1 -noexit") &&
-              keepsWindowOpen(L"powershell -ep Bypass -WindowStyle Normal -NoExit -c x"));
+        // cmd's own /k, before its command; PowerShell's -NoExit in the forms it takes (-noe at least, after "-", "--"
+        // or "/"), anywhere: in its command's words too, which is rare. Not a program's that is neither.
+        CHECK(!keepsWindowOpen(L"cmd /c tool /k") && keepsWindowOpen(L"powershell -noe -c x") &&
+              keepsWindowOpen(L"pwsh /NoExit") && keepsWindowOpen(L"pwsh --noexi") &&
+              keepsWindowOpen(L"powershell -ExecutionPolicy Bypass -NoExit -File a.ps1") &&
+              keepsWindowOpen(L"powershell -c Write-Output -NoExit"));
+        CHECK(!keepsWindowOpen(L"powershell -no -c x") && !keepsWindowOpen(L"pwsh noexit") &&
+              !keepsWindowOpen(L"powershell -NoProfile -c x") && !keepsWindowOpen(L"7zr a x.7z -noexit"));
         // A stop: Windows' code for Ctrl+C from any program; 255 only from those that end so on Ctrl+C, 7-Zip and
         // ffmpeg. ssh ends with 255 when it can't connect, as programs built with Cygwin do on exit(-1).
         CHECK(userStopped(L"C:\\x\\7zr.exe", 255) && userStopped(L"ffmpeg.exe", 255) &&

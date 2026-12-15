@@ -84,7 +84,7 @@ Qoqdir never runs a program from the folder you're looking at, so a file
 someone left in your Downloads folder can't pretend to be one of your tools.
 A shell like `cmd` would: it looks in the folder you're in first. So a line
 with placeholders that goes through cmd, or through a launcher like `sudo` or
-`wt`, doesn't run while a program named like one of its words sits in that
+`gsudo`, doesn't run while a program named like one of its words sits in that
 folder (a `certutil.bat` or `certutil.exe` for `cmd /k certutil ...`), and
 the status bar says which. Write `.\certutil` if you do mean that one. cmd
 only looks on the PATH and in the folder you're in, not in `qoqdir-tools`.
@@ -191,11 +191,11 @@ Shells are treated with care, because they'd read characters like `&` in a
 name as part of a command:
 
 - A shell only gets names made of letters, digits and `\ . _ - :`, without
-  spaces, as it would split a name there. That goes for PowerShell, Windows
-  Terminal (`wt`) and the programs that run something as administrator
-  (`sudo`, `gsudo`, `runas`, `psexec`). So `%f` and `%d` only work with them
-  in folders whose path has no space. A name that starts with a digit goes to
-  PowerShell as `.\name`, as it would read `0x10` as the number 16.
+  spaces, as it would split a name there. That goes for PowerShell and the
+  programs that run something as administrator (`sudo`, `gsudo`). So `%f` and
+  `%d` only work with them in folders whose path has no space. A name that
+  starts with a digit goes to PowerShell as `.\name`, as it would read `0x10`
+  as the number 16.
 - cmd and batch files get names with spaces as well, unless the line names
   another shell (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`)
   or has quotes right after `cmd /k`. VS Code's `code` is a batch file too.
@@ -205,9 +205,9 @@ name as part of a command:
 A line that would give a shell such a name doesn't run, and the status bar
 says why. Don't put a command with placeholders in quotes after `cmd /k`:
 write `cmd /k certutil -hashfile %n SHA256`, not `cmd /k "certutil ..."`.
-Windows Terminal starts in a folder of its own, so write `wt -d . ...` to run
-something in it in the folder shown; the same goes for `psexec -w %d` and
-`runas /env`.
+Windows Terminal (`wt`), `psexec` and `runas` start in a folder of their own,
+where the names would be other files, so a line with placeholders can't use
+them.
 
 A command you type without placeholders, like `cmd` or `python`, simply opens
 the program and leaves it to you.
