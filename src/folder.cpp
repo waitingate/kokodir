@@ -1254,7 +1254,10 @@ void sortItems(std::vector<Item>& items, SortKey key, bool ascending) {
     // The type names' keys, one per type (a folder holds few), and the one each item has.
     std::vector<std::string> typeKeys;
     std::vector<size_t> typeOf;
-    if (key == SortKey::Type) {
+    // With some types not known yet, all go by extension: some by type name and others by extension would be no order.
+    bool byExtension =
+        key == SortKey::Type && std::any_of(items.begin(), items.end(), [](const Item& it) { return !it.type; });
+    if (key == SortKey::Type && !byExtension) {
         std::unordered_map<std::wstring, size_t> seen;
         for (const Item& it : items) {
             auto [at, fresh] = seen.try_emplace(it.typeText(), typeKeys.size());
@@ -1272,7 +1275,7 @@ void sortItems(std::vector<Item>& items, SortKey key, bool ascending) {
         case SortKey::Modified: c = CompareFileTime(&a.modified, &b.modified); break;
         case SortKey::Size: c = a.size < b.size ? -1 : (a.size > b.size ? 1 : 0); break;
         case SortKey::Type:   // by the type name shown in the list when known, else by extension
-            if (!a.type || !b.type)
+            if (byExtension)
                 c = CompareStringOrdinal(extPtr(a.name), -1, extPtr(b.name), -1, TRUE) - CSTR_EQUAL;
             else if (typeOf[i] != typeOf[j])   // the same type needs no comparing
                 c = typeKeys[typeOf[i]].compare(typeKeys[typeOf[j]]);

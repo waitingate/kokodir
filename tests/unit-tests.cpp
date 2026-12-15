@@ -405,6 +405,18 @@ int main(int argc, char** argv) {
         CHECK_EQ(names(v), L"a,b,notes.md,file2.txt,file10.txt");
         sortItems(v, SortKey::Type, false);
         CHECK_EQ(names(v), L"b,a,file10.txt,file2.txt,notes.md");
+        // Some types known, others not yet: all by extension then, one order whatever order they came in.
+        auto typed = [&](const wchar_t* name, const wchar_t* type) {
+            Item it = file(name, 1);
+            if (type) it.type = std::make_shared<const std::wstring>(type);
+            return it;
+        };
+        std::vector<Item> one{typed(L"a.xx", L"Z"), typed(L"b.yy", nullptr), typed(L"c.zz", L"A")};
+        std::vector<Item> two{one[2], one[1], one[0]};
+        sortItems(one, SortKey::Type, true);
+        sortItems(two, SortKey::Type, true);
+        CHECK_EQ(names(one), L"a.xx,b.yy,c.zz");
+        CHECK_EQ(names(two), L"a.xx,b.yy,c.zz");
     }
 
     // sortItems by date, both directions; equal dates fall back to the name

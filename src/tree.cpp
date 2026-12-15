@@ -169,6 +169,7 @@ void FolderTree::startReading(HTREEITEM node) {
     while (HTREEITEM up = TreeView_GetParent(tv_, top)) top = up;
     bool shortcuts = top == TreeView_GetRoot(tv_);
     startWorker(node, [dir, shortcuts](TreeBatch& batch) { readChildren(batch, dir, shortcuts); });
+    if (shortcuts) marksOut_.push_back(nodes_.at(node).read);
 }
 
 void FolderTree::startWorker(HTREEITEM node, std::function<void(TreeBatch&)> reader) {
@@ -194,6 +195,7 @@ void FolderTree::startWorker(HTREEITEM node, std::function<void(TreeBatch&)> rea
 }
 
 void FolderTree::addChildren(TreeBatch& batch) {
+    std::erase(marksOut_, batch.read);
     if (!batch.node) {   // the user folders go after Bookmarks (always the first root) and before This PC
         if (batch.read != userFoldersRead_) return;
         HTREEITEM after = TreeView_GetRoot(tv_);
@@ -204,22 +206,25 @@ void FolderTree::addChildren(TreeBatch& batch) {
     auto it = nodes_.find(batch.node);
     if (it == nodes_.end() || it->second.read != batch.read) return;
     it->second.read = 0;
-    dropFill(batch.node);   // what an older read still had to put in: this one is newer
     // A change while this read was out (reread) may be missing from it: one more read once it is shown.
     bool changed = std::exchange(it->second.stale, false);
-    showChildren(batch);
+    // What an older read still had to put in, or to open once in, goes: this one is newer, and opens it then. One that
+    // failed has nothing to put in: that goes on, and what is shown stays, with its arrow (expanding again tries again).
+    if (!batch.failed) showChildren(batch, dropFill(batch.node));
     if (changed) reread(batch.node);
 }
 
-void FolderTree::showChildren(TreeBatch& batch) {
-    if (batch.failed) return;   // keep what is shown, and the arrow: expanding again tries again
+void FolderTree::showChildren(TreeBatch& batch, bool opening) {
     nodes_.at(batch.node).none = batch.children.empty();   // reread() reads it again: it may have some by then
     // Read again (refresh): a folder whose subfolders are the same stays as it is. Otherwise they are put in afresh,
     // and what was open below closes (an open list changed item by item is slow: Windows repaints it for each).
     if (HTREEITEM c = TreeView_GetChild(tv_, batch.node)) {
         auto next = batch.children.begin();
         for (; c && next != batch.children.end() && pathOf(c) == next->path; c = TreeView_GetNextSibling(tv_, c)) ++next;
-        if (!c && next == batch.children.end()) return;
+        if (!c && next == batch.children.end()) {
+            if (opening) TreeView_Expand(tv_, batch.node, TVE_EXPAND);   // as the fill it took the place of would
+            return;
+        }
         TreeView_Expand(tv_, batch.node, TVE_COLLAPSE | TVE_COLLAPSERESET);
     }
     // The arrow goes with the last subfolder, but Bookmarks keeps it (filled later, 5.6). It comes back with the first
@@ -269,8 +274,8 @@ void FolderTree::fillMore() {
     }
 }
 
-void FolderTree::dropFill(HTREEITEM node) {
-    std::erase_if(fills_, [&](const Fill& f) { return f.node == node; });
+bool FolderTree::dropFill(HTREEITEM node) {
+    return std::erase_if(fills_, [&](const Fill& f) { return f.node == node; }) > 0;
 }
 
 bool FolderTree::filling(HTREEITEM node) const {

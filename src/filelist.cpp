@@ -116,8 +116,8 @@ void FileList::setListing(Listing&& listing) {
         items_ = std::move(listing.items);
         for (Item& it : items_)   // cached per extension, so this is quick; lets Type sort by what is shown
             if (!it.type) it.type = sharedTypeName(it);
-        // Its read's worker sorted it, unless the sort has changed since.
-        if (listing.sorted != std::pair(key_, asc_)) {
+        // Its read's worker sorted it, unless the sort has changed since. An empty list (a cleared one) has none to sort.
+        if (listing.sorted != std::pair(key_, asc_) && !items_.empty()) {
             ++arrivalSorts_;
             sortItems(items_, key_, asc_);
         }
@@ -142,14 +142,17 @@ void FileList::readWantedIcons() {
     askPosted_ = false;
     if (wanted_.empty() || (readingFor_ && samePath(*readingFor_, dir_))) return;
     readingFor_ = dir_;
-    inBackground([parent = parent_, msg = iconMsg_, dir = dir_, names = std::exchange(wanted_, {})] {
-        post(parent, msg, 0, std::make_unique<IconBatch>(readOwnIcons(dir, names)));
+    inBackground([parent = parent_, msg = iconMsg_, dir = dir_, names = std::exchange(wanted_, {}), read = ++iconReads_] {
+        auto batch = std::make_unique<IconBatch>(readOwnIcons(dir, names));
+        batch->read = read;
+        post(parent, msg, 0, std::move(batch));
     });
 }
 
-// A late batch for a folder no longer shown is of no use; the map never outgrows the folder shown.
+// A late batch for a folder no longer shown is of no use; the map never outgrows the folder shown. Only the newest
+// read ends the wait: an older one of the same folder, shown again meanwhile, would start a second read beside it.
 void FileList::setIcons(const IconBatch& batch) {
-    if (readingFor_ && samePath(*readingFor_, batch.dir)) readingFor_.reset();
+    if (readingFor_ && batch.read == iconReads_) readingFor_.reset();
     if (shows(batch.dir)) {
         for (const auto& [name, icon] : batch.icons) ownIcons_[name] = icon;
         InvalidateRect(lv_, nullptr, FALSE);
@@ -243,10 +246,11 @@ bool FileList::sameItems(const Listing& listing) const {
     });
 }
 
-std::vector<std::wstring> FileList::treeNames() const {
+std::vector<std::wstring> FileList::treeNames(bool shortcuts) const {
     std::vector<std::wstring> names;
     for (const Item& it : items_)
-        if ((it.isDir() || isShortcut(it.name)) && !(it.attrs & FILE_ATTRIBUTE_HIDDEN)) names.push_back(it.name);
+        if ((it.isDir() || (shortcuts && isShortcut(it.name))) && !(it.attrs & FILE_ATTRIBUTE_HIDDEN))
+            names.push_back(it.name);
     std::sort(names.begin(), names.end());
     return names;
 }

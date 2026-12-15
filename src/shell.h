@@ -27,6 +27,7 @@ bool hasOwnIcon(const Item& it);
 struct IconBatch {
     std::wstring dir;
     std::vector<std::pair<std::wstring, int>> icons;   // file name, icon
+    unsigned read = 0;                                 // which of the list's reads (FileList::iconReads_)
 };
 IconBatch readOwnIcons(const std::wstring& dir, const std::vector<std::wstring>& names);   // worker thread
 int folderIcon();

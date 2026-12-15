@@ -43,7 +43,9 @@ public:
     std::vector<std::wstring> newNames(const Listing& listing, size_t most) const;   // up to `most` that the list lacks
     bool sameItems(const Listing& listing) const;   // the same names, sizes, dates and attributes, in the same order
     void dropGone();   // the lit row's folder isn't there: the row goes dark and takes no drop while the drag is on it
-    std::vector<std::wstring> treeNames() const;   // subfolders and shortcuts (not hidden ones), sorted: what the tree may show
+    // Subfolders, and shortcuts if the tree shows them there (under Bookmarks), not hidden ones, sorted: what the tree
+    // may show of the folder.
+    std::vector<std::wstring> treeNames(bool shortcuts) const;
 
     std::vector<int> selection() const;
     std::vector<Item> selectedItems() const;   // with their attributes, size and date: see shell.h
@@ -78,6 +80,7 @@ public:
     void setColors(const Colors& colors);
     const Colors& colors() const { return colors_; }
     int arrivalSorts() const { return arrivalSorts_; }   // listings it had to sort itself, as they came (the self-test)
+    unsigned iconReads() const { return iconReads_; }    // reads of own icons started (the self-test)
     // The own icons read so far for the folder shown (the self-test).
     size_t ownIconCount() const { return ownIcons_.size(); }
     bool ownIconKnown(const std::wstring& name) const { return ownIcons_.count(name) > 0; }
@@ -120,6 +123,7 @@ private:
     std::vector<std::wstring> wanted_;                 // ...of which these are still to read
     bool askPosted_ = false;                           // askMsg is on its way
     std::optional<std::wstring> readingFor_;           // the folder a read of own icons is out for
+    unsigned iconReads_ = 0;                           // ...numbered: only the newest ends the wait
     std::wstring filter_;
     bool showHidden_ = false;
     bool icons_ = false;

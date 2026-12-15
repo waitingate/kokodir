@@ -38,6 +38,8 @@ public:
     void fillMore();
     UINT batchMessage() const { return batchMsg_; }   // what a read's result comes back as (self-test)
     bool readingBookmarks() const { return nodes_.at(TreeView_GetRoot(tv_)).read != 0; }   // a read is out (self-test)
+    // A read of a folder under Bookmarks, used or late, not back yet (the self-test, whose folders those are).
+    bool readsOut() const { return !marksOut_.empty(); }
     void setIcons(HTREEITEM node, const IconBatch& batch);
 
     // Path of the node under a screen point, or of the selected node when pt is (-1,-1). 'shortcut', when given,
@@ -55,8 +57,8 @@ private:
                   HTREEITEM after = TVI_LAST);   // a bookmark shortcut gets no expand arrow
     void startReading(HTREEITEM node);
     void reread(HTREEITEM node);   // what refresh() does for one node
-    void showChildren(TreeBatch& batch);   // addChildren's batch, put in the tree
-    void dropFill(HTREEITEM node);         // its children still to go in won't (the node closed, went, or is read anew)
+    void showChildren(TreeBatch& batch, bool opening);   // addChildren's batch, put in the tree; `opening`: then open
+    bool dropFill(HTREEITEM node);   // its children still to go in won't (the node closed, went, or is read anew): any?
     bool filling(HTREEITEM node) const;    // its children are read but still to go in (they wait behind others')
     void forgetReads(HTREEITEM node);      // and its reads out, whose results must not land on it either
     // Runs `reader` on a worker thread to fill a batch, then posts it as the children of `node`.
@@ -72,6 +74,7 @@ private:
     struct Fill { HTREEITEM node; std::vector<TreeBatch::Child> children; };   // still to go in, the last first
     std::vector<Fill> fills_;
     unsigned reads_ = 0;                      // numbers every read started
+    std::vector<unsigned> marksOut_;          // ...those out of folders under Bookmarks, by number
     unsigned userFoldersRead_ = 0;            // the read of the user folders that is wanted
     struct Node {
         std::wstring path;                    // its folder, or its shortcut

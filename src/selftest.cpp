@@ -4456,6 +4456,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             list_.setSort(SortKey::Name, true);
             return ordered && sortedHere == 1;
         });
+    add(L"...and a list emptied (a tab switch, a folder not available) counts no sort (4.7)",
+        [=, this] {
+            *sorts = list_.arrivalSorts();
+            list_.clear();
+            *sorts -= list_.arrivalSorts();   // none unless it sorted
+            showTab();
+        },
+        [=, this] { return idle() && list_.shows(tab().path) && *sorts == 0; });
     add(L"the Bookmarks folder is created and shown at the top of the tree", nullptr, [=, this] {
         return isDirectory(path(L"Bookmarks")) && nodeText(TreeView_GetRoot(tree_.hwnd())) == L"Bookmarks";
     });
@@ -5043,7 +5051,36 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             TreeView_Expand(tree_.hwnd(), one(), TVE_EXPAND);
         },
-        [=, this] { return TreeView_GetChild(tree_.hwnd(), one()) != nullptr; });   // "deep" is shown
+        [=, this] { return nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep"; });
+    // A fill with only the node's opening left (its 30 ms ran out after the last subfolder), overtaken by a newer read
+    // that finds the same subfolders: that read opens the node in its place.
+    auto overtaken = std::make_shared<bool>(false);   // a fill of its own and "deep" still in: a real test
+    add(L"a node whose opening a read of the same subfolders overtook opens all the same (5.5)",
+        [=, this] {
+            bool idleFills = tree_.fills_.empty();
+            TreeView_Expand(tree_.hwnd(), one(), TVE_COLLAPSE);   // "deep" stays in it
+            *overtaken = idleFills && TreeView_GetChild(tree_.hwnd(), one()) && !expanded(one());
+            tree_.fills_.push_back({one(), {}});
+            tree_.startReading(one());
+        },
+        [=, this] {
+            return *overtaken && !tree_.readsOut() && tree_.fills_.empty() && expanded(one()) &&
+                   nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep";
+        }, 20000);
+    // A newer read that fails has nothing to put in: the older one's fill goes on, and opens the node in the end (its
+    // timer, which the fill pushed here has none of, is played by fillMore).
+    add(L"...but a newer read that fails leaves the fill to go on, which opens it (5.5)",
+        [=, this] {
+            TreeView_Expand(tree_.hwnd(), one(), TVE_COLLAPSE);
+            tree_.fills_.push_back({one(), {}});
+            tree_.startWorker(one(), [](TreeBatch& batch) { batch.failed = true; });   // as a share that went
+        },
+        [=, this] {
+            if (!one() || tree_.nodes_.at(one()).read) return false;   // the failed read not back yet
+            bool kept = !tree_.fills_.empty();
+            tree_.fillMore();
+            return kept && expanded(one()) && nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep";
+        }, 20000);
     add(L"collapsing a folder while F5 reads it again leaves it collapsed, with its arrow (5.5)",
         [=, this] {
             TreeView_SelectItem(tree_.hwnd(), one());   // open, with "deep"

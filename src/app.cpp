@@ -1740,7 +1740,8 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     // The tree follows the folder shown: its node is read again when the subfolders or shortcuts changed (5.5).
     // Most folders have no node there, and then their names need no comparing.
     bool inTree = reload && tree_.hasNode(t.path);
-    std::vector<std::wstring> treeNames = inTree ? list_.treeNames() : std::vector<std::wstring>{};
+    bool marks = inTree && (samePath(t.path, tree_.bookmarks()) || !childToward(tree_.bookmarks(), t.path).empty());
+    std::vector<std::wstring> treeNames = inTree ? list_.treeNames(marks) : std::vector<std::wstring>{};
     // A rename box still open is on a row that leaves: closed as Esc closes it, so the name typed so far is dropped.
     // Closed with the rows, as below, it would be given to the file (4.2).
     bool renaming = list_.renaming();
@@ -1760,7 +1761,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     if (!reload) changedAt_ = 0;   // a folder shown afresh
     else if (!same) changedAt_ = tick;
     list_.setListing(std::move(listing));
-    if (inTree && treeNames != list_.treeNames()) tree_.refreshFolder(t.path);
+    if (inTree && treeNames != list_.treeNames(marks)) tree_.refreshFolder(t.path);
     int row = list_.select(view.select, view.focus);
     if (row < 0 && !requested && view.focusRow >= 0 && list_.count() > 0)   // the focused item is gone (4.5):
         row = list_.focusRow(std::min(view.focusRow, list_.count() - 1));   // the item in its place takes the focus
