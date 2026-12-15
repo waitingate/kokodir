@@ -7575,6 +7575,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return commandsDone_ == commands_ && asked->size() == 1 &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (powershell in the line)");
         });
+    // A Unix shell or WSL that cmd starts takes no "\" either: a path that cmd itself would take goes to none.
+    add(L"...and a path, which cmd takes, not when the line names WSL, which it names (5.12)",
+        [=, this] {
+            list_.select({codeB}, codeB);
+            noteLine(L"cmd /c rem wsl %f", 1);
+        },
+        [=, this] {
+            return commandsDone_ == commands_ && asked->size() == 1 &&
+                   message().starts_with(L"Not run: a shell gets only plain names from a code (wsl in the line)");
+        });
     // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
     const std::wstring spaced = path(kSpacedProbe);
     add(L"a typed line with a code runs a program on the PATH whose name has a blank, given in quotes (5.12)",

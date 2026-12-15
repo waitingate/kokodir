@@ -743,6 +743,9 @@ int main(int argc, char** argv) {
               L"cmd /c powershell/c Remove-Item %n", L"cmd /c cmd/c type %n", L"sudo cmd /c %n",
               L"cmd /c copy %n D:\\ISO\\Ubuntu", L"cmd /k docker run --rm -v %d:/data alpine ls"})
             CHECK(!fillCodes(line, L"D:\\w", {L"a.txt"}, home).innerWord.empty());
+        // The one that takes least is kept: a Unix shell or WSL started so takes no "\" either (cmd /c wsl cat %f).
+        CHECK(fillCodes(L"cmd /c powershell -c wsl cat %n", L"D:\\w", {L"a.txt"}, home).innerWord == L"wsl" &&
+              fillCodes(L"sudo cmd /c powershell -c rem %n", L"D:\\w", {L"a.txt"}, home).innerWord == L"cmd");
         CHECK(fillCodes(L"cmd /c type %n", L"D:\\w", {L"bash"}, home).innerWord.empty() &&
               fillCodes(L"cmd /k build.bat %n", L"D:\\w", {L"a.txt"}, home).innerWord.empty() &&
               fillCodes(L"findstr /i bash %n", L"D:\\w", {L"a.txt"}, home).innerWord.empty() &&

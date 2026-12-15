@@ -745,7 +745,10 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     for (const std::wstring& word : later) {
         if (!starting || word.find(L'%') != word.npos) continue;   // a value is never a program
         std::wstring called = programName(word);
-        if (f.innerWord.empty() && (shellOf(called) >= 2 || called == L"cmd")) f.innerWord = called;
+        // The one that takes least, first of those alike: wsl in cmd /c powershell -c wsl, which takes no "\" either.
+        if ((shellOf(called) >= 2 || called == L"cmd") &&
+            (f.innerWord.empty() || shellOf(called) > std::max(2, shellOf(f.innerWord))))
+            f.innerWord = called;
         viaCmd = viaCmd || launches(called);
         cmd = cmd || called == L"cmd";
         toPowerShell = toPowerShell || powerShell(called);

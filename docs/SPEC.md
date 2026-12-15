@@ -1120,12 +1120,13 @@ is on a monitor.
     and cmd's `& | ( ) < > ; @ ^ ' , = `` ` ``, each up to a `/` as cmd ends
     a command's name: `powershell/c`). A word that only happens to name one
     counts too (`cmd /k findstr /i bash %F`, a folder `D:\ISO\Ubuntu`, a docker
-    image `alpine`); the message names it. Only a shell's or a launcher's line
-    is read so: to another program such a word is a word. Otherwise nothing
-    runs ("Not run: a shell gets only plain names from a code (powershell in
-    the line); use %n rather than a path, rename the file or its folder, or
-    start the program directly, not through a shell"), checked once the
-    program is found, after any question.
+    image `alpine`); the message names it. A Unix shell or WSL named so takes
+    no `\` either, through any shell (`cmd /c wsl cat %f`, `powershell -c wsl
+    ...`). Only a shell's or a launcher's line is read so: to another program
+    such a word is a word. Otherwise nothing runs ("Not run: a shell gets only
+    plain names from a code (powershell in the line); use %n rather than a
+    path, rename the file or its folder, or start the program directly, not
+    through a shell"), checked once the program is found, after any question.
   - cmd takes the quotes off a first word after its `/c` or `/k` that is no
     program's name (`cmd /k "a b.txt"` would run `a`), so a value Qoqdir
     quotes there gets one more pair, which cmd takes off instead. Quotes typed
@@ -1367,7 +1368,8 @@ At least these, with concrete examples:
   names too); nothing selected, This PC, `%F` inside a word, a code in the
   program's word, quotes not around a whole word, a line too long; which values
   are plain, which programs are shells and how much (PowerShell takes no blank,
-  ssh none either, cmd none when its line names another shell), cmd's quoted
+  ssh none either, cmd none when its line names another shell, the one that
+  takes least kept: wsl in `cmd /c powershell -c wsl`), cmd's quoted
   first word after `/c` and a quoted command there, which runs keep their
   window open and which codes are a stop, which can't stay in a network folder
   (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt,

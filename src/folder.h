@@ -78,9 +78,10 @@ struct Filled {
     std::wstring error{};             // why it can't run, for the status bar
     bool used = false;                // codes went in
     bool items = false;               // ...and the selected items with them
-    // What a shell or a launcher as the line's program may start: the first word after it that names another (cmd /c
-    // powershell), which would split a value at a blank again, none if none does; and the bare words that cmd or a
-    // launcher would take from the folder it starts in, the folder shown, before the PATH (runFilled looks there).
+    // What a shell or a launcher as the line's program may start: a word after it that names another (cmd /c
+    // powershell), which would split a value at a blank again, the one that takes least (wsl, which takes no "\"
+    // either), none if none does; and the bare words that cmd or a launcher would take from the folder it starts in,
+    // the folder shown, before the PATH (runFilled looks there).
     std::wstring innerWord{};
     bool quoted = false;              // quotes typed right after cmd's /c or /k, which it takes off (cmdArguments)
     std::vector<std::wstring> lookups{};

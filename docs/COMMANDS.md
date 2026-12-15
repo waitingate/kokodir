@@ -199,8 +199,9 @@ name as part of a command:
 - cmd and batch files get names with spaces as well, unless the line names
   another shell (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`)
   or has quotes right after `cmd /k`. VS Code's `code` is a batch file too.
-- bash, WSL and ssh get no `\` either, so `%f` and `%d` never work with them:
-  use `%n` and the other plain names.
+- bash, WSL and ssh get no `\` either, so `%f` and `%d` never work with them,
+  also when cmd or PowerShell starts them (`cmd /c wsl ...`): use `%n` and the
+  other plain names.
 
 A line that would give a shell such a name doesn't run, and the status bar
 says why. Don't put a command with placeholders in quotes after `cmd /k`:

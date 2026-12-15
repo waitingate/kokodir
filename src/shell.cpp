@@ -810,11 +810,13 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     if (!known && shell && workDir.starts_with(L"\\\\")) return Ran::network;
     if (!known && found) *found = *program;
     // cmd and a batch file take a blank in Qoqdir's quotes, unless the line names another shell, which would split the
-    // value there again (Filled::innerWord), or cmd takes quotes typed after its /c off (Filled::quoted): what decided
-    // is named then, as is the line's own program otherwise.
+    // value there again, and a Unix shell or WSL takes no "\" either (Filled::innerWord, as cmd counts there), or cmd
+    // takes quotes typed after its /c off (Filled::quoted): what decided is named then, as is the line's own program
+    // otherwise.
     std::wstring leaf = leafName(*program), own = leaf.substr(0, leaf.size() - extensionOf(leaf).size());   // "cmd"
     bool cmd = toLower(own) == L"cmd";
-    int needed = shell == 1 && (!fill.innerWord.empty() || (cmd && fill.quoted)) ? 2 : shell;
+    int inner = fill.innerWord.empty() ? 0 : std::max(2, shellOf(fill.innerWord));
+    int needed = std::max({shell, inner, cmd && fill.quoted ? 2 : 0});
     if (fill.plain < needed) {
         if (started) started->program = fill.plain < shell ? own : fill.innerWord.empty() ? L"quotes" : fill.innerWord;
         return Ran::shell;
