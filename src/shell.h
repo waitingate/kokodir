@@ -226,8 +226,8 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
 // that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A and Change note
-// title as these.
-constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203;
+// title as these, and Commands and codes, the help for running a line.
+constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203, kNotesHelp = 204;
 void serveNotes(HWND notes);
 
 // ---------------------------------------------------------------- shell process

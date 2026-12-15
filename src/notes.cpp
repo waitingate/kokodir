@@ -26,13 +26,14 @@ bool App::takeNotes() {
 const wchar_t* App::holdNotes() {
     if (notesFile_ != INVALID_HANDLE_VALUE) return nullptr;
     if (!takeNotes())
-        return GetLastError() == ERROR_SHARING_VIOLATION ? L"The notes are being changed elsewhere: try again in a moment"
-                                                         : L"Can't write the notes' file: the change is undone";
+        return GetLastError() == ERROR_SHARING_VIOLATION
+                   ? L"The notes are being changed elsewhere: try again in a moment"
+                   : L"Can't write the notes' file: the change is undone; check that its folder can be written to";
     std::string now;
     bool read = readAll(notesFile_, now);
     if (read && now == notesRead_) return nullptr;
     CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
-    return read ? L"The notes changed elsewhere: shown as they are now, without this change"
+    return read ? L"The notes changed elsewhere: shown as they are now; make your change again"
                 : L"The notes' file can't be read: here they can't be changed";
 }
 
@@ -60,9 +61,12 @@ bool App::followNotes(bool tell, bool again) {
     SendMessageW(notes_, EM_SETREADONLY, !may, 0);
     if (!may && tell)
         setMessage(!read  ? L"The notes' file can't be read: here they can't be changed"
-                   : !utf8 ? L"The notes' file is not UTF-8 text: here it can only be read"
-                   : !kept ? L"The notes' file has characters the notes can't keep: here it can only be read"
-                           : L"The notes' file can't be written: here it can only be read");
+                   : !utf8 ? L"The notes' file is not UTF-8 text: here it can only be read; save it as UTF-8 to "
+                             L"change it"
+                   : !kept ? L"The notes' file has characters the notes can't keep: here it can only be read; fix it "
+                             L"in another editor"
+                           : L"The notes' file can't be written: here it can only be read; check that its folder "
+                             L"can be written to");
     return may;
 }
 

@@ -1408,6 +1408,8 @@ public:
         AppendMenuW(*menu, sort, kSortNotesDown, L"Sort Z to A");
         AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(*menu, readOnly() ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
+        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(*menu, MF_STRING, kNotesHelp, L"Commands and codes");   // how to run a line on the selection
         return S_OK;
     }
 

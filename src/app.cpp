@@ -699,6 +699,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             editNoteTitle();
             return 0;
         }
+        if (!lp && id == kNotesHelp) {
+            showCommands(wnd_);
+            return 0;
+        }
         if (lp && HWND(lp) == titleBox_ && code == EN_KILLFOCUS) endNoteTitle(true, false);   // a click elsewhere
         if (code != BN_CLICKED) return 0;
         if (id == ID_MORE) {   // its menu under it, or over it where there is no room below
@@ -2040,7 +2044,7 @@ bool App::refused(const std::wstring& path, const std::vector<Item>& items) {
     bool lost = losesNameEnd(path) ||
                 std::any_of(items.begin(), items.end(), [](const Item& it) { return losesNameEnd(it.name); });
     if (lost) {
-        warn(L"Windows can't take a name that ends in a period or a blank");
+        warn(std::wstring(L"Windows can't take a name that ends in a period or a blank") + kMadeElsewhere);
         return true;
     }
     std::wstring device;
@@ -2050,7 +2054,7 @@ bool App::refused(const std::wstring& path, const std::vector<Item>& items) {
     };
     check(path);
     for (size_t i = 0; device.empty() && i < items.size(); ++i) check(items[i].name);
-    if (!device.empty()) warn(L"Windows can't take \"" + device + L"\", a device's name");
+    if (!device.empty()) warn(L"Windows can't take \"" + device + L"\", a device's name" + kMadeElsewhere);
     return !device.empty();
 }
 

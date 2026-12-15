@@ -305,6 +305,13 @@ $r = CloseBox $p
 CloseIt $p
 Check ($r.Text.StartsWith('Navigation') -and $r.Text -match 'Refresh: F5' -and $r.Text -match 'type qoqdir --help') `
   "F1 in the window shows the keys and points to qoqdir --help (shown: $($r.Shown))"
+# The notes' Commands and codes, as its menu item sends it (WM_COMMAND 204, kNotesHelp): how to run a line, the codes.
+$p = StartOnPublic
+[void][QoqdirHelp]::PostMessage($p.MainWindowHandle, 0x0111, [IntPtr]204, [IntPtr]::Zero)   # WM_COMMAND
+$r = CloseBox $p
+CloseIt $p
+Check ($r.Text.StartsWith('Run a line') -and $r.Text -match '%e' -and $r.Text -match 'qoqdir-tools') `
+  "the notes' Commands and codes tells how to run a line, the codes and where tools go (shown: $($r.Shown))"
 $r = HelpBox '-x'
 Check ($r.Shown -and $r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x') -and $r.Title -match '^Qoqdir \d') `
   "with no terminal (as from a shortcut), -x shows the error and help in a box and exits with 1 (shown: $($r.Shown), exit code $($r.Code))"

@@ -7056,12 +7056,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return asked->size() == 1 && !fileText(said).empty(); }, 20000);
     add(L"a line too long for the question to show whole is not run (5.12)",
         [=] { noteLine(L"my probe.lnk " + std::wstring(500, L'x'), 1); },
-        [=, this] { return turnedAway() && asked->empty() && message() == L"Too long to run from the notes"; });
+        [=, this] {
+            return turnedAway() && asked->empty() &&
+                   message() == L"Too long to run from the notes: keep it under 500 characters";
+        });
     // U+202E turns the writing round from there on: the question would show "my probe.lnk exe.txt".
     add(L"nor is a line with a character that does not show, which the question could not show either (5.12)",
         [=] { noteLine(std::wstring(L"my probe.lnk ") + wchar_t(0x202E) + L"txt.exe", 1); },
         [=, this] {
-            return turnedAway() && asked->empty() && message() == L"A character in it does not show: not run from the notes";
+            return turnedAway() && asked->empty() &&
+                   message() == L"A character in it does not show: not run from the notes; delete it";
         });
     // Left in the address bar, Enter there would open it unasked once it can be read.
     add(L"a line of the notes is not left in the address bar: here a path that can't be read (5.12)",
@@ -7091,7 +7095,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"...but a line with a character that does not show still does not run, asked or not (5.12)",
         [=] { noteLine(std::wstring(L"my probe.lnk ") + wchar_t(0x202E) + L"txt.exe", 1); },
         [=, this] {
-            return turnedAway() && !askNotes_ && message() == L"A character in it does not show: not run from the notes";
+            return turnedAway() && !askNotes_ &&
+                   message() == L"A character in it does not show: not run from the notes; delete it";
         });
     add(L"(the notes ask again, and are empty)",
         [=, this] {
@@ -7358,7 +7363,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             goTo(hidden);
         },
         [=, this] {
-            return turnedAway() && asked->empty() && message() == L"A character in it does not show: not run" &&
+            return turnedAway() && asked->empty() &&
+                   message() == L"A character in it does not show: not run; delete it" &&
                    typedStays(hidden);
         });
     add(L"with nothing selected, a line with %b runs nothing, and the status bar says why (5.12)",
@@ -7368,7 +7374,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             goTo(probe + L" %b.mp4");
         },
         [=, this] {
-            return turnedAway() && asked->empty() && message() == L"%b needs a selected item" && typedStays(probe + L" %b.mp4");
+            return turnedAway() && asked->empty() &&
+                   message() == L"%b needs a selected item: select one in the list first" &&
+                   typedStays(probe + L" %b.mp4");
         });
     // A date's pattern needs no selection: the day the line runs, here as %Y-%m-%d (midnight may come between).
     auto today = [] {
@@ -7575,6 +7583,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // "data") and its shell takes the name for the other item (5.4). Beside the test folder: made and removed through
     // "\\?\", and no later step reads its removal.
     const std::wstring ends = dir + L"-ends", endsNamed = L"\\\\?\\" + ends;
+    const std::wstring endsRefused =
+        std::wstring(L"Windows can't take a name that ends in a period or a blank") + kMadeElsewhere;
     // Names some Windows take for devices, and names like them (5.4): which ones it takes depends on the version.
     const std::vector<std::wstring> deviceLike = {L"CON", L"com1", L"AUX", L"NUL", L"PRN", L"LPT1", L"aux.log",
                                                   L"nul.txt", L"con.txt", L"CONx", L"COM0", L"LPT0"};
@@ -7658,7 +7668,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             bool both = exists(ends + L"\\report") && exists(endsNamed + L"\\report.");
             return deletesStarted_ == *deletesThen && both &&
-                   message() == L"Windows can't take a name that ends in a period or a blank";
+                   message() == endsRefused;
         });
     // Rename and Cut go through Windows too, which would act on "report", or fail halfway.
     add(L"...and so does a new name typed for it, with Enter (5.4)",
@@ -7671,7 +7681,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             bool both = exists(ends + L"\\report") && exists(endsNamed + L"\\report.");
             return both && !exists(ends + L"\\renamed") &&
-                   !list_.renaming() && message() == L"Windows can't take a name that ends in a period or a blank";
+                   !list_.renaming() && message() == endsRefused;
         });
     add(L"...and Ctrl+X on it cuts nothing (5.4)",
         [=, this] {
@@ -7682,7 +7692,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             bool cut = std::ranges::any_of(clipboardFiles(),
                                            [&](const std::wstring& f) { return f.find(ends + L"\\") != std::wstring::npos; });
-            return !cut && message() == L"Windows can't take a name that ends in a period or a blank";
+            return !cut && message() == endsRefused;
         });
     // A name Windows takes for a device (CON, com1; on older Windows COM0 too), which WSL or a checkout made on
     // Linux can give a file: Windows' shell has no item for it either. One item was handed on by its path, which the
@@ -7695,7 +7705,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return idle() && listed(L"CON") && listed(L"com1"); });
     auto deviceSaid = [this](const wchar_t* name) {
-        return message() == L"Windows can't take \"" + std::wstring(name) + L"\", a device's name";
+        return message() == L"Windows can't take \"" + std::wstring(name) + L"\", a device's name" + kMadeElsewhere;
     };
     add(L"Delete on a file named CON, a device's name to Windows, leaves it, and the status bar says why (5.4)",
         [=, this] {
@@ -8167,7 +8177,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTestType(L"!");
         },
         [=, this] {
-            return tells(L"The notes changed elsewhere: shown as they are now, without this change") &&
+            return tells(L"The notes changed elsewhere: shown as they are now; make your change again") &&
                    windowText(notes_) == L"tea pot, hot" && !modified() && notesFile() == "milk\ftea pot, hot";
         });
     add(L"...and a key typed then is saved two seconds later, and their file let go (5.12)",
@@ -8188,7 +8198,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTestType(L"!");
         },
         [=, this] {
-            return tells(L"Can't write the notes' file: the change is undone") && readOnly() && !modified() &&
+            return tells(L"Can't write the notes' file: the change is undone; check that its folder can be "
+                         L"written to") &&
+                   readOnly() && !modified() &&
                    windowText(notes_) == L"tea pot, hot!" && notesFile() == "milk\ftea pot, hot!";
         });
     add(L"...the focus coming back says so, and once it can be written, the focus lets them be changed again (5.12)",
@@ -8200,7 +8212,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(list_.hwnd());
             SetFocus(notes_);
         },
-        [=, this] { return *noteSeen == L"The notes' file can't be written: here it can only be read" && !readOnly(); });
+        [=, this] {
+            return *noteSeen == L"The notes' file can't be written: here it can only be read; check that its "
+                                L"folder can be written to" &&
+                   !readOnly();
+        });
     add(L"notes that another editor saved as UTF-16 can only be read, and the status bar says why (5.12)",
         [=, this] {
             writeFile(notesAt, odd);
@@ -8209,7 +8225,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == odd &&
-                   message() == L"The notes' file is not UTF-8 text: here it can only be read";
+                   message() == L"The notes' file is not UTF-8 text: here it can only be read; save it as UTF-8 to "
+                                L"change it";
         });
     add(L"Ctrl+S in notes that can only be read says why (5.12)",
         [=, this] {
@@ -8218,7 +8235,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *focusWas = GetFocus() == notes_;
             selfTestKey('S', true);
         },
-        [=] { return tells(L"The notes' file is not UTF-8 text: here it can only be read"); });
+        [=] {
+            return tells(L"The notes' file is not UTF-8 text: here it can only be read; save it as UTF-8 to change it");
+        });
     // The box changes a few characters as it takes them: U+2028 into a line end, a bell into a blank. Saved, the change
     // would be the file's.
     const std::string unkept = "milk\xE2\x80\xA8tea\x07";   // UTF-8 text all the same
@@ -8231,7 +8250,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return notesFile_ == INVALID_HANDLE_VALUE && readOnly() && notesFile() == unkept &&
-                   message() == L"The notes' file has characters the notes can't keep: here it can only be read";
+                   message() == L"The notes' file has characters the notes can't keep: here it can only be read; "
+                                L"fix it in another editor";
         });
     // With text in the note shown: on an empty last note "+" shows that one, and would make none either way.
     add(L"there \"+\" over the notes makes no new note, and says why (5.12)",
@@ -8240,7 +8260,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             chooseNote(1);
         },
         [=, this] {
-            return message() == L"The notes' file has characters the notes can't keep: here it can only be read" &&
+            return message() == L"The notes' file has characters the notes can't keep: here it can only be read; "
+                                L"fix it in another editor" &&
                    strip(1, 0);
         });
     auto heldThere = std::make_shared<bool>(false);   // the change took their file, as one to save
@@ -8318,7 +8339,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return *titleLeft == "b\fc" && !titleBox_ && windowText(notes_) == L"c" &&
-                   message() == L"The notes changed elsewhere: shown as they are now, without this change";
+                   message() == L"The notes changed elsewhere: shown as they are now; make your change again";
         });
     // Their strip once laid itself out again at each tab put in: reading 1000 notes held the window for 8 s (4.1).
     auto full = std::make_shared<bool>(false);   // 1000 notes took no new one
@@ -8338,7 +8359,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return *full && *held < 2000 && notesFile_ == INVALID_HANDLE_VALUE && readOnly() && strip(1000, 1) &&
-                   message() == L"The notes' file has characters the notes can't keep: here it can only be read";
+                   message() == L"The notes' file has characters the notes can't keep: here it can only be read; "
+                                L"fix it in another editor";
         });
     add(L"(one note again)", [=] { readAgain("milk"); },
         [=, this] { return !readOnly() && strip(1, 0) && windowText(notes_) == L"milk"; });
@@ -8682,7 +8704,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return deletesStarted_ == *blankDeletes && exists(L"\\\\?\\" + path(L"end ")) &&
-                   message() == L"Windows can't take a name that ends in a period or a blank";
+                   message() == endsRefused;
         });
     add(L"(remove them)",
         [=, this] {

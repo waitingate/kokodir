@@ -642,7 +642,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"7zr a %e.7z %N", dir, {L"a-1.txt", L"a-2.txt", L"a-3.txt"}), L"7zr a a-1.7z a-1.txt a-2.txt a-3.txt");
         CHECK_EQ(runs(L"tool %e.7z %n", dir, {L"a b.txt", L"c.mp4"}), L"tool \"a b.7z\" \"a b.txt\"|tool \"a b.7z\" c.mp4");
         CHECK_EQ(runs(L"tool %e.7z", dir, {L"-x.txt"}), L"tool .\\-x.7z");
-        CHECK_EQ(runs(L"tool %e.7z", dir, {}), L"error: %e needs a selected item");
+        CHECK_EQ(runs(L"tool %e.7z", dir, {}), L"error: %e needs a selected item: select one in the list first");
         CHECK_EQ(runs(L"tool %ex %e2"), L"tool %ex %e2");
         // A folder has no extension: its name stays whole in %b and %e ("v1.2"), as Send to keeps it in the zip's.
         Filled folder = fillCodes(L"tool %e %b", dir, {L"v1.2", L"a.txt"}, home, CP_ACP, nullptr, {true, false});
@@ -655,28 +655,34 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"tool %p", L"D:\\w\\-x", {}), L"tool .\\-x");
         CHECK_EQ(runs(L"tool %p", L"\\\\srv\\photos", {}), L"tool photos");
         CHECK_EQ(runs(L"tool %p.7z", L"E:\\", {}), L"tool E.7z");
-        CHECK_EQ(runs(L"tool %p", L"", {}), L"error: %p needs a folder shown");
-        CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}\\", {}), L"error: %p: \\\\?\\Volume{1}\\ has no name of its own");
+        CHECK_EQ(runs(L"tool %p", L"", {}), L"error: %p needs a folder shown: open one first");
+        CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}\\", {}),
+                 L"error: %p: \\\\?\\Volume{1}\\ has no name of its own; %d gives its path");
         CHECK_EQ(runs(L"tool %%p %d", L"\\\\?\\Volume{1}\\", {}), L"tool %p \\\\?\\Volume{1}\\");
+        CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}", {}),   // as a tab holds it, without the last backslash
+                 L"error: %p: \\\\?\\Volume{1} has no name of its own; %d gives its path");
+        // A letter outside ASCII ends a code, so a name can go on in Chinese: "%b\x5099\x4EFD" is "a" and the rest.
+        CHECK_EQ(runs(L"tool %b\x5099\x4EFD.7z", dir, {L"a.txt"}), L"tool a\x5099\x4EFD.7z");
         CHECK_EQ(runs(L"7zr a %d.7z %N", L"D:\\work\\photos", {L"a.jpg"}), L"7zr a D:\\work\\photos.7z a.jpg");
         // Quotes typed round a word stay one pair round it, the backslashes it ends in doubled; a value that ends in
         // a backslash takes the one typed after it.
         CHECK_EQ(runs(L"tool \"%d\" %d %d\\x \"\"", L"E:\\", {}), L"tool \"E:\\\\\" E:\\ E:\\x \"\"");
         // What can't be filled in: nothing selected, no folder, %F or %N inside a word, a code in the program's word,
         // quotes not round a whole word. The line is then as typed.
-        CHECK_EQ(runs(L"tool %d %f", dir, {}), L"error: %f needs a selected item");
-        CHECK_EQ(runs(L"tool %N", dir, {}), L"error: %N needs a selected item");
-        CHECK_EQ(runs(L"tool %d", L""), L"error: %d needs a folder shown");
+        CHECK_EQ(runs(L"tool %d %f", dir, {}), L"error: %f needs a selected item: select one in the list first");
+        CHECK_EQ(runs(L"tool %N", dir, {}), L"error: %N needs a selected item: select one in the list first");
+        CHECK_EQ(runs(L"tool %d", L""), L"error: %d needs a folder shown: open one first");
         CHECK_EQ(runs(L"tool 50%%", L"", {}), L"tool 50%");
         CHECK_EQ(runs(L"tool x%F"), L"error: %F stands alone, as a word of its own");
         CHECK_EQ(runs(L"tool \"%N\""), L"error: %N stands alone, as a word of its own");
-        CHECK_EQ(runs(L"%f"), L"error: The program can't come from a code");
-        CHECK_EQ(runs(L"%d\\tool.exe x"), L"error: The program can't come from a code");
+        CHECK_EQ(runs(L"%f"), L"error: The program can't come from a code: write its name");
+        CHECK_EQ(runs(L"%d\\tool.exe x"), L"error: The program can't come from a code: write its name");
         CHECK_EQ(runs(L"tool /D:\"%d\""), L"error: In a line with codes, quotes go round a whole word");
         CHECK_EQ(runs(L"tool \"a\\\" %d\""), L"error: In a line with codes, quotes go round a whole word");
         CHECK_EQ(runs(L"tool %d \"open"), L"error: In a line with codes, quotes go round a whole word");
         // No name Windows makes has a quote, but a server could send one: the word it is in would end there.
-        CHECK_EQ(runs(L"tool %n", dir, {L"a\" --x \"b"}), L"error: A quote in a\" --x \"b would end the word it is in");
+        CHECK_EQ(runs(L"tool %n", dir, {L"a\" --x \"b"}),
+                 L"error: A quote in a\" --x \"b would end the word it is in: rename it first");
         Filled wrong = fillCodes(L"tool x%F", dir, three, home);
         CHECK(!wrong.used && wrong.runs == std::vector<std::wstring>{L"tool x%F"});
         // How plain the values are that went in: the least of them counts.
@@ -731,7 +737,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(dated(L"tool %{}"), L"error: %{" + takes);
         CHECK_EQ(dated(L"tool %{%Y"), L"error: %{ has no } to end it");
         CHECK_EQ(dated(L"tool %{"), L"error: %{ has no } to end it");
-        CHECK_EQ(dated(L"%{%Y}.exe x"), L"error: The program can't come from a code");
+        CHECK_EQ(dated(L"%{%Y}.exe x"), L"error: The program can't come from a code: write its name");
         // A word that names a whole drive, share or home folder, from where a value in it starts.
         auto whole = [&](const wchar_t* line, const wchar_t* in, std::vector<std::wstring> names = {}, UINT cp = CP_ACP) {
             return fillCodes(line, in, names, home, cp).whole;
@@ -749,7 +755,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(whole(L"format %n:", L"D:\\w", {L"\uFF25"}, 1252), L"E:\\");
         // A name with a character that an older program would get as a plain sign is not given to one.
         CHECK_EQ(fillCodes(L"tool %n", L"D:\\w", {L"a\uFF02b"}, home, 1252).error,
-                 L"An older program would get a character of a\uFF02b as another");
+                 L"An older program would get a character of a\uFF02b as another: rename it first");
         CHECK(fillCodes(L"tool %n", L"D:\\w", {L"a\uFF02b", L"\u5831"}, home, 950).error.empty());
         // A run for each of many items; and %F of more than Windows takes.
         CHECK(fillCodes(L"tool %f", dir, std::vector<std::wstring>(20, L"x"), home).runs.size() == 20);
@@ -761,7 +767,7 @@ int main(int argc, char** argv) {
         // "%%{...}" with a blank in it ends its kept text at the blank, as a date's pattern can have none: what follows
         // is read for codes, in the whole line and in its word alike.
         CHECK_EQ(runs(L"tool %%{%d x}", L"D:\\w", {}), L"tool %{D:\\w x}");
-        CHECK_EQ(runs(L"tool %%{%d x}", L"", {}), L"error: %d needs a folder shown");
+        CHECK_EQ(runs(L"tool %%{%d x}", L"", {}), L"error: %d needs a folder shown: open one first");
 
         // Which programs read their arguments as commands, and how much of a value they take.
         CHECK(shellOf(L"C:\\Windows\\System32\\cmd.exe") == 1 && shellOf(L"CMD") == 1 && shellOf(L"pwsh.EXE") == 1 &&

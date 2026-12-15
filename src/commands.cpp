@@ -53,7 +53,7 @@ void App::goToTyped(bool notes) {
     // A command ("cmd", a web address...), run in the folder shown: a dead tab folder would hold up its start.
     // On This PC a relative place has no folder (Windows would open its own start folder in Explorer).
     if (relative && tab().path.empty()) {
-        warn(L"Can't find \"" + text + L"\"");
+        warn(L"Can't find \"" + text + L"\": open a folder first");
         return stop();   // left selected, like a bad path, so it can be corrected (5.3)
     }
     // Its codes filled in with the list's selection (5.12): what is shown is what they take. A folder's name has no
@@ -214,9 +214,11 @@ bool App::mayRun(bool file, const std::wstring& what, const std::wstring& whole,
     if (what.size() > 500 || hasUnseen(what)) {
         bool cut = what.size() > 500;
         if (notes)
-            warn(cut ? L"Too long to run from the notes" : L"A character in it does not show: not run from the notes");
+            warn(cut ? L"Too long to run from the notes: keep it under 500 characters"
+                     : L"A character in it does not show: not run from the notes; delete it");
         else
-            warn(cut ? L"Too long to show in the question: not run" : L"A character in it does not show: not run");
+            warn(cut ? L"Too long to show in the question: not run; keep it under 500 characters"
+                     : L"A character in it does not show: not run; delete it");
         return false;
     }
     bool many = runs > kManyAtOnce;

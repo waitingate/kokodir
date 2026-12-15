@@ -58,6 +58,7 @@ const wchar_t kKeys[] =
     L"  The folder shown: %d its path, %p its name\n"
     L"  Date and time: %{%Y-%m-%d_%H%M}\n"
     L"  Example: 7zr a %e.7z %N  (your tools go in qoqdir-tools)\n"
+    L"  More: right-click the notes, Commands and codes\n"
     L"\n"
     L"Command line\n"
     L"  Open folders in tabs: qoqdir -t=\"D:\\logs\" -t=\"D:\\My Files\"\n"
@@ -164,6 +165,33 @@ bool printHelp(std::wstring text) {
 }  // namespace
 
 void showKeys(HWND owner) { helpBox(owner, kKeys, MB_ICONINFORMATION); }
+
+void showCommands(HWND owner) {
+    // The notes' Commands and codes: enough to write a first line without the guide, which comes with the zip.
+    helpBox(owner,
+            L"Run a line: click on it in the notes and press Ctrl+Enter, or type it in the address bar and press "
+            L"Enter. It runs in the folder shown. From the notes, Qoqdir shows the line and asks first, unless you chose "
+            L"not to be asked.\n"
+            L"\n"
+            L"Codes in a line are filled in from the files selected in the list:\n"
+            L"  %n  each file's name: the line runs once for each file\n"
+            L"  %f  each file's full path, once for each\n"
+            L"  %b  each name without its extension, once for each\n"
+            L"  %N  all the names, in one run\n"
+            L"  %F  all the full paths, in one run\n"
+            L"  %e  the first file's name without its extension\n"
+            L"  %d  the folder shown, %p its name\n"
+            L"  %{%Y-%m-%d}  the date (%H %M %S for the time)\n"
+            L"  %%  a percent sign\n"
+            L"\n"
+            L"Examples:\n"
+            L"  7zr a %e.7z %N  puts all selected files in one archive\n"
+            L"  ffmpeg -i %n %b.mp3  saves the sound of each selected video as an MP3\n"
+            L"\n"
+            L"Programs of your own go in a folder called qoqdir-tools next to qoqdir.exe. More examples: "
+            L"docs\\COMMANDS.md, which comes with Qoqdir.",
+            MB_ICONINFORMATION);
+}
 
 // ---------------------------------------------------------------- start
 

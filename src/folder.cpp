@@ -578,11 +578,15 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     if (!any) return f;   // as typed
     std::wstring name = std::wstring(L"%") + first;
     if (!f.error.empty()) return f;
-    // The folder shown's name, for %p: a drive's letter for its top folder; none for a volume shown as \\?\Volume{...}\.
-    std::wstring folderName = isDriveRoot(dir) ? dir.substr(0, 1) : leafName(dir);
-    if (first && dir.empty()) f.error = name + L" needs a folder shown";
-    else if (selected && names.empty()) f.error = std::wstring(L"%") + selected + L" needs a selected item";
-    else if (named && folderName.empty()) f.error = L"%p: " + dir + L" has no name of its own";
+    // The folder shown's name, for %p: a drive's letter for its top folder; none for a volume shown as \\?\Volume{...}\,
+    // which a tab holds without its last backslash.
+    std::wstring folderName = isDriveRoot(dir)                                    ? dir.substr(0, 1)
+                              : isVerbatim(dir) && verbatimRoot(dir) == dir.npos ? L""
+                                                                                  : leafName(dir);
+    if (first && dir.empty()) f.error = name + L" needs a folder shown: open one first";
+    else if (selected && names.empty())
+        f.error = std::wstring(L"%") + selected + L" needs a selected item: select one in the list first";
+    else if (named && folderName.empty()) f.error = L"%p: " + dir + L" has no name of its own; %d gives its path";
     if (!f.error.empty()) return f;
     // The folder shown as a code gives its path, or its name (photos.7z inside photos: 7zr a %p.7z %N; a share's own
     // name for \\server\share; a drive's letter for its top folder, whose name as shown, "USB (E:)", has a ":" that no
@@ -607,9 +611,9 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     auto check = [&](const std::wstring& v) {
         f.plain = std::min(f.plain, plainness(v));
         if (f.error.empty() && v.find(L'"') != v.npos)
-            f.error = L"A quote in " + v.substr(0, 60) + L" would end the word it is in";
+            f.error = L"A quote in " + v.substr(0, 60) + L" would end the word it is in: rename it first";
         if (f.error.empty() && !std::all_of(v.begin(), v.end(), [&](wchar_t c) { return fitsCodePage(c, codePage); }))
-            f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another";
+            f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another: rename it first";
     };
     f.runs.assign(each ? names.size() : 1, L"");
     for (size_t i = 0; i < f.runs.size() && f.error.empty(); ++i) {
@@ -634,7 +638,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 // The program, as typed: never a code's to name.
                 for (size_t k = 0; k < inside.size(); ++k)
                     if (wchar_t code = codeAt(inside, k)) {
-                        if (code != L'%') f.error = L"The program can't come from a code";
+                        if (code != L'%') f.error = L"The program can't come from a code: write its name";
                         k += codeSize(inside, k);
                     }
                 word = inside;
@@ -685,7 +689,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         if (out.size() > 32000)   // Windows' limit is 32,767: the code that made it so, if one did, and the way round it
             f.error = all ? L"Too long for Windows: %" + std::wstring(1, all) +
                                 L" has too many items; select their folder instead"
-                          : L"Too long for Windows";
+                          : L"Too long for Windows: select fewer items";
     }
     if (!f.error.empty()) f.runs = {typed};
     f.used = f.error.empty();

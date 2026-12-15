@@ -169,7 +169,8 @@ Programs you want to carry along with Qoqdir, like `7zr.exe`, go in a
 Linux file managers like Thunar and Nemo use.
 
 [Running your own tools](docs/COMMANDS.md) explains it all, with examples to
-copy for 7-Zip, zip files, ffmpeg, ImageMagick and more.
+copy for 7-Zip, zip files, ffmpeg, ImageMagick and more. Inside Qoqdir,
+right-click the notes and choose Commands and codes for a short version.
 
 ## Keys
 

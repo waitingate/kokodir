@@ -88,6 +88,7 @@ struct FolderMade {   // New folder's reply from its worker (newFolder)
 };
 
 void showKeys(HWND owner);   // F1's help box: the main keys (main.cpp; qoqdir --help shows the command line)
+void showCommands(HWND owner);   // the notes' Commands and codes: how to run a line on the selected files
 
 inline std::wstring windowText(HWND h) {
     std::wstring s(size_t(GetWindowTextLengthW(h)) + 1, L'\0');

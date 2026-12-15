@@ -19,6 +19,8 @@ constexpr COLORREF kContent = RGB(255, 255, 255);   // the list, the tree and th
 
 // More files opened at once, or a line run more times, than this asks first, as Explorer asks before it opens more.
 constexpr size_t kManyAtOnce = 15;
+// What to do about a name Windows can't take (5.4): WSL or a Linux PC can give a file one.
+constexpr wchar_t kMadeElsewhere[] = L"; rename it where it was made (WSL, Linux)";
 
 bool highContrastOn();
 void focusEdit(HWND edit);   // with its text selected, ready to be typed over or corrected

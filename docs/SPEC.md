@@ -37,9 +37,9 @@ Priorities, in order:
 - Tests never touch the desktop: no global keystrokes or mouse input, no taking
   the focus, no dialogs, no sounds. They drive the app from inside its own
   process, and never close windows or delete files they didn't create. The one
-  exception is the command-line checks' two message boxes (the help box and
-  `-x`'s, 7.3), which only a box can show: each comes up with Windows' sound and
-  is closed at once.
+  exception is the command-line checks' message boxes (the help boxes: with no
+  terminal, F1's and the notes' Commands and codes; and `-x`'s, 7.3), which
+  only a box can show: each comes up with Windows' sound and is closed at once.
 - Run every check (8) before calling a change done. For a bug, first add a test
   that fails, then fix it.
 
@@ -176,7 +176,8 @@ What the user sees. Each rule must hold in every situation.
 - No message boxes of our own for errors: errors go to the status bar with a
   short beep. The only dialogs are Windows' own for file operations the user
   started (progress, overwrite questions, confirming a permanent delete,
-  Properties, Open With), the help (F1's keys and the command line's), and
+  Properties, Open With), the help (F1's keys, the command line's, and
+  Commands and codes on the notes' menu), and
   these questions: before closing a window with four or more tabs (5.7), before
   opening many files (5.4), before a line of the notes runs a command or opens
   a file, and before any line runs more than 15 times or works on a whole drive
@@ -265,6 +266,11 @@ fine):
 ### 4.9 Quiet
 - It beeps only for user errors (a bad path, an impossible action), and never
   in the self-test.
+- A message that turns a command or a notes change down says what to do
+  instead, after its reason: "%f needs a selected item: select one in the
+  list first", "Not run: cmd and WSL can't start in a network folder; open it
+  through a drive letter". Where this document quotes one, it gives the
+  reason.
 - Background work started from Qoqdir (copies, Properties windows, saving the
   tabs, a delete, a new window, a terminal or command being started) may finish
   after the main window closes. Closing the window doesn't kill it.
@@ -539,7 +545,8 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 - A device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`, `LPT1`; on older Windows
   `COM0`), which WSL or a Linux checkout can give a file, has no shell item
   either. The same commands do nothing with it, alone or with other items, and
-  say `Windows can't take "CON", a device's name`. The shell says which names
+  say `Windows can't take "CON", a device's name; rename it where it was made
+  (WSL, Linux)`. The shell says which names
   those are, asked once per name in the root of Windows' own drive (not the
   folder shown, whose server may not answer).
 - Clicking a column header sorts by it; clicking again reverses. Name and Type
@@ -899,7 +906,8 @@ qoqdir [options] [folder ...]
   when it does something the first can't (Ctrl+F filters from anywhere).
   Explorer's other keys work but aren't listed, nor are Enter and Ctrl+C. No
   tab stops. Then the codes of a command (5.12) in a few lines, with one
-  example and where a user's own tools go. It ends with the command line by
+  example, where a user's own tools go and where more is (the notes' Commands
+  and codes). It ends with the command line by
   example and "More detail: type qoqdir --help in a terminal".
 - When the first folder shows, the status bar says "F1 shows the keys", unless
   it has something else to say; a folder that fails to open says why instead.
@@ -1145,7 +1153,7 @@ is on a monitor.
   change since the notes were read or saved takes the file only if it still
   holds what was read or saved. If another window saved there since, the
   change is undone at once and the notes show as saved there ("The notes
-  changed elsewhere: shown as they are now, without this change"). A change
+  changed elsewhere: shown as they are now; make your change again"). A change
   is undone the same way while another window or program holds the file ("The
   notes are being changed elsewhere: try again in a moment"), when the file
   can't be opened to write ("Can't write the notes' file: the change is
@@ -1162,7 +1170,10 @@ is on a monitor.
 - In the notes, the keys and the right-click menu are a normal edit box's
   (Undo, Cut, Copy, Paste, Delete, Select All). The menu then has Run this line
   (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to A,
-  grayed out while it's empty or read-only; and Change note title. A sort takes
+  grayed out while it's empty or read-only; Change note title; and Commands
+  and codes, a box that says how to run a line, what each code gives, two
+  examples and where one's own tools go, as a user who never saw the guide
+  needs it (the window's only other box of its own is F1's). A sort takes
   the lines the selection touches, whole (not a line it only reaches the start
   of), or all of the note's lines, and orders them as Explorer orders file names
   (`item2` before `item10`, ignoring case); blank lines last either way; equal
@@ -2047,6 +2058,7 @@ Write down what goes wrong, with the step:
     empty note and in a second window; on a few lines picked with the mouse,
     each sorts them and Ctrl+Z undoes it. Change note title opens the box over
     the tab, and typing a title there and pressing Enter shows it on the tab.
+    Commands and codes opens its box, which the command-line checks open too.
 17. The tabs in the title bar (Windows 11, 5.1): a drag on the row's empty part
     moves the window, a double-click maximizes and restores it, a right-click
     gives the window menu, the top edge and corners resize it. The caption
