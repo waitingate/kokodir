@@ -934,6 +934,11 @@ int main(int argc, char** argv) {
               whole(L"tool E:\\ %d", L"D:\\w").empty() && whole(L"tool %N", L"C:\\", {L"Users"}).empty());
         // ...also as an older program gets the word: under the western code page a full-width E is E there.
         CHECK_EQ(whole(L"format %n:", L"D:\\w", {L"\uFF25"}, 1252), L"E:\\");
+        // ...and as written, %F's items too: a home folder named with a letter the code page has no own for (Ł, which
+        // an older program gets as L) is all of it either way.
+        for (const wchar_t* line : {L"tool %f", L"tool %F"})
+            CHECK_EQ(fillCodes(line, L"C:\\Users", {L"\u0141"}, L"C:\\Users\\\u0141", 1252).whole,
+                     L"C:\\Users\\\u0141");
         // A name with a character that an older program would get as a plain sign is not given to one.
         CHECK_EQ(fillCodes(L"tool %n", L"D:\\w", {L"a\uFF02b"}, home, 1252).error,
                  L"An older program would get a character of a\uFF02b as another: rename it first");
@@ -1073,13 +1078,13 @@ int main(int argc, char** argv) {
         CHECK(readFile(log).find("Exception 0xC000001D") != std::string::npos);
         DeleteFileW(log.c_str());
         CHECK(runSelf(L"--bad-index", dir) == 3);
+        line = readFile(log);
+        CHECK(line.find("Assertion") != std::string::npos && line.find('\n') == line.size() - 1);   // one line, as all
         // A stack buffer written past its end stops it before its return address is used, as the runtime's guard
         // check stops it: with a trap (MinGW's, 0xC000001D), Windows' own stop (0xC0000409) or abort and the log (3);
         // never the fault of a return to what was written there (0xC0000005).
         DWORD smashed = DWORD(runSelf(L"--smash", dir));
         CHECK(smashed == 0xC000001D || smashed == 0xC0000409 || smashed == 3);
-        line = readFile(log);
-        CHECK(line.find("Assertion") != std::string::npos && line.find('\n') == line.size() - 1);   // one line, as all
         // The program this one was started from is named (main.cpp sends PowerShell, and only PowerShell, an Enter).
         CHECK(runSelf(L"--parent", dir) == 0);
         DeleteFileW(log.c_str());

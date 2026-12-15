@@ -820,7 +820,8 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     std::wstring v = value(inside[1], k);
                     if (number(v)) v = L".\\" + v;
                     check(v);
-                    if (f.whole.empty()) f.whole = wholeOf(inCodePage(v, codePage), home);
+                    for (const std::wstring& w : {inCodePage(v, codePage), v})   // as an older program gets it too
+                        if (f.whole.empty()) f.whole = wholeOf(w, home);
                     (out += L" ") += v.find_first_of(kBlanks) != v.npos ? quoted(v) : v;
                 }
                 continue;
