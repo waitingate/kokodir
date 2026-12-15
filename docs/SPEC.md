@@ -221,7 +221,7 @@ What the user sees. Each rule must hold in every situation.
   selected with its name box open, if the list stayed on its folder while it
   was made (as after a delete). The box waits until the folder is made and read
   (a slow share), and only opens if the user hasn't started typing in another
-  box in the meantime.
+  box in the meantime (a rename, a note's title), and no question is up.
 - Something in the list always has the keyboard focus, so the arrow keys work
   at once.
 - Switching tabs brings back each tab's selection, focus and scroll position;
@@ -1215,7 +1215,11 @@ is on a monitor.
   only if it still holds what this window last read or saved; if another
   window saved there meanwhile, that stays ("The notes' file changed
   elsewhere: not saved over it"). A save that still fails says "Can't save the
-  notes". A write Windows reports as shorter than asked is a failed save. A
+  notes" (Ctrl+S says it again). On this PC's own drives it is tried again
+  every 5 s, quietly, and "Notes saved" says when it is done; on a share,
+  where each try could wait for Windows' timeout, the next change, Ctrl+S or
+  the close tries again. A write Windows reports as shorter than asked is a
+  failed save. A
   file of 2 GB or more can't be read. A lone half of a surrogate pair, which
   UTF-8 can't hold, is saved as "?". Ctrl+S in the notes saves at once,
   says "Notes saved", and doesn't save tabs (5.7). A window closed while its
@@ -1242,7 +1246,8 @@ is on a monitor.
   it), so no other window writes it meanwhile, and then lets it go. A window
   reads the file again when it comes to the front, once more 2.5 s later, when
   its notes get the focus and after a save, except while a change of its own
-  waits to be saved; the caret and the view stay where they were. The first
+  waits to be saved; the caret and the view stay where they were, each note's
+  while the number of notes is the same. The first
   change since the notes were read or saved takes the file only if it still
   holds what was read or saved. If another window saved there since, the
   change is undone at once and the notes show as saved there ("The notes

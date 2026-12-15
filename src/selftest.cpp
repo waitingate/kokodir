@@ -1261,6 +1261,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                               L", back to " + std::to_wstring(notesHeight_);
             return std::abs(lift->second - limit) <= 1 && std::abs(notesHeight_ - lift->first) <= 1 && !dragging_;
         });
+    auto lowest = std::make_shared<int>(0);
+    add(L"the notes keep 60 pixels under their strip, however low they are set (5.12)",
+        [=, this] {
+            int was = notesHeight_;
+            notesHeight_ = 0;
+            layout();
+            RECT box = rectOf(notes_);
+            *lowest = int(box.bottom - box.top);
+            notesHeight_ = was;
+            layout();
+        },
+        [=, this] {
+            selfTest_->note = std::to_wstring(*lowest) + L" px";
+            return *lowest >= scale(60, dpi_);
+        });
     auto early = std::make_shared<bool>(false);   // the file was written while the typing had not rested yet
     add(L"text typed in the notes is saved to their file by itself, two seconds after the last key (5.12)",
         [=, this] {
@@ -1681,6 +1696,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             endNoteTitle(true, false);                         // as the box losing the focus then ends it
         },
         [=, this] { return !titleBox_ && lastFocus_ == notes_ && notesFile() == "title: Away\r\ntitle: tea"; });
+    add(L"a title being typed as the window goes to a screen of another scale is kept, its box going with the old font "
+        L"(5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Scaled");
+            RECT r{};
+            GetWindowRect(wnd_, &r);
+            SendMessageW(wnd_, WM_DPICHANGED, MAKEWPARAM(dpi_, dpi_), reinterpret_cast<LPARAM>(&r));
+        },
+        [=, this] { return !titleBox_ && label(0) == L"Scaled" && notesFile() == "title: Scaled\r\ntitle: tea"; });
     // The file is read through the notes' box at the next start: a character the box changes (U+2028 into a line end,
     // a bell into a blank), kept in a title, would leave the notes there only to read.
     add(L"a title with characters the notes' box changes is kept as that box keeps them, and the notes read again stay "
@@ -3392,6 +3417,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(list_.hwnd());
         },
         [=, this] { return !list_.renaming() && GetFocus() == list_.hwnd(); });
+    add(L"...nor while a note's title is typed: the keys stay in its box (4.6, 5.12)",
+        [=, this] {
+            ViewState v = ViewState::selecting(L"file1.txt");
+            v.rename = true;
+            refresh(v);
+            openTitleBox();
+        },
+        [=, this] { return idle() && !list_.renaming() && titleBox_ && GetFocus() == titleBox_; });
+    add(L"(that box closed with Esc, the list given the focus)",
+        [=, this] {
+            selfTestKey(VK_ESCAPE);
+            SetFocus(list_.hwnd());
+        },
+        [=, this] { return !titleBox_ && !list_.renaming() && GetFocus() == list_.hwnd(); });
     // Enter on many folders: a background tab each (5.4), the tab bar filled and drawn once for them all. Filled
     // again for each tab, it held the window for minutes with a few hundred, and drawn after each, for seconds. The
     // folders are beside the test folder, not in it: Windows tells of their removal late, and told to the watch of a
@@ -8514,6 +8553,61 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=, this] { return notesFile() == "kept" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0); });
+    // A save that fails while the file is held elsewhere for a moment (a backup program, another editor) is tried again
+    // by itself: the change typed is not left to wait for the next key.
+    add(L"notes that couldn't be saved are saved a little later by themselves, once their file can be written (5.12)",
+        [=, this] {
+            unwritable();
+            HANDLE busy = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                      OPEN_EXISTING, 0, nullptr);
+            SetWindowTextW(notes_, L"retried");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+            if (busy != INVALID_HANDLE_VALUE) CloseHandle(busy);   // let go, and nothing typed after
+        },
+        [=, this] {
+            return notesFile() == "retried" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0) && message() == L"Notes saved";
+        }, 15000);
+    auto busyNotes = std::make_shared<HANDLE>(INVALID_HANDLE_VALUE);
+    add(L"...and Ctrl+S while they still can't be saved says so again, the status bar having shown another message "
+        L"since (5.12)",
+        [=, this] {
+            unwritable();
+            *busyNotes = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                     OPEN_EXISTING, 0, nullptr);
+            SetWindowTextW(notes_, L"again");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();          // fails, and says so
+            setMessage(L"");      // another folder shown since
+            SetFocus(notes_);
+            selfTestKey('S', true);
+        },
+        [=, this] { return message() == L"Can't save the notes"; });
+    add(L"(the file let go, the notes saved)",
+        [=, this] {
+            CloseHandle(std::exchange(*busyNotes, INVALID_HANDLE_VALUE));
+            saveNotes();
+        },
+        [=, this] { return notesFile() == "again" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0); });
+    add(L"...and a change typed after a failed save says so when its own save fails (5.12)",
+        [=, this] {
+            unwritable();
+            *busyNotes = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                     OPEN_EXISTING, 0, nullptr);
+            SetWindowTextW(notes_, L"first");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();          // fails, says so, and is to be tried again
+            setMessage(L"");      // another folder shown since
+            SetFocus(notes_);
+            selfTestType(L"x");   // a change, saved two seconds later
+        },
+        [=, this] { return message() == L"Can't save the notes"; }, 8000);
+    add(L"(that file let go too, the notes saved)",
+        [=, this] {
+            CloseHandle(std::exchange(*busyNotes, INVALID_HANDLE_VALUE));
+            saveNotes();
+        },
+        [=, this] { return !SendMessageW(notes_, EM_GETMODIFY, 0, 0) && notesFile() == toUtf8(windowText(notes_)); });
     add(L"...but not over what another window saved there meanwhile: that stays, and the status bar says so (5.12)",
         [=, this] {
             unwritable("other window");
@@ -8559,6 +8653,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=] { return notesFile().empty(); });
+    // Read again after another window saved them, the notes keep each one's place while their number is the same.
+    add(L"the notes read again after another window's save keep where each other note's caret was (5.12)",
+        [=, this] {
+            writeFile(notesAt, "first note\r\n\fsecond note\r\n");
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);   // which reads them again
+            chooseNote(1);
+            notePages_[0].from = notePages_[0].to = 3;   // the first one's caret, kept while the second is shown
+            writeFile(notesAt, "first note, changed\r\n\fsecond note\r\n");
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+        },
+        [=, this] {
+            return notePages_.size() == 2 && notePages_[0].text.starts_with(L"first note, changed") &&
+                   notePages_[0].from == 3 && notePages_[0].to == 3;
+        });
+    add(L"(the notes empty again)",
+        [=, this] {
+            writeFile(notesAt, "");
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+        },
+        [=, this] { return notePages_.size() == 1 && windowText(notes_).empty(); });
     // A day's work, checked on disk: files copied and moved between tabs keep their bytes and the time they were last
     // written, a rename keeps them too, and Delete puts the file in the Recycle Bin, as Windows' own record there says.
     // The names are in other scripts, one with an emoji (two UTF-16 units). Pastes are guarded as the first one is: a

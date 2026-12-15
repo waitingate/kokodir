@@ -110,13 +110,19 @@ bool App::readNotes(bool again) {
         if (c == L'\n') crLf += L'\r';
         crLf += c;
     }
-    notePages_.clear();
+    std::vector<Note> was = std::exchange(notePages_, {});
     for (std::wstring& note : splitNotes(crLf))   // the title taken off first: a braced list runs in order
         notePages_.push_back({takeTitle(note), std::move(note)});
     if (notePages_.size() > size_t(kMaxNotes)) {   // the page breaks past the last are none the notes can keep
         notePages_.erase(notePages_.begin() + kMaxNotes, notePages_.end());
         notesKept_ = false;
     }
+    if (was.size() == notePages_.size())   // the same notes, changed elsewhere: each keeps its place (5.12)
+        for (size_t i = 0; i < was.size(); ++i) {
+            notePages_[i].from = was[i].from;
+            notePages_[i].to = was[i].to;
+            notePages_[i].top = was[i].top;
+        }
     notePage_ = std::min(notePage_, int(notePages_.size()) - 1);
     SetWindowTextW(notes_, notePages_[size_t(notePage_)].text.c_str());
     SendMessageW(notes_, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&sel));
@@ -219,10 +225,10 @@ void App::sortNotes(bool descending) {
 }
 
 // Two seconds after the last change (kNotesTimer), at once after a change that couldn't hold their file (EN_CHANGE),
-// and when the window goes (5.12). The file is held to write them and let go once they are as it holds them, for any
-// window to change them then. A change that can't hold it is undone: the notes show as the file holds them, and the
-// status bar says why. Whether they are as their file holds them.
-bool App::saveNotes() {
+// every 5 s while one can't be written, and when the window goes (5.12). The file is held to write them and let go once
+// they are as it holds them, for any window to change them then. A change that can't hold it is undone: the notes show
+// as the file holds them, and the status bar says why. Whether they are as their file holds them.
+bool App::saveNotes(bool quiet) {
     KillTimer(wnd_, kNotesTimer);
     bool changed = SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !notesReadOnly();
     if (const wchar_t* why = changed ? holdNotes() : nullptr) {
@@ -231,13 +237,21 @@ bool App::saveNotes() {
         warn(why);
         return false;
     }
-    if (changed && !writeNotes()) return false;   // the file stays held: the change waits to be saved
+    if (changed && !writeNotes(quiet)) {   // the file stays held: the change waits to be saved
+        // Tried again by itself on this PC's own drives. On a share that stopped answering each try would hold the
+        // window for Windows' timeout: there the next change, Ctrl+S or the close tries again.
+        if (saveFailed_ && onLocalDrive(notesPath_)) {
+            SetTimer(wnd_, kNotesTimer, 5000, nullptr);
+            retrying_ = true;
+        }
+        return false;
+    }
     if (notesFile_ != INVALID_HANDLE_VALUE) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
     return true;
 }
 
-// The notes to their held file. Whether they could be written.
-bool App::writeNotes() {
+// The notes to their held file. Whether they could be written. `quiet`: a failure again is not said again.
+bool App::writeNotes(bool quiet) {
     std::string bytes = toUtf8(pairedOnly(notesText()));
     auto write = [&] {
         DWORD n = 0;
@@ -260,9 +274,14 @@ bool App::writeNotes() {
     if (saved) {
         notesRead_ = std::move(bytes);   // what the file holds now
         SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
-        lossTold_ = false;
+        lossTold_ = retrying_ = false;
+        if (std::exchange(saveFailed_, false)) setMessage(L"Notes saved");   // the failure the status bar told is over
+    } else if (changed) {
+        saveFailed_ = false;   // not tried again by itself: what the file holds now is another window's
+        warn(L"The notes' file changed elsewhere: not saved over it");
     } else {
-        warn(changed ? L"The notes' file changed elsewhere: not saved over it" : L"Can't save the notes");
+        saveFailed_ = true;
+        if (!quiet) warn(L"Can't save the notes");
     }
     return saved;
 }

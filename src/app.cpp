@@ -463,9 +463,9 @@ void App::layout() {
     if (dragging_ == kTreeSplitter) treeWidth_ = unscale(treeW, dpi_);
     int bodyH = h - statusH - y;
     int listX = treeShown_ ? treeW + splitW : 0;   // the list takes a hidden tree's place
-    // The notes' height, their strip's with it, is theirs to keep: 60 at least under the strip, as long as the tree
-    // above has 100 left (5.12).
-    int least = scale(60, dpi_) + tabHeight_, most = std::max(least, bodyH - scale(100, dpi_));
+    // The notes' height, their strip's and the line's above it with it, is theirs to keep: 60 at least under the strip,
+    // as long as the tree above has 100 left (5.12).
+    int least = scale(60, dpi_) + tabHeight_ + splitW, most = std::max(least, bodyH - scale(100, dpi_));
     int notesH = notesVisible() ? std::clamp(scale(notesHeight_, dpi_), least, most) : 0;
     if (dragging_ == kNotesSplitter) notesHeight_ = unscale(notesH, dpi_);
     place(tree_.hwnd(), 0, y, treeW, bodyH - notesH);
@@ -612,6 +612,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         std::vector<int> widths = list_.columnWidths();
         for (int& cw : widths) cw = MulDiv(cw, int(newDpi), int(dpi_));
         dpi_ = newDpi;
+        endNoteTitle(true, true);   // a title being typed is kept: its box has the font that goes now
         applyFont();
         list_.setColumnWidths(widths);
         const RECT* r = reinterpret_cast<RECT*>(lp);
@@ -674,6 +675,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             if (SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !notesReadOnly() && holdNotes())
                 PostMessageW(wnd_, WM_TIMER, kNotesTimer, 0);
             else SetTimer(wnd_, kNotesTimer, 2000, nullptr);
+            retrying_ = false;   // a save of a new change that fails says so
             // Their name shows only while they are empty: all repainted when they empty or fill, as the filter box is.
             if (bool empty = GetWindowTextLengthW(notes_) == 0; std::exchange(notesEmpty_, empty) != empty)
                 InvalidateRect(notes_, nullptr, TRUE);
@@ -1024,18 +1026,19 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         list_.dropRename();
         // A note's title being typed is kept, as when the focus goes elsewhere (5.12), and saved with the notes below.
         endNoteTitle(true, false);
+        // Notes that can't be saved would go with the window: it stays, once, and says so (5.12). Asked before the
+        // tabs are, so that a Yes to saving those is not asked for, and done, again at the next close.
+        saveNotes();
+        if (notesFile_ != INVALID_HANDLE_VALUE && SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !std::exchange(lossTold_, true)) {
+            setMessage(L"Can't save the notes: closing again loses what was typed in them");
+            return 0;
+        }
         if (tabs_.size() >= 4 && !selfTest_) {
             asking_ = true;
             int answer = MessageBoxW(wnd_, L"Save these tabs in Bookmarks\\Tabs before closing?", kAppName,
                                      MB_YESNOCANCEL | MB_ICONQUESTION);
             asking_ = false;
             if (!closeWith(answer)) return 0;
-        }
-        // Notes that can't be saved would go with the window: it stays, once, and says so (5.12).
-        saveNotes();
-        if (notesFile_ != INVALID_HANDLE_VALUE && SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !std::exchange(lossTold_, true)) {
-            setMessage(L"Can't save the notes: closing again loses what was typed in them");
-            return 0;
         }
         saveSettings();
         // The notes' file, still held after a save that failed, is let go before the window is: a copy still running
@@ -1107,7 +1110,7 @@ void App::onTimer(UINT_PTR id) {
         bookmarksWatch_ = FolderWatch(wnd_, WM_APP_BOOKMARKS, tree_.bookmarks());
         SHAutoComplete(address_, SHACF_FILESYS_DIRS);
     } else if (id == kNotesTimer) {   // the notes to their file, and then from it, as another window may have saved it
-        if (saveNotes() && notes_) followNotes(false);
+        if (saveNotes(std::exchange(retrying_, false)) && notes_) followNotes(false);   // a retry says nothing new
     }
 }
 
@@ -1764,9 +1767,12 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     if (view.top >= 0) list_.scrollToRow(view.top);   // a refresh keeps the scroll position (4.5)...
     if (view.top < 0 || requested) list_.ensureVisible(row);   // ...but what the user just made or renamed shows
     // A rename the read made wait (a slow share) opens unless the user went on to type in a box meanwhile, a rename box
-    // of their own among them: what they typed there would go into the name, and their Enter rename the item.
+    // of their own or a note's title among them, or a question is up: what they typed there would go into the name, and
+    // their Enter rename the item.
     HWND focus = GetFocus();
-    bool typing = renaming || (focus && (focus == address_ || focus == filter_ || focus == notes_));
+    bool typing = renaming || !IsWindowEnabled(wnd_) ||
+                  (focus && (focus == address_ || focus == filter_ || focus == notes_ || focus == titleBox_ ||
+                             GetAncestor(focus, GA_ROOT) != wnd_));
     if (view.rename && row >= 0 && !typing) list_.rename(row);
 
     // A move shows where the tab is now. A tab switch showed it when it began, and the address bar may hold what the

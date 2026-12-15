@@ -274,8 +274,9 @@ private:
     const wchar_t* holdNotes();   // takes it for a change, if it is as last read: else why not
     bool followNotes(bool tell, bool again = false);   // reads them again, and says if they can be changed here
     bool readNotes(bool again);   // from their file: whether it could be read
-    bool saveNotes();   // to it, if they changed (5.12): whether they are as it holds them
-    bool writeNotes();   // to their held file: whether they could be
+    // To it, if they changed (5.12): whether they are as it holds them. `quiet`: a retry, whose failure was said.
+    bool saveNotes(bool quiet = false);
+    bool writeNotes(bool quiet);   // to their held file: whether they could be
     bool notesReadOnly() const { return GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY; }
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
     void sortNotes(bool descending);   // the menu's Sort A to Z or Z to A: the selected lines, or all
@@ -383,6 +384,8 @@ private:
     bool hintedFilter_ = false, hintedUp_ = false;   // the two things Explorer users don't expect, said once (5.4)
     Splitter dragging_ = kNoSplitter;   // the splitter being moved
     bool asking_ = false;          // the "Save these tabs?" box is up: a second WM_CLOSE is ignored (5.7)
+    bool saveFailed_ = false;      // the notes couldn't be written: tried again by themselves (5.12)
+    bool retrying_ = false;        // ...kNotesTimer is that try, which says nothing new; a change since makes it a save
     bool lossTold_ = false;        // a close was held back once: the notes can't be saved (5.12)
     bool keepMaximized_ = false;   // a start with no focus showed not maximized what is saved so: it stays saved (5.11)
     bool filterEmpty_ = true;       // the filter box is empty, so it shows its funnel (hintProc)
