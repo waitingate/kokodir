@@ -66,6 +66,42 @@ static std::wstring tabText(std::wstring text) {
     return text;
 }
 
+static std::wstring tabName(HWND bar, int i) {   // as the bar holds it (tabText)
+    wchar_t text[MAX_PATH]{};
+    TCITEMW item{};
+    item.mask = TCIF_TEXT;
+    item.pszText = text;
+    item.cchTextMax = MAX_PATH;
+    TabCtrl_GetItem(bar, i, &item);
+    return text;
+}
+
+// Puts `names` on a tab bar, for folders or notes. With as many tabs there, only the names that changed are set, and
+// the bar draws just those: built anew at each step of the wheel, the bar jumped the current tab to its far left and
+// drew every tab again, and a fast wheel blurred them all. Otherwise, or `anew` (at another `width`, if not 0), it is
+// built anew, not drawn while the tabs go in: it laid itself out and drew itself at each one, and 1000 notes held the
+// window for 8 seconds.
+static void setTabNames(HWND bar, std::vector<std::wstring>& names, bool anew, int width = 0) {
+    anew = anew || TabCtrl_GetItemCount(bar) != int(names.size());
+    if (anew) {
+        SendMessageW(bar, WM_SETREDRAW, FALSE, 0);
+        TabCtrl_DeleteAllItems(bar);
+        if (width) TabCtrl_SetMinTabWidth(bar, width);
+    }
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (!anew && tabName(bar, int(i)) == names[i]) continue;
+        TCITEMW item{};
+        item.mask = TCIF_TEXT;
+        item.pszText = names[i].data();
+        if (anew) TabCtrl_InsertItem(bar, int(i), &item);
+        else TabCtrl_SetItem(bar, int(i), &item);
+    }
+    if (anew) {
+        SendMessageW(bar, WM_SETREDRAW, TRUE, 0);
+        RedrawWindow(bar, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);   // its arrows too
+    }
+}
+
 static int tabAt(HWND bar, POINT screenPt) {   // the tab under a point on the screen, or -1
     TCHITTESTINFO hit{};
     hit.pt = screenPt;
@@ -107,18 +143,13 @@ static void paintTabs(HWND bar, HDC dc, bool toContent) {
             COLORREF inside = hc ? GetSysColor(COLOR_WINDOW) : toContent ? kContent : kWindow;
             fill({r.left + 1, r.top + 1, r.right - 1, r.bottom}, inside);
         }
-        wchar_t text[MAX_PATH]{};
-        TCITEMW item{};
-        item.mask = TCIF_TEXT;
-        item.pszText = text;
-        item.cchTextMax = MAX_PATH;
-        TabCtrl_GetItem(bar, i, &item);
+        std::wstring text = tabName(bar, i);
         SetTextColor(dc, current ? GetSysColor(COLOR_WINDOWTEXT) : hc ? GetSysColor(COLOR_BTNTEXT) : kTabText);
         RECT words{r.left + scale(6, dpi), r.top, r.right, r.bottom};
-        DrawTextW(dc, text, -1, &words, DT_SINGLELINE | DT_VCENTER);   // && shows as &, as the control drew it
+        DrawTextW(dc, text.c_str(), -1, &words, DT_SINGLELINE | DT_VCENTER);   // && shows as &, as the control drew it
         // The × that closes the window's current tab, the one with the bullet: a drag over another shows that one as
         // current too (tabDropTarget). Only its name was cut short of the × (showTabs) (5.7).
-        if (current && !toContent && n > 1 && std::wstring_view(text).starts_with(L"• ")) {
+        if (current && !toContent && n > 1 && text.starts_with(L"• ")) {
             RECT close = tabCloseBox(bar, i);
             DrawTextW(dc, L"×", 1, &close, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
         }
@@ -468,30 +499,9 @@ void App::showTabs() {
     }
     SelectObject(dc, old);
     ReleaseDC(tabBar_, dc);
-    auto set = [&](size_t i, bool insert) {
-        TCITEMW item{};
-        item.mask = TCIF_TEXT;
-        item.pszText = texts[i].data();
-        if (insert) TabCtrl_InsertItem(tabBar_, int(i), &item);
-        else TabCtrl_SetItem(tabBar_, int(i), &item);
-    };
-    if (width == tabWidth_ && texts.size() == tabTexts_.size()) {
-        // The same tabs at the same width (a tab switch, a folder that loaded): only the names that changed, the two
-        // the bullet moves between, are set, and the bar draws just those. Built anew at each step of the wheel, the
-        // bar jumped the current tab to its far left and drew every tab again, and a fast wheel blurred them all.
-        for (size_t i = 0; i < texts.size(); ++i)
-            if (texts[i] != tabTexts_[i]) set(i, false);
-    } else {
-        // Not drawn while the tabs go in: the bar draws itself after each one, and a few hundred held the window for
-        // seconds.
-        SendMessageW(tabBar_, WM_SETREDRAW, FALSE, 0);
-        TabCtrl_DeleteAllItems(tabBar_);
-        TabCtrl_SetMinTabWidth(tabBar_, width);
-        for (size_t i = 0; i < texts.size(); ++i) set(i, true);
-        SendMessageW(tabBar_, WM_SETREDRAW, TRUE, 0);
-        RedrawWindow(tabBar_, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
-    }
-    tabTexts_ = std::move(texts);
+    // The same tabs at the same width (a tab switch, a folder that loaded): only the two names the bullet moves
+    // between are set.
+    setTabNames(tabBar_, texts, width != tabWidth_, width);
     tabWidth_ = width;
     // The arrows the bar shows when the tabs don't fit are its own control, which Windows draws: opaque, as "+".
     if (HWND arrows = FindWindowExW(tabBar_, nullptr, UPDOWN_CLASSW, nullptr)) SetWindowSubclass(arrows, opaqueProc, 1, 0);

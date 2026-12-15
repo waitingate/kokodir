@@ -73,6 +73,12 @@ LRESULT CALLBACK headerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DW
     }
     return r;
 }
+
+// A cell's text, as drawRow draws it and as Windows gets it when it draws (windowsDraws): the two must not differ.
+std::wstring cellText(const Item& it, int col) {
+    return col == 0 ? it.shown() : col == 1 ? formatTime(it.modified) : col == 2 ? it.typeText()
+           : it.isDir() ? L"" : formatSize(it.size);
+}
 }  // namespace
 
 // ---------------------------------------------------------------- contents
@@ -523,10 +529,7 @@ void FileList::drawRow(const NMLVCUSTOMDRAW& cd) {
         r.left += col ? edge + border : border;
         r.right -= col ? edge + 2 * border : edge;
         if (r.right <= r.left) continue;   // a column too narrow for any text, as Windows draws it
-        std::wstring text = col == 0 ? it.shown()
-                            : col == 1 ? formatTime(it.modified)
-                            : col == 2 ? it.typeText()
-                            : it.isDir() ? L"" : formatSize(it.size);
+        std::wstring text = cellText(it, col);
         // A text that fits, with no character that needs shaping (from U+0300 on: combining marks, scripts written
         // right to left...), goes straight to ExtTextOut, its kerned pairs (the font's, found by readFont) spaced by
         // GetCharacterPlacement as DrawText would. Any other is DrawText's, as Windows draws it. Such a text's width is
@@ -609,16 +612,8 @@ bool FileList::onNotify(NMHDR* nm, LRESULT* result) {
         LVITEMW& lvi = reinterpret_cast<NMLVDISPINFOW*>(nm)->item;
         if (lvi.iItem < 0 || lvi.iItem >= count()) return true;
         const Item& it = at(lvi.iItem);
-        if ((lvi.mask & LVIF_TEXT) && lvi.pszText && lvi.cchTextMax > 0) {
-            std::wstring text;
-            switch (lvi.iSubItem) {
-            case 0: text = it.shown(); break;
-            case 1: text = formatTime(it.modified); break;
-            case 2: text = it.typeText(); break;
-            case 3: if (!it.isDir()) text = formatSize(it.size); break;
-            }
-            lstrcpynW(lvi.pszText, text.c_str(), lvi.cchTextMax);
-        }
+        if ((lvi.mask & LVIF_TEXT) && lvi.pszText && lvi.cchTextMax > 0)
+            lstrcpynW(lvi.pszText, cellText(it, lvi.iSubItem).c_str(), lvi.cchTextMax);
         if (lvi.mask & LVIF_IMAGE) {   // not stored in the item: a file's own icon may come later
             lvi.iImage = iconOf(it);
             if (hasOwnIcon(it)) wantIcon(it.name);

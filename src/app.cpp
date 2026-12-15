@@ -832,9 +832,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             // give the name typed so far to its file: closed first as Esc closes it (4.2).
             if (GetWindowTextLengthW(filter_) > 0) list_.dropRename();
             SetWindowTextW(filter_, L"");
-            ViewState v = ViewState::selecting(made->name);
-            v.rename = true;
-            refresh(v);
+            refresh(ViewState::selecting(made->name, true));
         }
         ++newFoldersDone_;
         return 0;
@@ -1629,7 +1627,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     if (!moving) {
         KillTimer(wnd_, kLoadingTimer);
         // Any load, not only navigation, may have said "Loading...": what it took the place of comes back (4.1, 4.2).
-        if (loadMessageShown_) setMessage(said_);
+        if (!loadMessage_.empty()) setMessage(said_);
     }
     Pending p = std::exchange(keptBack ? kept_ : pending_, {});
     if (keptBack) g_keptLoad = 0;
@@ -1831,10 +1829,8 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
         bool bookmark = !childToward(tree_.bookmarks(), p.origin.shortcut).empty();
         if (!bookmark || !startProgram(wnd_, p.origin.shortcut)) openFile(wnd_, p.origin.shortcut);
     } else if (p.origin.typed && listing.isFile) {   // a file or shortcut typed in the address bar
-        if (p.origin.asks && !mayRun(true, listing.path)) {
-            // What was typed stays, to be put right (5.3); a line of the notes is not in the address bar any more.
-            if (!p.origin.notes && GetFocus() == list_.hwnd()) focusEdit(address_);
-        } else if (isShortcut(listing.path)) {
+        if (p.origin.notes && !mayRun(true, listing.path)) return;   // not opened (5.12)
+        if (isShortcut(listing.path)) {
             // A folder opens here, or in a background tab when a reply that came while it asked (Ctrl+O's saved tabs)
             // showed another tab; a program or web link is Windows' (4.4).
             openShortcut(listing.path, tab().id != p.tabId);
@@ -1994,9 +1990,7 @@ void App::renameNode(const std::wstring& path) {
         setMessage(path.empty() ? L"This PC can't be renamed here" : L"Drives can't be renamed here");
         return;
     }
-    ViewState v = ViewState::selecting(leafName(path));
-    v.rename = true;
-    open(parentPath(path), Nav::New, v);
+    open(parentPath(path), Nav::New, ViewState::selecting(leafName(path), true));
 }
 
 // A node in the tree: a folder, or a bookmark shortcut (the tree says which, so a folder named "x.lnk" opens as a
@@ -2199,15 +2193,14 @@ void App::warn(const std::wstring& text) {
 void App::setMessage(const std::wstring& text) {
     said_ = text;
     SendMessageW(status_, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(said_.c_str()));
-    loadMessageShown_ = false;
+    loadMessage_.clear();
 }
 
 void App::showLoadMessage(const std::wstring& text) {
     loadMessage_ = text;
     SendMessageW(status_, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(loadMessage_.c_str()));
-    loadMessageShown_ = true;
 }
 
 // What the status bar says, as kept here: the bar gives a text's length in 16 bits, and a longer text (a long typed
 // line, a notes value) would not fit what that length said.
-std::wstring App::message() const { return loadMessageShown_ ? loadMessage_ : said_; }
+std::wstring App::message() const { return loadMessage_.empty() ? said_ : loadMessage_; }

@@ -78,11 +78,9 @@ struct Filled {
     std::wstring error{};             // why it can't run, for the status bar
     bool used = false;                // codes went in
     bool items = false;               // ...and the selected items with them
-    // What a shell or a launcher as the line's program may start: the words after it that name another (cmd /c
-    // powershell), which would split a value at a blank again (2, else 0); one of them, for the message; and the bare
-    // words that cmd or a launcher would take from the folder it starts in, the folder shown, before the PATH
-    // (runFilled looks there).
-    int inner = 0;
+    // What a shell or a launcher as the line's program may start: the first word after it that names another (cmd /c
+    // powershell), which would split a value at a blank again, none if none does; and the bare words that cmd or a
+    // launcher would take from the folder it starts in, the folder shown, before the PATH (runFilled looks there).
     std::wstring innerWord{};
     bool quoted = false;              // quotes typed right after cmd's /c or /k, which it takes off (cmdArguments)
     std::vector<std::wstring> lookups{};
@@ -97,10 +95,10 @@ Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::v
                  const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr,
                  const std::vector<bool>& folders = {});
 // How much of a shell a program is, which reads its arguments as commands: 0 none; 1 one that takes a "\" and a blank
-// in quotes as they are (cmd, a .bat or .cmd file), unless its line names another shell (Filled::inner); 2 one that
-// splits its words again at a blank (PowerShell, a .ps1 file, Windows Terminal and the launchers, whose cmd would); 3
-// one that takes neither (bash and the other Unix shells, wsl and WSL's distributions, ssh, mintty, conhost). A value
-// less plain than that is not for it (Filled::plain).
+// in quotes as they are (cmd, a .bat or .cmd file), unless its line names another shell (Filled::innerWord); 2 one
+// that splits its words again at a blank (PowerShell, a .ps1 file, Windows Terminal and the launchers, whose cmd
+// would); 3 one that takes neither (bash and the other Unix shells, wsl and WSL's distributions, ssh, mintty,
+// conhost). A value less plain than that is not for it (Filled::plain).
 int shellOf(const std::wstring& program);
 // Whether a command's window stays open for its output to be read until the user closes it: cmd /k, powershell
 // -NoExit. Closing it then ends it as Ctrl+C would, and is no stop of the runs after it (5.3).

@@ -46,7 +46,7 @@ void App::goToTyped(bool notes) {
         path = normalizePath(asNamed(joinPath(tab().path, path)));
     if (path.empty() || isAbsolutePath(path)) {
         // Checked on the loader's thread, so a dead share cannot freeze the window; a file opens then.
-        open(path, Nav::New, {}, Origin::addressBar(notes, notes));
+        open(path, Nav::New, {}, Origin::addressBar(notes));
         focusList();
         return;
     }

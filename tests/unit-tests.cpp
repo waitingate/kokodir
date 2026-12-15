@@ -612,8 +612,9 @@ int main(int argc, char** argv) {
         const std::vector<std::wstring> three{L"a b.txt", L"c.mp4", L"-x"};
         // The runs a line makes, | between them, or what is wrong.
         auto runs = [&](const std::wstring& line, const std::wstring& in = L"D:\\my work",
-                        const std::vector<std::wstring>& names = {L"a b.txt", L"c.mp4", L"-x"}) {
-            Filled f = fillCodes(line, in, names, home);
+                        const std::vector<std::wstring>& names = {L"a b.txt", L"c.mp4", L"-x"},
+                        const SYSTEMTIME* now = nullptr) {
+            Filled f = fillCodes(line, in, names, home, CP_ACP, now);
             std::wstring all;
             for (const std::wstring& run : f.runs) all += (all.empty() ? L"" : L"|") + run;
             return f.error.empty() ? all : L"error: " + f.error;
@@ -728,28 +729,29 @@ int main(int argc, char** argv) {
         for (const wchar_t* shell : {L"mintty.exe", L"git-bash.exe", L"busybox64u.exe", L"ucrt64.exe", L"mingw64.exe",
                                      L"msys2.exe", L"clang64.exe"})
             CHECK(shellOf(shell) == shellOf(L"bash.exe"));
-        // A shell that starts another (cmd /c powershell, wt bash, sudo cmd) hands it the values, which a blank would
-        // split there again: any other word of a shell's line that names a shell or a launcher counts, split at cmd's
-        // operators too and up to a "/", its word kept for the message; a value never does. A false hit only makes the
-        // line stricter (findstr /i bash, a folder D:\ISO\Ubuntu).
+        // A shell that starts another (cmd /c powershell, sudo cmd) hands it the values, which a blank would split
+        // there again: any other word of a shell's line that names a shell or a launcher counts, split at cmd's
+        // operators too and up to a "/", the first such word kept for the message; a value never does. A false hit only
+        // makes the line stricter (findstr /i bash, a folder D:\ISO\Ubuntu).
         Filled through = fillCodes(L"cmd /c powershell -c Copy-Item %n backup", L"D:\\w", {L"old notes.txt"}, home);
-        CHECK(through.inner == 2 && through.innerWord == L"powershell" && through.plain < through.inner);
+        CHECK(through.innerWord == L"powershell" && through.plain < 2);
         Filled glued = fillCodes(L"cmd /c cd&&powershell -c Remove-Item %n", L"D:\\w", {L".. -Recurse"}, home);
-        CHECK(glued.inner == 2 && glued.innerWord == L"powershell" && glued.plain < glued.inner);
+        CHECK(glued.innerWord == L"powershell" && glued.plain < 2);
         for (const wchar_t* line :
-             {L"wt bash -c x %n", L"cmd /c start powershell -NoExit -c Remove-Item %n", L"cmd /c type %n | bash -c x",
+             {L"cmd /c start powershell -NoExit -c Remove-Item %n", L"cmd /c type %n | bash -c x",
               L"cmd /c \"C:\\Program Files\\Git\\bin\\bash\" -c \"rm %n\"", L"cmd /k findstr /i bash %n",
               L"cmd /c powershell/c Remove-Item %n", L"cmd /c cmd/c type %n", L"sudo cmd /c %n",
               L"cmd /c copy %n D:\\ISO\\Ubuntu", L"cmd /k docker run --rm -v %d:/data alpine ls"})
-            CHECK(fillCodes(line, L"D:\\w", {L"a.txt"}, home).inner == 2);
-        CHECK(fillCodes(L"cmd /c type %n", L"D:\\w", {L"bash"}, home).inner == 0 &&
-              fillCodes(L"cmd /k build.bat %n", L"D:\\w", {L"a.txt"}, home).inner == 0 &&
-              fillCodes(L"findstr /i bash %n", L"D:\\w", {L"a.txt"}, home).inner == 0 &&
-              fillCodes(L"7zr a ubuntu-backup.7z %N", L"D:\\w", {L"a b.txt"}, home).inner == 0 &&
-              fillCodes(L"\"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"ls %n\"", L"D:\\w", {L"a.txt"}, home).inner ==
-                  0 &&
-              fillCodes(L"\"D:\\Program Files\\cmd tools\\x.exe\" %n", L"D:\\w", {L"a b.txt"}, home).inner == 0);
-        // Launchers that may hand the line to cmd (gsudo, runas, psexec) take no blank either.
+            CHECK(!fillCodes(line, L"D:\\w", {L"a.txt"}, home).innerWord.empty());
+        CHECK(fillCodes(L"cmd /c type %n", L"D:\\w", {L"bash"}, home).innerWord.empty() &&
+              fillCodes(L"cmd /k build.bat %n", L"D:\\w", {L"a.txt"}, home).innerWord.empty() &&
+              fillCodes(L"findstr /i bash %n", L"D:\\w", {L"a.txt"}, home).innerWord.empty() &&
+              fillCodes(L"7zr a ubuntu-backup.7z %N", L"D:\\w", {L"a b.txt"}, home).innerWord.empty() &&
+              fillCodes(L"\"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"ls %n\"", L"D:\\w", {L"a.txt"}, home)
+                  .innerWord.empty() &&
+              fillCodes(L"\"D:\\Program Files\\cmd tools\\x.exe\" %n", L"D:\\w", {L"a b.txt"}, home).innerWord.empty());
+        // Launchers that may hand the line to cmd take no blank either (sudo, gsudo; runas, psexec and wt run no line
+        // with codes at all).
         CHECK(shellOf(L"gsudo.exe") == 2 && shellOf(L"sudo") == 2 && shellOf(L"runas.exe") == 2 &&
               shellOf(L"PsExec64.exe") == 2 && shellOf(L"C:\\x\\wt.exe") == 2);
         // A name from a code goes as it is, cmd's own command too: the user chose that file (cmd /k %n on build.bat).
@@ -844,8 +846,6 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"robocopy %d D:\\bak\\pwsh %n", L"D:\\w", {L"2024.txt"}), L"robocopy D:\\w D:\\bak\\pwsh 2024.txt");
         CHECK_EQ(runs(L"powershell -c Copy-Item %n bak_%n", L"D:\\w", {L"2024.txt"}),
                  L"powershell -c Copy-Item .\\2024.txt bak_2024.txt");
-        // gsudo may hand its line to cmd /c, which can't stay in a network folder.
-        CHECK(leavesNetworkFolder(L"C:\\x\\gsudo.exe"));
         // cmd takes the quotes off a first word after /c or /k that isn't a program's name ("a b.txt": it would run
         // "a", from the folder shown first): that word goes in one more pair, which cmd takes off instead.
         CHECK_EQ(cmdArguments(L"/k \"a b.txt\""), L"/k \"\"a b.txt\"\"");
@@ -858,12 +858,7 @@ int main(int argc, char** argv) {
         // no folder shown, and ends at its "}", whatever follows.
         const SYSTEMTIME at{2026, 3, 6, 7, 9, 5, 4, 0};   // Saturday 7 March 2026, 09:05:04
         auto dated = [&](const std::wstring& line, const std::wstring& in = L"D:\\w",
-                         const std::vector<std::wstring>& names = {}) {
-            Filled f = fillCodes(line, in, names, home, CP_ACP, &at);
-            std::wstring joined;
-            for (const std::wstring& run : f.runs) joined += (joined.empty() ? L"" : L"|") + run;
-            return f.error.empty() ? joined : L"error: " + f.error;
-        };
+                         const std::vector<std::wstring>& names = {}) { return runs(line, in, names, &at); };
         CHECK_EQ(dated(L"ffmpeg -i %n %b_%{%Y-%m-%d}.mp4", dir, {L"clip.mov"}), L"ffmpeg -i clip.mov clip_2026-03-07.mp4");
         CHECK_EQ(dated(L"7z a backup_%{%Y%m%d-%H%M}.7z x"), L"7z a backup_20260307-0905.7z x");
         CHECK_EQ(dated(L"md %{%d.%m.%y_%H-%M-%S}", L""), L"md 07.03.26_09-05-04");

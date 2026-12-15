@@ -678,15 +678,13 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             each = each || code == L'f' || code == L'n' || code == L'b';
             at += size;   // "%%f" is "%f", a percent sign and a letter
         }
-    if (!any) return f;   // as typed
-    std::wstring name = std::wstring(L"%") + first;
-    if (!f.error.empty()) return f;
+    if (!any || !f.error.empty()) return f;   // as typed, or a date's error
     // The folder shown's name, for %p: a drive's letter for its top folder; none for a volume shown as \\?\Volume{...}\,
     // which a tab holds without its last backslash.
     std::wstring folderName = isDriveRoot(dir)                                    ? dir.substr(0, 1)
                               : isVerbatim(dir) && verbatimRoot(dir) == dir.npos ? L""
                                                                                   : leafName(dir);
-    if (first && dir.empty()) f.error = name + L" needs a folder shown: open one first";
+    if (first && dir.empty()) f.error = std::wstring(L"%") + first + L" needs a folder shown: open one first";
     else if (selected && names.empty())
         f.error = std::wstring(L"%") + selected + L" needs a selected item: select one in the list first";
     else if (named && folderName.empty()) f.error = L"%p: " + dir + L" has no name of its own; %d gives its path";
@@ -734,10 +732,8 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     bool inQuotes = line.starts_with(L'"');   // the program, as runFilled takes it
     size_t end = std::min(inQuotes ? line.find(L'"', 1) : line.find_first_of(kBlanks), line.size());
     std::wstring own = programName(std::wstring(line.substr(inQuotes, end - inQuotes)));
-    auto launches = [](const std::wstring& program) {
-        for (const wchar_t* launcher : {L"cmd", L"wt", L"sudo", L"gsudo", L"runas", L"psexec", L"psexec64", L"conhost"})
-            if (program == launcher) return true;
-        return false;
+    auto launches = [](const std::wstring& program) {   // wt, psexec and runas too, but a line naming one runs nothing
+        return program == L"cmd" || program == L"sudo" || program == L"gsudo" || program == L"conhost";
     };
     auto away = [](const std::wstring& program) {
         return program == L"wt" || program == L"psexec" || program == L"psexec64" || program == L"runas";
@@ -749,10 +745,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     for (const std::wstring& word : later) {
         if (!starting || word.find(L'%') != word.npos) continue;   // a value is never a program
         std::wstring called = programName(word);
-        if (!f.inner && (shellOf(called) >= 2 || called == L"cmd")) {
-            f.inner = 2;
-            f.innerWord = called;
-        }
+        if (f.innerWord.empty() && (shellOf(called) >= 2 || called == L"cmd")) f.innerWord = called;
         viaCmd = viaCmd || launches(called);
         cmd = cmd || called == L"cmd";
         toPowerShell = toPowerShell || powerShell(called);

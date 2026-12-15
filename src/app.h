@@ -18,7 +18,9 @@ struct ViewState {                  // what to select and scroll to after a fold
     int focusRow = -1;              // where 'focus' was: when it is gone, the item in its place takes the focus
     bool rename = false;            // start renaming 'focus'
 
-    static ViewState selecting(const std::wstring& name) { return {{name}, name}; }
+    static ViewState selecting(const std::wstring& name, bool renames = false) {
+        return {{name}, name, -1, -1, renames};
+    }
     bool asks() const { return !select.empty() || !focus.empty(); }   // for an item, as a rename or new folder does
 };
 
@@ -26,10 +28,10 @@ struct ViewState {                  // what to select and scroll to after a fold
 struct Origin {
     bool typed = false;      // typed in the address bar: a file is opened instead
     std::wstring shortcut;   // opened from this shortcut: if it leads to a file, Windows opens the shortcut
-    bool asks = false;       // the user is asked before a file is opened: a line of the notes, or with their values in
-    bool notes = false;      // a line of the notes, not typed by hand: it is not left in the address bar
+    bool notes = false;      // a line of the notes, not typed by hand: asked about before a file is opened, and not
+                             // left in the address bar
 
-    static Origin addressBar(bool asks, bool notes) { return {true, {}, asks, notes}; }
+    static Origin addressBar(bool notes) { return {true, {}, notes}; }
     static Origin fromShortcut(std::wstring lnk) { return {false, std::move(lnk)}; }
 };
 
@@ -328,8 +330,7 @@ private:
     void pickedMenu(POINT screenPt);   // a click on that: what can be done with them
     void pickedChoice(UINT id, const std::wstring& dir);   // what that menu chose, into the folder shown as it opened
     int dropTab_ = -1;              // tab highlighted during a drag
-    std::vector<std::wstring> tabTexts_;   // the names the tab bar shows (showTabs), and at what width
-    int tabWidth_ = 0;
+    int tabWidth_ = 0;              // the tab bar's tabs' (showTabs)
     // A drop on a folder that isn't on a drive of this PC's own waits for a worker to find its server answering: its
     // drop target, asked for on the window thread, would wait for one that stopped (4.1). Once in each drag.
     std::vector<std::wstring> reachChecks_;   // folders a worker is asking about, each once at most
@@ -406,8 +407,7 @@ private:
         ULONGLONG until = 0;
     } made_;
     std::wstring said_;             // what setMessage last said
-    std::wstring loadMessage_;      // what showLoadMessage last said
-    bool loadMessageShown_ = false; // the status bar says a load's own message instead (showLoadMessage)
+    std::wstring loadMessage_;      // a load's own message, said instead while set (showLoadMessage)
     const wchar_t* lateHint_ = nullptr;   // a hint for when the folder being loaded lands (a navigation clears messages)
     bool firstFolder_ = true;   // no folder shown yet: the first says "F1 shows the keys" (5.10)
 

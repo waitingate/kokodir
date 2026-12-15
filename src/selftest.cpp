@@ -3413,9 +3413,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // A rename the read makes wait (a new folder on a slow share) opens only where the user still is.
     add(L"a rename that waits for the folder's read does not open once the user has gone on to type elsewhere (4.6)",
         [=, this] {
-            ViewState v = ViewState::selecting(L"file1.txt");
-            v.rename = true;
-            refresh(v);   // the read goes out, and the rename waits for it
+            refresh(ViewState::selecting(L"file1.txt", true));   // the read goes out, and the rename waits for it
             SetFocus(address_);
         },
         [=, this] {
@@ -3429,9 +3427,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return !list_.renaming() && GetFocus() == list_.hwnd(); });
     add(L"...nor while a note's title is typed: the keys stay in its box (4.6, 5.12)",
         [=, this] {
-            ViewState v = ViewState::selecting(L"file1.txt");
-            v.rename = true;
-            refresh(v);
+            refresh(ViewState::selecting(L"file1.txt", true));
             openTitleBox();
         },
         [=, this] { return idle() && !list_.renaming() && titleBox_ && GetFocus() == titleBox_; });

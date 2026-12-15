@@ -472,17 +472,6 @@ namespace {
 // What a worker asks of Windows: no box, and NOASYNC, as it ends right after.
 constexpr ULONG kFromWorker = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
 
-// A program found that Windows didn't start (a no to its question, a file it can't run): its reason, for the message.
-// A name that is no file there ("v1.2", a document's name as typed) was not found: another reading of the line may be.
-Ran notStarted(Started* started) {
-    DWORD error = GetLastError();
-    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_INVALID_NAME ||
-        error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME)
-        return Ran::no;
-    if (started) started->program = errorText(error);
-    return Ran::failed;
-}
-
 // `process`, if asked for: the started program's, or none if Windows gave none.
 bool shellExecute(HWND owner, ULONG mask, const wchar_t* verb, const wchar_t* file, const wchar_t* args,
                   const wchar_t* dir, HANDLE* process = nullptr) {
@@ -498,6 +487,22 @@ bool shellExecute(HWND owner, ULONG mask, const wchar_t* verb, const wchar_t* fi
     bool done = ShellExecuteExW(&sei) != FALSE;
     if (process) *process = done ? sei.hProcess : nullptr;
     return done;
+}
+
+// A program a worker starts in `workDir`, which `started` tells of. One found that Windows didn't start (a no to its
+// question, a file it can't run): its reason, for the message. A name that is no file there ("v1.2", a document's name
+// as typed) was not found: another reading of the line may be.
+Ran start(HWND owner, const std::wstring& file, const wchar_t* args, const std::wstring& workDir, Started* started) {
+    if (started) started->program = file;
+    if (shellExecute(owner, kFromWorker, nullptr, file.c_str(), args, workDir.empty() ? nullptr : workDir.c_str(),
+                     started ? &started->process : nullptr))
+        return Ran::yes;
+    DWORD error = GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_INVALID_NAME ||
+        error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME)
+        return Ran::no;
+    if (started) started->program = errorText(error);
+    return Ran::failed;
 }
 
 // setToolsFolder's. Never freed: a worker may still read it as the process ends, after static objects go.
@@ -688,32 +693,28 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
 }
 
 namespace {
-// The WSL distributions registered for this user, by name in lower case ("arch"): their own launchers are often named
-// so (wsldl names its exe after its distribution). Read for each line run, on its worker.
-std::vector<std::wstring> wslDistributions() {
-    std::vector<std::wstring> found;
-    HKEY lxss = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &lxss) !=
-        ERROR_SUCCESS)
-        return found;
-    wchar_t sub[MAX_PATH], name[MAX_PATH];
-    for (DWORD i = 0, n = MAX_PATH; RegEnumKeyExW(lxss, i, sub, &n, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
-         ++i, n = MAX_PATH) {
-        DWORD size = sizeof name;
-        if (RegGetValueW(lxss, sub, L"DistributionName", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS)
-            found.push_back(toLower(name));
-    }
-    RegCloseKey(lxss);
-    return found;
-}
-
-// A WSL distribution's own launcher by its name, as registered on this PC ("Arch.exe", which wsldl names so).
+// A WSL distribution's own launcher by its name, as registered on this PC for this user ("Arch.exe": wsldl names its
+// exe after its distribution). Read for each line run, on its worker.
 bool registeredDistribution(const std::wstring& program) {
     std::wstring name = toLower(leafName(program));
     if (!name.ends_with(L".exe")) return false;   // a document named so is none (Ubuntu.txt)
     name.resize(name.size() - 4);
-    const std::vector<std::wstring> names = wslDistributions();
-    return std::find(names.begin(), names.end(), name) != names.end();
+    HKEY lxss = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &lxss) !=
+        ERROR_SUCCESS)
+        return false;
+    bool found = false;
+    wchar_t sub[MAX_PATH], registered[MAX_PATH];
+    for (DWORD i = 0, n = MAX_PATH;
+         !found && RegEnumKeyExW(lxss, i, sub, &n, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+         ++i, n = MAX_PATH) {
+        DWORD size = sizeof registered;
+        found = RegGetValueW(lxss, sub, L"DistributionName", RRF_RT_REG_SZ, nullptr, registered, &size) ==
+                    ERROR_SUCCESS &&
+                toLower(registered) == name;
+    }
+    RegCloseKey(lxss);
+    return found;
 }
 
 // A program found that cmd runs, or WSL, can't stay in a network folder: it would go on in another, where the names it
@@ -765,16 +766,11 @@ Ran runCommand(HWND owner, const std::wstring& typed, const std::wstring& workDi
     bool quoted = all.size() > 1 && all.front() == L'"' && all.find(L'"', 1) == all.size() - 1;   // one name, then
     if (quoted) all = trimmed(all.substr(1, all.size() - 2), L" \t");
     std::wstring command(all);
-    const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();
     auto run = [&](std::optional<std::wstring> file, const wchar_t* args) {
         // A program name on neither PATH nor App Paths is never run from the folder (5.3), nor is a folder there or a
         // shortcut to one, which Windows would open in Explorer (4.4).
         if (!file || namesFolder(workDir, *file)) return Ran::no;
-        if (leavesShare(*file, workDir)) return Ran::network;
-        if (started) started->program = *file;
-        HANDLE* process = started ? &started->process : nullptr;
-        return shellExecute(owner, kFromWorker, nullptr, file->c_str(), args, dir, process) ? Ran::yes
-                                                                                             : notStarted(started);
+        return leavesShare(*file, workDir) ? Ran::network : start(owner, *file, args, workDir, started);
     };
     // "notepad file.txt": a first word that names something is that, with the rest as its arguments: a program on the
     // PATH, or a document that opens. Only else is all of the line one name in the folder shown ("my notes.txt",
@@ -814,21 +810,17 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     if (!known && shell && workDir.starts_with(L"\\\\")) return Ran::network;
     if (!known && found) *found = *program;
     // cmd and a batch file take a blank in Qoqdir's quotes, unless the line names another shell, which would split the
-    // value there again (Filled::inner), or cmd takes quotes typed after its /c off (Filled::quoted): what decided is
-    // named then, as is the line's own program otherwise.
+    // value there again (Filled::innerWord), or cmd takes quotes typed after its /c off (Filled::quoted): what decided
+    // is named then, as is the line's own program otherwise.
     std::wstring leaf = leafName(*program), own = leaf.substr(0, leaf.size() - extensionOf(leaf).size());   // "cmd"
     bool cmd = toLower(own) == L"cmd";
-    int needed = shell == 1 ? std::max({shell, fill.inner, cmd && fill.quoted ? 2 : 0}) : shell;
+    int needed = shell == 1 && (!fill.innerWord.empty() || (cmd && fill.quoted)) ? 2 : shell;
     if (fill.plain < needed) {
-        if (started) started->program = fill.plain < shell ? own : fill.inner ? fill.innerWord : L"quotes";
+        if (started) started->program = fill.plain < shell ? own : fill.innerWord.empty() ? L"quotes" : fill.innerWord;
         return Ran::shell;
     }
     std::wstring rest = space == line.npos ? L"" : line.substr(space + 1);
     if (cmd && !fill.quoted) rest = cmdArguments(rest);   // a quoted name stays quoted
-    const wchar_t* args = space == line.npos ? nullptr : rest.c_str();
-    const wchar_t* dir = workDir.empty() ? nullptr : workDir.c_str();
-    if (started) started->program = *program;
-    HANDLE* process = started ? &started->process : nullptr;
     // Finding the program can take a while (a folder on the PATH that doesn't answer): a window closed meanwhile, after
     // its word that this stops the runs not started (5.3), starts none.
     if (held && !IsWindow(owner)) return Ran::no;
@@ -840,8 +832,7 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
             if (started) started->program = looked;
             return Ran::planted;
         }
-    return shellExecute(owner, kFromWorker, nullptr, program->c_str(), args, dir, process) ? Ran::yes
-                                                                                           : notStarted(started);
+    return start(owner, *program, space == line.npos ? nullptr : rest.c_str(), workDir, started);
 }
 
 std::optional<Terminal> terminalProgram() {
