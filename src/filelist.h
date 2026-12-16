@@ -99,6 +99,7 @@ public:
     bool windowsDraws = false;
 
 private:
+    static constexpr int kColumnCount = 4;   // Name, Date modified, Type, Size
     void drawRow(const NMLVCUSTOMDRAW& cd);   // a row as Windows would draw it, cheaper
     void readFont(HDC dc);                          // the font the rows are drawn in (font_)
     bool kerned(const std::wstring& text) const;   // whether it holds two letters that font kerns
@@ -135,7 +136,7 @@ private:
     // Where a row's icon and its four cells' texts are, from its top left, for all rows of one paint, and the place of
     // the first row it drew: asked of the list for each row (LVM_GETSUBITEMRECT, 14 us a call), they were a third of
     // drawing a page. firstRow_ -1: still to ask.
-    RECT cells_[5]{};
+    RECT cells_[kColumnCount + 1]{};
     RECT firstBounds_{};
     int firstRow_ = -1;
     // The font the rows were last drawn in, as readFont found it: its handle, height and average width (a new font

@@ -138,6 +138,9 @@ std::wstring takeTitle(std::wstring& note);
 std::wstring titled(std::wstring title, const std::wstring& text);
 // The text without the blanks round it (a CR too: a line of the notes, as their box gives them, ends in one).
 std::wstring_view trimmed(std::wstring_view s, const wchar_t* blanks = L" \t\r");
+// Pointer to the extension inside name (".txt"), or to the terminating zero. As Windows finds one: none with a blank or
+// a backslash after its period ("Mr. Smith"), or a program's name typed so would pass for a document (5.3).
+const wchar_t* extPtr(const std::wstring& name);
 // A note's lines sorted as file names sort (5.12): the lines [from, to) touches, or all when it is empty. `text`'s lines
 // end in CR, as the notes' box keeps them. A to Z as Explorer orders names (StrCmpLogicalW: numbers in them by value,
 // case aside), blank lines last; Z to A the other way round, blank lines still last. Lines that sort alike keep their
@@ -194,7 +197,7 @@ Listing listTabFolder(const std::wstring& path, bool showHidden, const std::func
 std::vector<std::wstring> driveRoots();   // "C:\" and so on, for the drive letters in use
 FILETIME folderWritten(const std::wstring& path);   // the folder's own last-write time (zero if unknown): it changes with its contents
 
-// ---------------------------------------------------------------- sorting and filtering
+// ---------------------------------------------------------------- sorting and filtering (sorting.cpp)
 
 // Folders always come first; names compare the way Explorer does ("file2" < "file10").
 void sortItems(std::vector<Item>& items, SortKey key, bool ascending);

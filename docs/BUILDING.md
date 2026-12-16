@@ -91,8 +91,8 @@ has them. From the repository folder, with the compiler's `bin` on the PATH:
 $mingw = (Split-Path (Split-Path (Get-Command g++).Source)) -replace '\\', '/'
 $flags = '-std=c++20', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-DNOMINMAX', '-D_WIN32_WINNT=0x0A00', '-DWINVER=0x0A00', '-D_GLIBCXX_ASSERTIONS', '-fsanitize=signed-integer-overflow', '-fsanitize-undefined-trap-on-error', '-fstack-protector-strong', "-ffile-prefix-map=$mingw=mingw64", '-fno-exceptions', '-ffunction-sections', '-fdata-sections'
 windres res\qoqdir.rc -O coff -o qoqdir-res.o
-g++ @flags -O2 -c src\folder.cpp src\filelist.cpp
-g++ @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp folder.o filelist.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ @flags -O2 -c src\sorting.cpp src\rows.cpp
+g++ @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 This makes `qoqdir.exe` in under a minute, the same program as the CMake build
@@ -111,8 +111,8 @@ set "mingw=%mingw:~0,-5%"
 set "mingw=%mingw:\=/%"
 set flags=-std=c++20 -DNDEBUG -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -D_GLIBCXX_ASSERTIONS -fsanitize=signed-integer-overflow -fsanitize-undefined-trap-on-error -fstack-protector-strong -ffile-prefix-map=%mingw%=mingw64 -fno-exceptions -ffunction-sections -fdata-sections
 windres res\qoqdir.rc -O coff -o qoqdir-res.o
-g++ %flags% -O2 -c src\folder.cpp src\filelist.cpp
-g++ %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp folder.o filelist.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ %flags% -O2 -c src\sorting.cpp src\rows.cpp
+g++ %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 Skip the first line if a compiler is on the PATH already; the next three find

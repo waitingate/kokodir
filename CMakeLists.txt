@@ -12,9 +12,11 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 # -Os: the exe is a fifth smaller than with -O2 (390 KB, not 486), and as fast where Windows does the work. The two
 # files whose own loops take the time, a folder's sorting and filtering and the drawing of its rows, keep -O2: with
-# -Os, showing a folder and painting it were 3 to 4% slower. scripts/release.ps1 and docs/BUILDING.md say -Os too.
+# -Os, showing a folder and painting it were 3 to 4% slower. They are files of their own, split from folder.cpp and
+# filelist.cpp, so the rest of those is -Os: 34 KB less, and as fast. scripts/release.ps1 and docs/BUILDING.md say -Os
+# too.
 set(CMAKE_CXX_FLAGS_RELEASE "-Os -DNDEBUG")
-set_source_files_properties(src/folder.cpp src/filelist.cpp PROPERTIES COMPILE_OPTIONS -O2)
+set_source_files_properties(src/sorting.cpp src/rows.cpp PROPERTIES COMPILE_OPTIONS -O2)
 
 add_compile_definitions(UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 # Any warning fails the build, here and in the build on GitHub alike. GCC builds Qoqdir; clang builds it only to run
@@ -63,13 +65,13 @@ add_link_options(-static -Wl,--gc-sections $<$<CONFIG:Release>:-s>)
 set(WIN_LIBS ole32 shell32 shlwapi comctl32 uuid)
 
 # Path and folder logic, shared by the app and the tests.
-add_library(core STATIC src/folder.cpp)
+add_library(core STATIC src/folder.cpp src/sorting.cpp)
 target_link_libraries(core PUBLIC ${WIN_LIBS})
 
 # The app, compiled once and linked twice: into qoqdir.exe, what users get, and into qoqdir-test.exe, the
 # same plus the self-test. So the self-test checks the very code that ships.
 # window.cpp is the main window's files compiled as one (app.cpp, tabs.cpp...).
-add_library(app OBJECT src/crashlog.cpp src/window.cpp src/filelist.cpp src/tree.cpp src/shell.cpp)
+add_library(app OBJECT src/crashlog.cpp src/window.cpp src/filelist.cpp src/rows.cpp src/tree.cpp src/shell.cpp)
 target_link_libraries(app PUBLIC core)
 
 # windres reports no dependencies, so name what qoqdir.rc pulls in: a new version, manifest or icon then rebuilds it.

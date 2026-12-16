@@ -25,10 +25,11 @@ building and testing.
 
 - `util.h`: owners for COM objects, ID lists, menus and fonts (`Com<T>`,
   `Pidl`, `Menu`, `Font`), and `kAppName`.
-- `folder.cpp` (library `core`): paths, command line, command codes, the notes'
-  page breaks and titles, `listFolder`, sorting, filtering, and shared helpers
-  (`fileInfo` around `SHGetFileInfoW`, `toUtf8`, `trimmed`). No UI and no COM,
-  so it's all unit-tested. `""` means This PC. Only typed text gets `%VARS%`
+- `folder.cpp` and `sorting.cpp` (library `core`): paths, command line,
+  command codes, the notes' page breaks and titles, `listFolder`, and shared
+  helpers (`fileInfo` around `SHGetFileInfoW`, `toUtf8`, `trimmed`); sorting
+  and filtering are in `sorting.cpp`. No UI and no COM, so it's all
+  unit-tested. `""` means This PC. Only typed text gets `%VARS%`
   expanded (and a bookmark's fields, as Windows expands them), since a folder
   may really be called `%TEMP%`.
 - `shell.cpp`: everything that talks to the Windows shell. Copy, paste,
@@ -41,7 +42,8 @@ building and testing.
   window more than twice as long. The self-test compares what the program gets
   with what Windows gives it, field by field; whatever Windows does more for or
   checks first still goes to Windows.
-- `filelist.cpp`, `tree.cpp`: the two controls.
+- `filelist.cpp`, `tree.cpp`: the two controls; `rows.cpp` has the list's
+  row drawing and its notifications.
   - The list draws its rows itself (`drawRow`), looking like Windows' drawing
     but faster. Text that needs no shaping is measured by adding up the font's
     advances (`readFont` reads them, and the pairs it kerns, once per font)
