@@ -961,7 +961,9 @@ Saved when the window closes or Windows shuts down, and loaded at start:
   the window closes. Before the first one is written, a file in the system's
   code page, or one saved by hand as UTF-8 with a BOM, is converted to UTF-16
   with all its keys kept, so a folder name in any script comes back whole;
-  Windows then keeps the file that way. By hand: a full path, quoted or not;
+  Windows then keeps the file that way. A file that is there but can't be
+  read is never replaced: Home then stays this window's, and the status bar
+  says why. By hand: a full path, quoted or not;
 - whether a notes line asks before running a command or opening a file
   (`AskNotes`, 5.12). This one is written when "Don't ask again" is chosen, and
   on close only into a file that has none (as `AskNotes=1`). Otherwise a window
@@ -1476,7 +1478,10 @@ expected result:
    a menu opened on `sub` and chosen after moving elsewhere; the Home button and
    Alt+Home open it; "Reset Home to user folder" undoes it. A Home that can't be
    read at start gives way to the user folder, and the status bar says why. The
-   user's own folder is never listed.
+   user's own folder is never listed. An ini file saved as UTF-8 is made UTF-16
+   with its keys kept, and then keeps a Home with Chinese letters; one already
+   UTF-16 is left as it is, a missing one starts empty, and one another program
+   holds or that no one may read is never replaced.
 7. Ctrl+Shift+N makes "New folder" with its name box open; a name and Enter
    rename it, and it's selected. Next to it, it makes "New folder (2)". Its
    reply arriving in a later visit to the folder opens no name box. The empty

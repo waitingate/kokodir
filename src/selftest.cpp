@@ -11,6 +11,7 @@
 #include <oleacc.h>
 #include <psapi.h>
 #include <richedit.h>
+#include <sddl.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -2135,6 +2136,58 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return at(path(L"sub")); });
     add(L"\"Reset Home to user folder\" makes the user folder Home again, and says so", [=, this] { setHome(L""); },
         [=, this] { return samePath(home(), user) && statusMessage() == L"Home is your user folder again"; });
+    // qoqdir.ini is made UTF-16 before Home is written to it, its keys kept: in the code page, a folder name with
+    // letters outside it would come back as question marks (5.11). Files of the test's own: a self-test has none.
+    auto iniWrong = std::make_shared<std::wstring>();
+    add(L"an ini file saved as UTF-8 is made UTF-16 with its keys kept, and then keeps a Home in any script; one "
+        L"already UTF-16 is left as it is, a missing one starts empty, and one there that can't be read is never "
+        L"replaced (5.11)",
+        [=, this] {
+            const std::wstring ini = path(L"qoqdir-a.ini"), none = path(L"qoqdir-b.ini"), held = path(L"qoqdir-c.ini"),
+                               denied = path(L"qoqdir-d.ini");
+            const std::wstring farHome = L"D:\\\u8CC7\u6599";   // letters outside most code pages
+            std::wstring& wrong = *iniWrong;
+            wrong.clear();
+            writeFile(ini, "\xEF\xBB\xBF[Window]\r\nX=5\r\nHome=C:\\caf\xC3\xA9\r\n");
+            if (!unicodeIni(ini) || !fileText(ini).starts_with("\xFF\xFE") ||
+                readIniSection(ini)[L"home"] != L"C:\\caf\u00E9")
+                wrong += L"not made UTF-16; ";
+            WritePrivateProfileStringW(L"Window", L"Home", farHome.c_str(), ini.c_str());
+            std::string once = fileText(ini);
+            std::map<std::wstring, std::wstring> keys = readIniSection(ini);
+            if (!unicodeIni(ini) || fileText(ini) != once) wrong += L"made again; ";
+            if (keys[L"x"] != L"5" || keys[L"home"] != farHome) wrong += L"keys lost; ";
+            DeleteFileW(none.c_str());
+            if (!unicodeIni(none) || fileText(none) != "\xFF\xFE") wrong += L"no new one; ";
+            // Held by another program that lets it be replaced but not read (FILE_SHARE_DELETE only).
+            writeFile(held, "[Window]\r\nX=7\r\n");
+            HANDLE other =
+                CreateFileW(held.c_str(), GENERIC_READ, FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+            bool made = unicodeIni(held);
+            CloseHandle(other);
+            if (other == INVALID_HANDLE_VALUE || made || fileText(held) != "[Window]\r\nX=7\r\n")
+                wrong += L"one held replaced; ";
+            // Not to be read by anyone (an access rule), while it could be replaced: the settings would be lost.
+            writeFile(denied, "[Window]\r\nX=8\r\n");
+            PSECURITY_DESCRIPTOR noRead = nullptr, all = nullptr;
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(D;;0x1;;;WD)(A;;FA;;;WD)", SDDL_REVISION_1,
+                                                                 &noRead, nullptr);
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:(A;;FA;;;WD)", SDDL_REVISION_1, &all, nullptr);
+            bool set = noRead && SetFileSecurityW(denied.c_str(), DACL_SECURITY_INFORMATION, noRead);
+            made = unicodeIni(denied);
+            if (all) SetFileSecurityW(denied.c_str(), DACL_SECURITY_INFORMATION, all);   // readable again, to check
+            LocalFree(noRead);
+            LocalFree(all);
+            if (!set || made || fileText(denied) != "[Window]\r\nX=8\r\n") wrong += L"one not to be read replaced; ";
+            for (const std::wstring& f : {ini, none, held, denied}) {
+                if (exists(f + L".new")) wrong += L"a .new left; ";
+                DeleteFileW(f.c_str());
+            }
+        },
+        [=, this] {
+            selfTest_->note = *iniWrong;
+            return iniWrong->empty() && idle() && !listed(L"qoqdir-a.ini") && !listed(L"qoqdir-d.ini");
+        });
     add(L"a chosen Home that can't be read as the window starts gives way to the user folder, which says why",
         [=, this] {
             chosenHome_ = path(L"no such home");

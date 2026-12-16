@@ -29,8 +29,8 @@ std::map<std::wstring, std::wstring> readIniSection(const std::wstring& ini) {
 
 // qoqdir.ini as UTF-16, which Windows then keeps: written into a file in the system's code page, a folder name with
 // letters outside that page would come back as question marks (Home, 5.11). A file in the code page is turned, all its
-// keys kept, by way of a new file beside it that then takes its place; none yet starts as an empty UTF-16 one.
-static bool unicodeIni(const std::wstring& ini) {
+// keys kept, by way of a new file beside it that then takes its place; only none yet starts as an empty UTF-16 one.
+bool unicodeIni(const std::wstring& ini) {
     std::string bytes;
     if (HANDLE f = CreateFileW(ini.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                                0, nullptr);
@@ -38,6 +38,8 @@ static bool unicodeIni(const std::wstring& ini) {
         bool read = readAll(f, bytes);
         CloseHandle(f);
         if (!read) return false;
+    } else if (GetLastError() != ERROR_FILE_NOT_FOUND) {
+        return false;   // there, but not to be read: never replaced by an empty one, which would lose its keys
     }
     if (bytes.starts_with("\xFF\xFE")) return true;
     std::wstring text = std::wstring(1, L'\xFEFF') + iniText(bytes);   // the mark that says UTF-16
