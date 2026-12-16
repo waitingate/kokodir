@@ -291,8 +291,8 @@ The release workflow (`.github\workflows\release.yml`) runs
 (a signed record that this workflow built it from that tag). The run's
 `release` artifact has:
 
-- `qoqdir-<version>.zip` to publish: exe, README, `docs\COMMANDS.md` (the
-  README links to it), LICENSE, third-party notices;
+- `qoqdir-<version>.zip` to publish: a `qoqdir` folder with the exe, README,
+  `docs\COMMANDS.md` (the README links to it), LICENSE, third-party notices;
 - `qoqdir-<version>.zip.sha256` to publish next to it and put in the release
   notes;
 - `qoqdir-<version>-debug.exe` to keep: the same exe with symbols, for

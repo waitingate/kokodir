@@ -85,9 +85,10 @@ and Search in Explorer for those.
 
 ## Download
 
-Get `qoqdir-<version>.zip` from [Releases](../../releases), unzip it into a
-folder of its own that you can write to (not Program Files: settings and notes
-are saved next to the exe), and run `qoqdir.exe`. Windows 10 or 11, x64.
+Get `qoqdir-<version>.zip` from [Releases](../../releases), unzip it somewhere
+you can write to (not Program Files: settings and notes are saved next to the
+exe), and run `qoqdir.exe` in the `qoqdir` folder it makes. Windows 10 or 11,
+x64.
 
 The exe isn't signed, so Windows may say "Windows protected your PC" the first
 time: More info, Run anyway. Each release lists the zip's SHA-256.
