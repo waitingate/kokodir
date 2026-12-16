@@ -6776,7 +6776,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             if (!at(dir)) return false;
             std::optional<Terminal> term = terminalProgram();
-            std::optional<std::wstring> wt = commandProgram(L"wt");
+            std::optional<std::wstring> wt = commandProgram(L"wt", false);
             // The name only: the path of wt.exe has the user name in it.
             selfTest_->note = term ? leafName(term->program) : L"(none)";
             auto isCmd = [](const std::wstring& exe) {
@@ -7239,20 +7239,57 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
         },
         [=] { return commandProgram(probe).has_value(); });
-    // Programs kept with Qoqdir: a qoqdir-tools folder next to the exe, looked in before the PATH (5.3), the test's beside its
-    // folder. The probe there, under its own name, comes before the one on the PATH.
+    // Programs kept with Qoqdir: a qoqdir-tools folder next to the exe, the test's beside its folder, looked in last
+    // (5.3): one there adds a program the PC doesn't have, and never stands in for one it has. The probe there, under
+    // its own name, loses to the one on the PATH; with the test folder off the PATH, it is the one that runs.
     const std::wstring tools = dir + L"-tools", kept = tools + L"\\" + kProbe;
-    add(L"a program named without a folder is found first in the qoqdir-tools folder next to the exe, then on the PATH, and "
-        L"runs in the folder shown (5.3)",
+    add(L"a program in the qoqdir-tools folder next to the exe is not taken for one of that name on the PATH, which "
+        L"runs (5.3)",
         [=, this] {
             CreateDirectoryW(tools.c_str(), nullptr);
             CopyFileW(path(kProbe).c_str(), kept.c_str(), FALSE);
+            DeleteFileW(said.c_str());
             notesHold(L"", 0);
             goTo(probe + L" x");
         },
         [=, this] {
+            return samePath(commandProgram(probe).value_or(L""), path(kProbe)) &&
+                   fileText(said).starts_with(toUtf8(dir) + "\n") && !exists(kept + L".said");
+        }, 20000);
+    // An exe directly in Downloads or on the Desktop gets no qoqdir-tools: an archive unpacked next to it could bring
+    // one, or a DLL into the user's, which a tool there would load. A folder of its own there is one like any other.
+    add(L"an exe directly in Downloads or on the Desktop, the user's or the shared ones, gets no qoqdir-tools; one in "
+        L"a folder of its own there does (5.3)",
+        nullptr, [=] {
+            bool none = true;
+            for (const KNOWNFOLDERID* id :
+                 {&FOLDERID_Downloads, &FOLDERID_Desktop, &FOLDERID_PublicDownloads, &FOLDERID_PublicDesktop})
+                none = none && toolsFolderFor(knownFolder(*id, KF_FLAG_DONT_VERIFY)).empty();
+            std::wstring downloads = knownFolder(FOLDERID_Downloads, KF_FLAG_DONT_VERIFY);
+            std::wstring own = joinPath(downloads, L"qoqdir");   // a folder of its own
+            return none && toolsFolderFor(toLower(downloads)).empty() &&
+                   toolsFolderFor(own) == joinPath(own, L"qoqdir-tools") &&
+                   toolsFolderFor(dir) == joinPath(dir, L"qoqdir-tools");
+        });
+    add(L"...and a name found nowhere then says why, rather than to put the program in qoqdir-tools (5.3)",
+        [=, this] {
+            toolsUnused_ = true;
+            goTo(L"no-such-program-qoqdir");
+        },
+        [=, this] {
+            return message() == L"Can't find \"no-such-program-qoqdir\": check its name (qoqdir-tools is off while "
+                                L"Qoqdir is directly in Downloads or on the Desktop)";
+        });
+    add(L"a program in qoqdir-tools the PC doesn't have is taken from there, and runs in the folder shown (5.3)",
+        [=, this] {
+            toolsUnused_ = false;
+            SetEnvironmentVariableW(L"PATH", pathBefore->c_str());   // the test folder off it, until the tools go
+            DeleteFileW(said.c_str());
+            goTo(probe + L" x");
+        },
+        [=, this] {
             return samePath(commandProgram(probe).value_or(L""), kept) &&
-                   fileText(kept + L".said").starts_with(toUtf8(dir) + "\n");
+                   fileText(kept + L".said").starts_with(toUtf8(dir) + "\n") && !exists(said);
         }, 20000);
     // Waited for only in a line with codes: one without (cmd, python, ssh) is one the user talks to, and closes.
     add(L"a console program run by a line with codes that ends with an error says so in the status bar once it has "
@@ -7371,8 +7408,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return consoleProgram(sys + std::wstring(L"\\cmd.exe")) && consoleProgram(tools + L"\\t.cmd") &&
                    !consoleProgram(win + std::wstring(L"\\explorer.exe")) && !consoleProgram(kept);
         });
-    add(L"(the tools folder taken away, and the four files)",
+    // Ctrl+`'s terminal is Qoqdir's choice, not the user's: never one in qoqdir-tools, where a wt.exe would otherwise
+    // stand in for Windows Terminal on a PC without it (Windows 10), and cmd is Windows' own. Looked for, not started.
+    // Where Windows Terminal is on the PATH or in App Paths it is found before the tools folder anyway, so the lookup
+    // that leaves the folder out is checked by itself too, on the probe there.
+    add(L"Ctrl+`'s terminal is never one in qoqdir-tools: Windows Terminal if it is there, else Windows' own cmd (5.3)",
+        [=] {
+            for (const wchar_t* name : {L"\\wt.exe", L"\\cmd.exe"})
+                CopyFileW(kept.c_str(), (tools + name).c_str(), FALSE);
+        },
+        [=] {
+            wchar_t sys[MAX_PATH] = {};
+            std::wstring cmd = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe");
+            std::optional<Terminal> term = terminalProgram();
+            return term && !samePath(parentPath(term->program), tools) &&
+                   (toLower(leafName(term->program)) == L"wt.exe" || samePath(term->program, cmd)) &&
+                   !commandProgram(probe, false) && samePath(commandProgram(probe).value_or(L""), kept);
+        });
+    add(L"(the tools folder taken away, the test folder back on the PATH, and the four files)",
         [=, this] {
+            SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
             for (const wchar_t* name : {L"0.txt", L"4.txt", L"1 exit-with-3221225786.txt", L"2.txt"})
                 DeleteFileW(path(name).c_str());
             refresh();

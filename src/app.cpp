@@ -230,10 +230,11 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     // written to shows them to read only, if they are there (followNotes).
     notesPath_ = cmd.selfTest ? cmd.folders.at(0) + L"-notes.txt"
                               : joinPath(parentPath(exe), toLower(kAppName) + L"-notes.txt");
-    // Programs kept with Qoqdir, found by their names before the PATH (5.3); a self-test's beside its test folder. Named
-    // after Qoqdir, as its other files are: no folder an unpacked download brings ("tools") passes for it.
-    setToolsFolder(cmd.selfTest ? cmd.folders.at(0) + L"-tools"
-                                : joinPath(parentPath(exe), toLower(kAppName) + L"-tools"));
+    // Programs kept with Qoqdir, found by their names after the PATH (5.3): none for an exe directly in Downloads or on
+    // the Desktop (toolsFolderFor); a self-test's beside its test folder.
+    std::wstring toolsDir = cmd.selfTest ? cmd.folders.at(0) + L"-tools" : toolsFolderFor(parentPath(exe));
+    toolsUnused_ = toolsDir.empty();
+    setToolsFolder(toolsDir);
     bool notesMade = takeNotes();
     if (notesMade) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
     if ((notesMade || exists(notesPath_)) && LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
@@ -856,7 +857,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
                            L"move it away, or write .\\" + c->named + L" to run that one or the full path of the other"
                  : c->ran == Ran::failed
                      ? L"Couldn't start \"" + c->text + L"\": " + c->named
-                     : L"Can't find \"" + c->text + L"\": check its name, or put the program in qoqdir-tools");
+                     : L"Can't find \"" + c->text + L"\": check its name" +
+                           (toolsUnused_ ? L" (qoqdir-tools is off while Qoqdir is directly in Downloads or on the "
+                                           L"Desktop)"
+                                         : L", or put the program in qoqdir-tools"));
             // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
             // on the PATH that doesn't answer makes the reply late.
             if (untouched && GetFocus() == address_) focusEdit(address_);

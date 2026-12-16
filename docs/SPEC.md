@@ -62,7 +62,8 @@ Priorities, in order:
     `%TEMP%` (4.10).
 
   It reads one more folder there, never made by it: `qoqdir-tools\`, programs a
-  command finds by name (5.3).
+  command finds by name (5.3); none while the exe is directly in Downloads or
+  on the Desktop.
 - Names: "Qoqdir" in window titles and messages, lowercase `qoqdir` in file
   names (`qoqdir.exe`, `qoqdir.ini`, `qoqdir-*.log`).
 - Unicode everywhere: file names in any language show, sort, rename and open
@@ -431,7 +432,8 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     `%VARIABLES%` expanded. On This PC, or while the tab's folder isn't shown,
     it runs in the home folder (Windows would give it System32). If it can't
     run: `Can't find "<text>": check its name, or put the program in
-    qoqdir-tools` and a beep; if Windows doesn't start a program or document
+    qoqdir-tools` (5.3 has the message while there is no qoqdir-tools) and a
+    beep; if Windows doesn't start a program or document
     found (a no to its question, a file it can't run, a kind no program
     opens): `Couldn't start "<text>":` and Windows' reason. A line whose
     program, as found on the PATH, is cmd, a .bat or .cmd file (`npm` is one),
@@ -486,15 +488,24 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     line).
     Text that starts with a full path is a path: `"C:\Tools\app.exe" file.txt`
     doesn't run (the path alone does). A program named without a folder (`cmd`,
-    `code`) is the one in the `qoqdir-tools` folder next to the exe if it is
-    there, else the one on the PATH, found the way the Run box finds it; never
-    a file of that name in the current folder, where Windows would look first.
-    The `qoqdir-tools` folder holds only what the user put there (`7zr.exe`),
-    so a notes line can use it wherever Qoqdir runs, on any PC and from any
-    drive letter; Qoqdir never makes the folder. It comes first, as a
-    program's own folder does for Windows, and is named after Qoqdir, as its
-    other files are, so that no folder an unpacked download brings (`tools`)
-    passes for it when the exe sits in Downloads. A
+    `code`) is the one on the PATH, found the way the Run box finds it, else
+    the one in the `qoqdir-tools` folder next to the exe; never a file of that
+    name in the current folder, where Windows would look first. The
+    `qoqdir-tools` folder holds only what the user put there (`7zr.exe`), so a
+    notes line can use it wherever Qoqdir runs, on any PC and from any drive
+    letter; Qoqdir never makes the folder. It comes last, as the user's folders
+    come after the system's on Windows' own PATH: a program put there can add
+    one the PC doesn't have, but never stand in for one it has (`cmd`, `git`),
+    and Ctrl+` never takes its terminal from there. It is named after Qoqdir,
+    as its other files are, so that no folder an unpacked download brings
+    (`tools`) passes for it. An exe directly in Downloads or on the Desktop
+    (the user's or the shared ones; their paths as the registry has them, no
+    server asked) has none, as an archive unpacked next to it could bring one,
+    or a DLL into it that a tool there would load; a line that can't run then
+    says `Can't find "<text>": check its name (qoqdir-tools is off while Qoqdir
+    is directly in Downloads or on the Desktop)`. Whatever else can write next
+    to the exe can still change what Qoqdir runs, so the exe belongs in a
+    folder of its own. A
     document's name (`notes.txt`) still opens the folder's own file. Extensions
     are read as Windows reads them: there's none if a blank follows the period
     (`Mr. Smith` is a program name). With several words, if the first word names
@@ -529,9 +540,10 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   replaces what was there: its first line, selected and focused, ready for
   Enter. The drop runs nothing and is a copy.
 - Ctrl+` opens a terminal in the folder shown: Windows Terminal if installed,
-  otherwise cmd. During a tab switch's read it opens in that tab's folder; on
-  This PC or an unavailable folder, in the home folder. It is found and started
-  on a worker (4.1).
+  otherwise Windows' own cmd (System32's), never one in `qoqdir-tools`. During
+  a tab switch's read it opens in that tab's folder; on This PC or an
+  unavailable folder, in the home folder. It is found and started on a worker
+  (4.1).
 
 ### 5.4 File list
 - Detail view: Name, Date modified, Type and Size (right-aligned, empty for
@@ -1875,8 +1887,12 @@ expected result:
     that is the program's path asks before it's opened; Yes with "Don't ask
     again" opens it and the next line runs without asking, but not one with a
     character that doesn't show.
-    With the test folder on the PATH: a copy in the test's tools folder comes
-    before the PATH's and runs in the folder shown; counted as a console
+    With the test folder on the PATH: a copy in the test's tools folder isn't
+    taken for the PATH's, which runs; an exe directly in Downloads or on the
+    Desktop (the user's or the shared ones, in any case) gets no tools folder,
+    one in a folder of its own there does, and a name found nowhere then says
+    why; with the test folder off the PATH, the copy in the tools folder is
+    taken and runs in the folder shown; counted as a console
     program, it ending with code 3 in a line with a code is told once it has
     ended, but not in a line without one, and for a line run for two items, in
     1 of 2 runs; its two runs of 300 ms go one after the other; the first of
@@ -1884,7 +1900,10 @@ expected result:
     starting and says so; a close while a second run of 1.5 s is to start
     leaves the window open, once, saying why, and the line then ends as it
     would; not counted as one, it isn't told; cmd.exe and a .cmd file are
-    console programs, Explorer and Qoqdir are not. A line for
+    console programs, Explorer and Qoqdir are not; Ctrl+`'s terminal is
+    Windows Terminal or System32's cmd, never a wt.exe or cmd.exe put in the
+    tools folder, and a lookup that leaves the folder out doesn't find the copy
+    there. A line for
     cmd, or for a .cmd file there
     by its name, isn't run in a network folder, nothing asked of the share; the
     copy's name followed by a word holding

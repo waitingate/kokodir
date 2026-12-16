@@ -8,7 +8,9 @@ videos, shrinking pictures.
 ## A first example
 
 1. Download `7zr.exe` from [7-zip.org](https://www.7-zip.org/download.html)
-   and put it in a folder called `qoqdir-tools` next to `qoqdir.exe`.
+   and put it in a folder called `qoqdir-tools` next to `qoqdir.exe`. Qoqdir
+   should be in a folder of its own for that, not directly in Downloads or on
+   the Desktop (see [Where to put your tools](#where-to-put-your-tools)).
 2. Write this line in the notes:
 
        7zr a %e.7z %N
@@ -72,13 +74,22 @@ on its own, outside the braces, is the folder, not the day.
 ## Where to put your tools
 
 Make a folder called `qoqdir-tools` next to `qoqdir.exe` and put your programs
-in it. When a command names a program, Qoqdir looks there first, then in the
-usual places Windows looks. Since the folder travels with Qoqdir, your notes
-keep working when you run Qoqdir from a USB stick, a network share or another
-PC.
+in it. When a command names a program, Qoqdir looks in the usual places Windows
+looks first, then there. Since the folder travels with Qoqdir, your notes keep
+working when you run Qoqdir from a USB stick, a network share or another PC.
 
 Programs you've installed (ffmpeg, Python, VS Code) work as well, as long as
-Windows can find them by name.
+Windows can find them by name. If one of them has the same name as a program
+in `qoqdir-tools`, the installed one runs; give yours another name to run it.
+That way a file someone slips into `qoqdir-tools` can add a program, but it
+can never take the place of one you have, like `cmd` or `git`.
+
+Keep `qoqdir.exe` in a folder of its own: whatever can write next to it can
+change what Qoqdir runs. So Qoqdir doesn't use `qoqdir-tools` at all while
+`qoqdir.exe` sits directly in Downloads or on the Desktop, where archives get
+unpacked, and the status bar says so when a program isn't found. A folder like
+`%LOCALAPPDATA%\Programs\Qoqdir` is fine, and so is a USB stick, or a folder of
+its own inside Downloads (Windows' Extract All makes one).
 
 Qoqdir never runs a program from the folder you're looking at, so a file
 someone left in your Downloads folder can't pretend to be one of your tools.
@@ -88,6 +99,9 @@ with placeholders that goes through cmd, or through a launcher like `sudo` or
 folder (a `certutil.bat` or `certutil.exe` for `cmd /k certutil ...`), and
 the status bar says which. Write `.\certutil` if you do mean that one. cmd
 only looks on the PATH and in the folder you're in, not in `qoqdir-tools`.
+A batch file that a command starts (an npm tool like `prettier.cmd`, or one
+of your own) finds the programs it names the same way, in the folder you're
+in first.
 
 ## Examples to copy
 

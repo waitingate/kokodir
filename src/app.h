@@ -439,6 +439,7 @@ private:
     std::wstring readAheadPath_;  // ...and its folder
     UINT commands_ = 0;       // commands typed in the address bar: an older one's reply leaves the box alone
     UINT commandsDone_ = 0;   // ...whose replies came back (self-test)
+    bool toolsUnused_ = false;   // the exe is directly in Downloads or on the Desktop: no qoqdir-tools (5.3)
     int loadsDone_ = 0;     // folder reads that reported back (self-test)
     int loadsWasted_ = 0;   // ...of which a newer load had replaced, yet they read the whole folder (self-test)
     UINT uncountedLoad_ = 0;   // a read the self-test leaves stuck on a network timeout: in neither count

@@ -260,9 +260,9 @@ int folderIcon() {
 
 std::shared_ptr<const std::wstring> sharedTypeName(const Item& it) { return typeInfo(it).type; }
 
-std::wstring knownFolder(REFKNOWNFOLDERID id) {
+std::wstring knownFolder(REFKNOWNFOLDERID id, DWORD flags) {
     PWSTR p = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(id, 0, nullptr, &p);
+    HRESULT hr = SHGetKnownFolderPath(id, flags, nullptr, &p);
     std::unique_ptr<wchar_t, CoTaskMemDeleter> owned(p);   // freed even when the call fails
     return SUCCEEDED(hr) ? p : L"";
 }
@@ -513,6 +513,17 @@ void setToolsFolder(const std::wstring& dir) {
     toolsFolder = dir;
 }
 
+std::wstring toolsFolderFor(const std::wstring& dir) {
+    // None directly in Downloads or on the Desktop, the user's or the shared ones, where downloads and other people's
+    // files land: an archive unpacked next to the exe could bring a qoqdir-tools, or a DLL into it that a tool there
+    // would load. Their paths only, from the registry: a server one of them is on isn't asked, as the window waits.
+    for (const KNOWNFOLDERID* id :
+         {&FOLDERID_Downloads, &FOLDERID_Desktop, &FOLDERID_PublicDownloads, &FOLDERID_PublicDesktop})
+        if (samePath(knownFolder(*id, KF_FLAG_DONT_VERIFY), dir)) return L"";
+    // Named after Qoqdir, as its other files are: no folder an unpacked download brings ("tools") passes for it.
+    return joinPath(dir, toLower(kAppName) + L"-tools");
+}
+
 bool consoleProgram(const std::wstring& path) {
     SHFILEINFOW sfi{};
     DWORD_PTR type = SHGetFileInfoW(path.c_str(), 0, &sfi, sizeof sfi, SHGFI_EXETYPE);
@@ -632,11 +643,11 @@ bool namesFolder(const std::wstring& dir, const std::wstring& name) {
 }  // namespace
 
 // The full path a bare name typed in the address bar runs, found the way the Run box finds one: the PATH, then
-// App Paths. Windows would also look in the folder shown, where a program of that name could be waiting (in
-// Downloads, on a USB stick), so a program name found in neither place comes back as nothing and is not run from
-// there (5.3). A path or a web address (it has a slash or colon), and a document name (an extension outside
+// App Paths; then qoqdir-tools. Windows would also look in the folder shown, where a program of that name could be
+// waiting (in Downloads, on a USB stick), so a program name found in none of them comes back as nothing and is not
+// run from there (5.3). A path or a web address (it has a slash or colon), and a document name (an extension outside
 // PATHEXT, "notes.txt"), stay as typed: a document still opens the folder shown's own.
-std::optional<std::wstring> commandProgram(const std::wstring& name) {
+std::optional<std::wstring> commandProgram(const std::wstring& name, bool tools) {
     if (name.find_first_of(L"\\/:") != std::wstring::npos) return name;
     // Windows reads a name without its quotes, and without the spaces and periods at its end: "cmd.exe." would pass
     // for a document here, and be the folder's own cmd.exe there.
@@ -664,17 +675,7 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
         }
         return std::wstring();
     };
-    // First the qoqdir-tools folder next to the exe, which holds only what the user put there: a program kept with Qoqdir
-    // (7zr) runs wherever Qoqdir does, on any PC, from any drive letter (5.3). Asked for each name as a file there:
-    // SearchPath would take a ";" in the folder's own name for the end of one folder.
-    for (size_t at = 0, end; !toolsFolder.empty() && (end = exts.find(L';', at)) != std::wstring::npos; at = end + 1) {
-        std::wstring ext = exts.substr(at, end - at);
-        if (ext.empty() || (!own.empty() && ext != own)) continue;
-        std::wstring tool = joinPath(toolsFolder, own.empty() ? name + ext : name);
-        DWORD attrs = GetFileAttributesW(tool.c_str());
-        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) return tool;
-    }
-    // Then folder by folder along the PATH.
+    // Folder by folder along the PATH, then App Paths.
     std::wstring path = expandVars(L"%PATH%");
     for (size_t from = 0, semi; from <= path.size(); from = semi + 1) {
         semi = std::min(path.find(L';', from), path.size());
@@ -684,6 +685,18 @@ std::optional<std::wstring> commandProgram(const std::wstring& name) {
     }
     std::wstring app = appPathProgram(name);
     if (!app.empty()) return app;
+    // Last the qoqdir-tools folder next to the exe: a program kept with Qoqdir (7zr) runs wherever Qoqdir does, on any
+    // PC, from any drive letter, and one put there can only add a program the PC doesn't have, never stand in for one
+    // it has (cmd, git), as the system's folders come before the user's on Windows' own PATH (5.3). Asked for each name
+    // as a file there: SearchPath would take a ";" in the folder's own name for the end of one folder.
+    for (size_t at = 0, end; tools && !toolsFolder.empty() && (end = exts.find(L';', at)) != std::wstring::npos;
+         at = end + 1) {
+        std::wstring ext = exts.substr(at, end - at);
+        if (ext.empty() || (!own.empty() && ext != own)) continue;
+        std::wstring tool = joinPath(toolsFolder, own.empty() ? name + ext : name);
+        DWORD attrs = GetFileAttributesW(tool.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) return tool;
+    }
     // A web address that ends as a program's name does ("www.example.com"): with its scheme put in front, as the Run
     // box reads it, it is no file's name in the folder shown.
     wchar_t url[2084];   // the longest a web address gets
@@ -838,9 +851,11 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
 }
 
 std::optional<Terminal> terminalProgram() {
-    if (std::optional<std::wstring> wt = commandProgram(L"wt")) return Terminal{*wt, L"-d ."};   // "." is its folder
-    if (std::optional<std::wstring> cmd = commandProgram(L"cmd")) return Terminal{*cmd, L""};
-    return std::nullopt;
+    // Qoqdir's own choice, so never from qoqdir-tools, and cmd from where Windows keeps it, whatever the PATH holds.
+    // Windows Terminal is told "." for the folder: the one it is started in.
+    if (std::optional<std::wstring> wt = commandProgram(L"wt", false)) return Terminal{*wt, L"-d ."};
+    wchar_t sys[MAX_PATH];
+    return Terminal{joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe"), L""};
 }
 
 bool startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir) {

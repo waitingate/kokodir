@@ -107,7 +107,7 @@ const wchar_t kCommandLine[] =
     L"  Bookmarks\\        shortcuts shown at the top of the tree\n"
     L"  Bookmarks\\Tabs\\   tabs saved with Ctrl+S\n"
     L"  qoqdir-tools\\     your own programs for commands (7zr.exe),\n"
-    L"                    found by name before the PATH; make it yourself\n";
+    L"                    found by name after the PATH; make it yourself\n";
 
 void helpBox(HWND owner, const std::wstring& text, UINT icon) {   // titled with the version
     std::wstring title = std::wstring(kAppName) + L" " QOQDIR_VERSION;

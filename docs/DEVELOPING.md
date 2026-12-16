@@ -233,8 +233,9 @@ The notes (5.12):
   names, and gets back a line per run, or the reason why not. `runFilled`
   starts each, and gives a shell only plain values. `commandProgram` looks in
   the `qoqdir-tools` folder (`setToolsFolder`, from `App::create`; a
-  self-test's is `<test folder>-tools`) before the PATH, each name as a file
-  there. For a line
+  self-test's is `<test folder>-tools`) after the PATH and App Paths, each
+  name as a file there, and not for `terminalProgram`; `toolsFolderFor` gives
+  none for an exe directly in Downloads or on the Desktop. For a line
   with codes, the worker waits for each console program it starts
   (`consoleProcess`: the process's image, else the file, by SHGFI_EXETYPE
   without a Windows version) before the next run, with

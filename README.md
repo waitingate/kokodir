@@ -85,9 +85,9 @@ and Search in Explorer for those.
 
 ## Download
 
-Get `qoqdir-<version>.zip` from [Releases](../../releases), unzip it somewhere
-you can write to (not Program Files: settings and notes are saved next to the
-exe), and run `qoqdir.exe`. Windows 10 or 11, x64.
+Get `qoqdir-<version>.zip` from [Releases](../../releases), unzip it into a
+folder of its own that you can write to (not Program Files: settings and notes
+are saved next to the exe), and run `qoqdir.exe`. Windows 10 or 11, x64.
 
 The exe isn't signed, so Windows may say "Windows protected your PC" the first
 time: More info, Run anyway. Each release lists the zip's SHA-256.
@@ -165,8 +165,9 @@ Placeholders in it stand for those files:
 For example, `ffmpeg -i %n %b.mp4` converts each selected video, and
 `7zr a %e.7z %N` packs them all into one archive named after the first.
 Programs you want to carry along with Qoqdir, like `7zr.exe`, go in a
-`qoqdir-tools` folder next to `qoqdir.exe`. These are the same placeholders
-Linux file managers like Thunar and Nemo use.
+`qoqdir-tools` folder next to `qoqdir.exe`, with Qoqdir in a folder of its
+own (not directly in Downloads or on the Desktop). These are the same
+placeholders Linux file managers like Thunar and Nemo use.
 
 [Running your own tools](docs/COMMANDS.md) explains it all, with examples to
 copy for 7-Zip, zip files, ffmpeg, ImageMagick and more. Inside Qoqdir,
