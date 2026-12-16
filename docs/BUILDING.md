@@ -198,6 +198,7 @@ replaces, hence the linker flag:
 ```powershell
 cmake -S . -B build-checked -G Ninja "-DCMAKE_CXX_FLAGS=-fsanitize=undefined -fno-sanitize=vptr -fsanitize-undefined-trap-on-error -fstack-protector-strong -D_GLIBCXX_DEBUG" "-DCMAKE_EXE_LINKER_FLAGS=-Wl,--allow-multiple-definition"
 cmake --build build-checked
+build-checked\unit_tests.exe
 powershell -File tests\watch-windows.ps1 -Exe build-checked\qoqdir-test.exe
 ```
 
