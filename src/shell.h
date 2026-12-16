@@ -239,6 +239,8 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // title as these, and Commands and codes, the help for running a line.
 constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203, kNotesHelp = 204;
 void serveNotes(HWND notes);
+// The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
+HMENU notesMenu(HWND notes, bool selected);
 
 // ---------------------------------------------------------------- shell process
 

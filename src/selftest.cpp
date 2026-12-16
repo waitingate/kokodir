@@ -1475,7 +1475,33 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTestKey('S', true);
         },
         [=, this] { return notesFile() == "x" && message() == L"Notes saved" && !exists(path(L"Bookmarks\\Tabs")); });
+    // The notes' own menu, as their box asks for it on a right-click: what can't be done is gray. Cut, Copy, Delete,
+    // Run this line, Sort and Change note title, + or - each.
+    auto notesMenuOf = [this](bool selected) {
+        HMENU m = notesMenu(notes_, selected);
+        std::wstring states;
+        for (UINT id : {UINT(WM_CUT), UINT(WM_COPY), UINT(WM_CLEAR), UINT(kRunNoteLine), UINT(kSortNotes),
+                        UINT(kNoteTitle)})
+            states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
+        DestroyMenu(m);
+        return states;
+    };
+    static std::wstring notesMenus;
+    add(L"the notes' menu grays Cut, Copy and Delete with nothing selected, and in notes that can only be read Cut, "
+        L"Delete, Sort and Change note title, but not Run this line (5.12)",
+        [=, this] {
+            notesMenus = notesMenuOf(false) + L" " + notesMenuOf(true);
+            SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
+            notesMenus += L" " + notesMenuOf(true);
+            SendMessageW(notes_, EM_SETREADONLY, FALSE, 0);
+        },
+        [=, this] {
+            selfTest_->note = notesMenus;
+            return notesMenus == L"---+++ ++++++ -+-+--";
+        });
     emptyNotes(L"(and empty them)");
+    add(L"...and in empty notes Run this line and Sort as well (5.12)", nullptr,
+        [=, this] { return notesMenuOf(false) == L"-----+"; });
     add(L"text dropped on the address bar is put there, its first line only, with the focus, ready for Enter (5.3)",
         [=, this] {
             Com<IDataObject> data = textDrag(L"D:\\logs\r\nmore");
@@ -7781,6 +7807,33 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return commandsDone_ == commands_ && asked->size() == 1 &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (wsl in the line)");
         });
+    // cmd looks for a bare name in the folder it starts in before the PATH: a program of that name put there would run
+    // in place of the one the line means, so the line runs nothing and says which (5.3). Looked for as cmd would, which
+    // this PC may have told to take none from there: not for this step.
+    auto noCurrentDir = std::make_shared<std::optional<std::wstring>>();
+    add(L"a line with a code runs nothing where cmd would take a program it names from the folder shown, and says "
+        L"which (5.3)",
+        [=, this] {
+            writeFile(path(L"qoqdir-planted.bat"), "@echo ran>qoqdir-planted.said");
+            wchar_t was[64];
+            DWORD had = GetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", was, DWORD(std::size(was)));
+            if (had && had < std::size(was)) *noCurrentDir = was;
+            SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", nullptr);
+            noteLine(L"cmd /c qoqdir-planted %n", 1);
+        },
+        [=, this] {
+            return commandsDone_ == commands_ && asked->size() == 1 && !exists(path(L"qoqdir-planted.said")) &&
+                   message() == L"Not run: \"qoqdir-planted\" is also in the folder shown, where it would be taken "
+                                L"first; move it away, or write .\\qoqdir-planted to run that one or the full path of "
+                                L"the other";
+        });
+    add(L"(and that program taken away)",
+        [=, this] {
+            if (*noCurrentDir) SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", (*noCurrentDir)->c_str());
+            DeleteFileW(path(L"qoqdir-planted.bat").c_str());
+            DeleteFileW(path(L"qoqdir-planted.said").c_str());
+        },
+        [=, this] { return idle() && !listed(L"qoqdir-planted.bat"); });
     // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
     const std::wstring spaced = path(kSpacedProbe);
     add(L"a typed line with a code runs a program on the PATH whose name has a blank, given in quotes (5.12)",

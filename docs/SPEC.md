@@ -1753,7 +1753,10 @@ expected result:
     the same way; a right-button drop leaves the path with no menu; a name
     ending in a period keeps it; a drag whose source says its file list is
     another kind of medium than memory leaves nothing. What was dropped is
-    saved, and another program can read the file but not write it. Ctrl+M in the
+    saved, and another program can read the file but not write it. The notes'
+    menu grays Cut, Copy and Delete with nothing selected; in notes that can
+    only be read, Cut, Delete, Sort and Change note title, not Run this line;
+    in empty notes, Run this line and Sort as well. Ctrl+M in the
     notes hides them (the tree takes their place, the list gets the focus); with
     the tree hidden too, Ctrl+M brings both back. Ctrl+S saves at once, says so
     and creates no `Bookmarks\Tabs`. Two lines dropped on the address bar leave
@@ -1936,9 +1939,11 @@ expected result:
     typed with U+202E it isn't run, and the status bar doesn't mention the
     notes; with nothing selected, `%b` runs nothing and says why, and a notes
     line with `%{%Y-%m-%d}` runs once with the day, shown in its question;
-    cmd isn't given the name with the `&`; a copy whose name has a blank, typed
-    in quotes (`"qoqdir probe" %n`), runs. Run this line on the notes' menu goes to the
-    folder on the caret's line.
+    cmd isn't given the name with the `&`; `cmd /c qoqdir-planted %n` runs
+    nothing while a `qoqdir-planted.bat` is in the folder shown, and says
+    which; a copy whose name has a blank, typed in quotes (`"qoqdir probe"
+    %n`), runs. Run this line on the notes' menu goes to the folder on the
+    caret's line.
     A copy that faults inside a DLL, in its window procedure, logs exception
     0xC0000005 outside the exe. A DLL loaded by name is never taken from next to
     the exe. Open in Explorer and Search in Explorer are checked by hand.

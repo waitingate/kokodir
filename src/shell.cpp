@@ -1504,31 +1504,9 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetContextMenu(WORD type, LPOLEOBJECT, CHARRANGE* sel, HMENU* menu) override {
-        *menu = nullptr;
-        if (type & GCM_RIGHTMOUSEDROP) return E_NOTIMPL;   // a drop made with the right button: taken as any other
-        UINT some = sel->cpMin != sel->cpMax ? MF_STRING : MF_GRAYED;
-        UINT gone = readOnly() ? MF_GRAYED : some;   // nothing goes from notes that can only be read
-        *menu = CreatePopupMenu();   // the box shows it, and frees it
-        AppendMenuW(*menu, SendMessageW(notes_, EM_CANUNDO, 0, 0) ? MF_STRING : MF_GRAYED, WM_UNDO, L"Undo");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(*menu, gone, WM_CUT, L"Cut");
-        AppendMenuW(*menu, some, WM_COPY, L"Copy");
-        AppendMenuW(*menu, SendMessageW(notes_, EM_CANPASTE, 0, 0) ? MF_STRING : MF_GRAYED, WM_PASTE, L"Paste");
-        AppendMenuW(*menu, gone, WM_CLEAR, L"Delete");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(*menu, MF_STRING, EM_SETSEL, L"Select All");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        UINT run = GetWindowTextLengthW(notes_) ? MF_STRING : MF_GRAYED;   // notes only read run it too (Ctrl+Enter)
-        AppendMenuW(*menu, run, kRunNoteLine, L"Run this line\tCtrl+Enter");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        UINT sort = readOnly() || !GetWindowTextLengthW(notes_) ? MF_GRAYED : MF_STRING;
-        AppendMenuW(*menu, sort, kSortNotes, L"Sort A to Z");
-        AppendMenuW(*menu, sort, kSortNotesDown, L"Sort Z to A");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(*menu, readOnly() ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
-        AppendMenuW(*menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(*menu, MF_STRING, kNotesHelp, L"Commands and codes");   // how to run a line on the selection
-        return S_OK;
+        // A drop made with the right button is taken as any other. The box shows the menu, and frees it.
+        *menu = type & GCM_RIGHTMOUSEDROP ? nullptr : notesMenu(notes_, sel->cpMin != sel->cpMax);
+        return *menu ? S_OK : E_NOTIMPL;
     }
 
 private:
@@ -1536,6 +1514,32 @@ private:
     HWND notes_;
 };
 }  // namespace
+
+HMENU notesMenu(HWND notes, bool selected) {
+    bool readOnly = GetWindowLongPtrW(notes, GWL_STYLE) & ES_READONLY, text = GetWindowTextLengthW(notes);
+    UINT some = selected ? MF_STRING : MF_GRAYED;
+    UINT gone = readOnly ? MF_GRAYED : some;   // nothing goes from notes that can only be read
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, SendMessageW(notes, EM_CANUNDO, 0, 0) ? MF_STRING : MF_GRAYED, WM_UNDO, L"Undo");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, gone, WM_CUT, L"Cut");
+    AppendMenuW(menu, some, WM_COPY, L"Copy");
+    AppendMenuW(menu, SendMessageW(notes, EM_CANPASTE, 0, 0) ? MF_STRING : MF_GRAYED, WM_PASTE, L"Paste");
+    AppendMenuW(menu, gone, WM_CLEAR, L"Delete");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, EM_SETSEL, L"Select All");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, text ? MF_STRING : MF_GRAYED, kRunNoteLine, L"Run this line\tCtrl+Enter");   // read-only too
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    UINT sort = readOnly || !text ? MF_GRAYED : MF_STRING;
+    AppendMenuW(menu, sort, kSortNotes, L"Sort A to Z");
+    AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kNotesHelp, L"Commands and codes");   // how to run a line on the selection
+    return menu;
+}
 
 void serveNotes(HWND notes) {
     Com<IRichEditOleCallback> asks = Com<IRichEditOleCallback>::adopt(new NoteAsks(notes));
