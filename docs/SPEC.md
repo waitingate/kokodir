@@ -1104,8 +1104,11 @@ is on a monitor.
   - The first word is the program, as typed: a code in it stops the line ("The
     program can't come from a code"). A word ends at a blank, or is what one
     pair of quotes holds. A value stays inside its code's word, which gets
-    quotes if it contains a blank, with trailing backslashes doubled (`"%d"` in
-    `E:\` is `"E:\\"`). `%F` and `%N` must be words by themselves ("%F stands
+    quotes if the value holds a blank, `'`, `[` or `{` (a program built with
+    Cygwin or MSYS2, as Git's `ls` is, takes `'` for a quote and `[1]` or
+    `{a,b}` for a pattern of names in a word without quotes; what is typed
+    stays as it is), with trailing backslashes doubled (`"%d"` in `E:\` is
+    `"E:\\"`). `%F` and `%N` must be words by themselves ("%F stands
     alone, as a word of its own"). Quotes anywhere else are refused ("In a line
     with codes, quotes go round a whole word"); a backslash before a closing
     quote is the word's (`"D:\"` is `D:\`, doubled as it goes out). A value
@@ -1375,13 +1378,14 @@ At least these, with concrete examples:
   `%%`, a code
   followed by a letter; a date's pattern at a set moment, in any order, the
   same in each run, without a selection or folder, and refused with anything
-  else in its braces or no `}`, or in the program's word; a value with a blank in quotes, a backslash before a
-  closing quote doubled, every word coming back whole (random folders and
-  names too); nothing selected, This PC, `%F` inside a word, a code in the
-  program's word, quotes not around a whole word, a line too long; which values
-  are plain, which programs are shells and how much (PowerShell takes no blank,
-  ssh none either, cmd none when its line names another shell, the one that
-  takes least kept: wsl in `cmd /c powershell -c wsl`), cmd's quoted
+  else in its braces or no `}`, or in the program's word; a value with a
+  blank, `'`, `[` or `{` in quotes, as typed text with them isn't, a backslash
+  before a closing quote doubled, every word coming back whole (random folders
+  and names too); nothing selected, This PC, `%F` inside a word, a code in the
+  program's word, quotes not around a whole word, a line too long; which
+  values are plain, which programs are shells and how much (PowerShell takes
+  no blank, ssh none either, cmd none when its line names another shell, the
+  one that takes least kept: wsl in `cmd /c powershell -c wsl`), cmd's quoted
   first word after `/c` and a quoted command there, which runs keep their
   window open and which codes are a stop, which can't stay in a network folder
   (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt,

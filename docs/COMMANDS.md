@@ -181,9 +181,10 @@ worked.
 
 ## Good to know
 
-You don't need quotes. Qoqdir adds them around names with spaces. Don't put
-your own quotes around a placeholder in the middle of a word; quotes around a
-whole word are fine.
+You don't need quotes. Qoqdir adds them around names with spaces, or with
+`'`, `[` or `{`, which Git's and other Unix-style programs read in their own
+way. Don't put your own quotes around a placeholder in the middle of a word;
+quotes around a whole word are fine.
 
 Some programs work one file at a time. When a line runs once for each file,
 programs that open a black console window (7zr, ffmpeg, Python, batch files)

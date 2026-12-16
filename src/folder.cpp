@@ -79,6 +79,9 @@ std::wstring withoutDots(const std::wstring& p) {
 }
 
 const wchar_t kBlanks[] = L" \t\r";   // "\r": a line of the notes, as their box gives them, ends in one
+// What puts a code's word in quotes when a value holds it: a blank, and what a program built with Cygwin or MSYS2 (Git's
+// ls, rsync) reads in a word without quotes as a quote (') or a pattern of names ([1], {a,b}).
+const wchar_t kQuoteFor[] = L" \t'[{";
 
 // Pointer to the extension inside name (".txt"), or to the terminating zero. As Windows finds one: none with a blank or
 // a backslash after its period ("Mr. Smith"), or a program's name typed so would pass for a document (5.3).
@@ -802,6 +805,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             }
             std::wstring word;
             std::vector<size_t> starts{0};   // where a value starts in it: a word may name all of a drive from there
+            bool quote = wrapped;            // what is typed stays as it is: only a value puts the word in quotes
             if (out.empty()) {
                 // The program, as typed: never a code's to name.
                 for (size_t k = 0; k < inside.size(); ++k)
@@ -818,7 +822,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     check(v);
                     for (const std::wstring& w : {inCodePage(v, codePage), v})   // as an older program gets it too
                         if (f.whole.empty()) f.whole = wholeOf(w, home);
-                    (out += L" ") += v.find_first_of(kBlanks) != v.npos ? quoted(v) : v;
+                    (out += L" ") += v.find_first_of(kQuoteFor) != v.npos ? quoted(v) : v;
                 }
                 continue;
             } else {
@@ -850,6 +854,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                         if (code != L'{' && atStart && number(v)) v = L".\\" + v;
                         check(v);
                         starts.push_back(word.size());
+                        quote = quote || v.find_first_of(kQuoteFor) != v.npos;
                         word += v;
                         root = v.ends_with(L'\\');
                     }
@@ -859,7 +864,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     for (size_t start : starts)
                         if (f.whole.empty() && starts.size() > 1) f.whole = wholeOf(w->substr(start), home);
             }
-            (out += out.empty() ? L"" : L" ") += wrapped || word.find_first_of(kBlanks) != word.npos ? quoted(word) : word;
+            (out += out.empty() ? L"" : L" ") += quote ? quoted(word) : word;
         }
         if (out.size() > 32000)   // Windows' limit is 32,767: the code that made it so, if one did, and the way round it
             f.error = all ? L"Too long for Windows: %" + std::wstring(1, all) +

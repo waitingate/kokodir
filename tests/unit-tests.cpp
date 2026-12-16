@@ -634,6 +634,12 @@ int main(int argc, char** argv) {
         // in any script, a digit, "." and "_" start names that stay as they are.
         CHECK_EQ(runs(L"tool %N", dir, {L"+!calc", L"@x", L"~y", L"資料.txt", L"_a", L".gitignore", L"7z"}),
                  L"tool .\\+!calc .\\@x .\\~y 資料.txt _a .gitignore 7z");
+        // A value with ' [ or { gets quotes too: a program built with Cygwin or MSYS2 (Git's ls, rsync) takes ' for a
+        // quote and [ or { for a pattern of names, in a word without quotes. What is typed stays as it is.
+        CHECK_EQ(runs(L"tool %N", dir, {L"it's.txt", L"a[1].txt", L"{a,b}.txt", L"a]b}.txt"}),
+                 L"tool \"it's.txt\" \"a[1].txt\" \".\\{a,b}.txt\" a]b}.txt");
+        CHECK_EQ(runs(L"tool --in=%n x'y [z]", dir, {L"it's"}), L"tool \"--in=it's\" x'y [z]");
+        CHECK_EQ(runs(L"tool '%n'", dir, {L"a.txt"}), L"tool 'a.txt'");
         // %F and %N: one run, each item a word of its own.
         CHECK_EQ(runs(L"7z a backup.7z %F"),
                  L"7z a backup.7z \"D:\\my work\\a b.txt\" \"D:\\my work\\c.mp4\" \"D:\\my work\\-x\"");
@@ -671,7 +677,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"tool %p", L"", {}), L"error: %p needs a folder shown: open one first");
         CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}\\", {}),
                  L"error: %p: \\\\?\\Volume{1}\\ has no name of its own; %d gives its path");
-        CHECK_EQ(runs(L"tool %%p %d", L"\\\\?\\Volume{1}\\", {}), L"tool %p \\\\?\\Volume{1}\\");
+        CHECK_EQ(runs(L"tool %%p %d", L"\\\\?\\Volume{1}\\", {}), L"tool %p \"\\\\?\\Volume{1}\\\\\"");
         CHECK_EQ(runs(L"tool %p.7z", L"\\\\?\\Volume{1}", {}),   // as a tab holds it, without the last backslash
                  L"error: %p: \\\\?\\Volume{1} has no name of its own; %d gives its path");
         // A letter outside ASCII ends a code, so a name can go on in Chinese: "%b\x5099\x4EFD" is "a" and the rest.
