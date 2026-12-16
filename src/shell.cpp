@@ -1229,8 +1229,8 @@ std::vector<std::wstring> draggedPaths(IDataObject* data, DWORD allowed) {
     STGMEDIUM med{};
     if (!data || !(allowed & (DROPEFFECT_COPY | DROPEFFECT_MOVE)) || FAILED(data->GetData(&fmt, &med))) return paths;
     // The names one after another, read straight (DragQueryFileW(i) starts from the first name each time), and no
-    // further than the memory goes: another program wrote them.
-    size_t size = GlobalSize(med.hGlobal);
+    // further than the memory goes: another program wrote them, and handed them over as memory only if it says so.
+    size_t size = med.tymed == TYMED_HGLOBAL ? GlobalSize(med.hGlobal) : 0;
     if (auto* drop = size > sizeof(DROPFILES) ? static_cast<const char*>(GlobalLock(med.hGlobal)) : nullptr) {
         auto* files = reinterpret_cast<const DROPFILES*>(drop);
         if (files->pFiles < size) {
@@ -1392,8 +1392,9 @@ public:
         STGMEDIUM med{};
         *effect = DROPEFFECT_NONE;
         if (!data || FAILED(data->GetData(&text_, &med))) return S_OK;
-        if (auto* p = static_cast<const wchar_t*>(GlobalLock(med.hGlobal))) {
-            size_t size = GlobalSize(med.hGlobal) / sizeof(wchar_t), end = 0;   // no further than the memory goes
+        // Memory only if the drag's source says so, and no further than it goes.
+        if (auto* p = med.tymed == TYMED_HGLOBAL ? static_cast<const wchar_t*>(GlobalLock(med.hGlobal)) : nullptr) {
+            size_t size = GlobalSize(med.hGlobal) / sizeof(wchar_t), end = 0;
             while (end < size && p[end] && p[end] != L'\r' && p[end] != L'\n') ++end;
             take_(std::wstring(p, end));
             GlobalUnlock(med.hGlobal);

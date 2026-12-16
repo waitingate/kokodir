@@ -50,6 +50,65 @@ namespace {
 constexpr wchar_t kProbe[] = L"qoqdir-probe.exe";   // this exe under another name is what a step starts (launchProbe)
 constexpr wchar_t kSpacedProbe[] = L"qoqdir probe.exe";   // the same, for a program name with a blank in it
 
+// A drag of one kind of data whose source, broken or hostile, hands it over in memory but says it is another kind of
+// medium (TYMED_NULL), which nothing reads: the memory stays its own.
+class MislabeledDrag final : public IDataObject {
+public:
+    MislabeledDrag(CLIPFORMAT format, const std::string& bytes)
+        : format_(format), memory_(GlobalAlloc(GMEM_MOVEABLE, bytes.size())) {
+        if (void* p = memory_ ? GlobalLock(memory_) : nullptr) {
+            memcpy(p, bytes.data(), bytes.size());
+            GlobalUnlock(memory_);
+        }
+    }
+    ~MislabeledDrag() { GlobalFree(memory_); }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = id == IID_IUnknown || id == IID_IDataObject ? this : nullptr;
+        if (!*out) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG left = --refs_;
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE GetData(FORMATETC* fmt, STGMEDIUM* med) override {
+        if (QueryGetData(fmt) != S_OK) return DV_E_FORMATETC;
+        *med = {};
+        med->tymed = TYMED_NULL;
+        med->hGlobal = memory_;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE QueryGetData(FORMATETC* fmt) override {
+        return fmt && fmt->cfFormat == format_ && (fmt->tymed & TYMED_HGLOBAL) ? S_OK : DV_E_FORMATETC;
+    }
+    HRESULT STDMETHODCALLTYPE GetDataHere(FORMATETC*, STGMEDIUM*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE GetCanonicalFormatEtc(FORMATETC*, FORMATETC*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE SetData(FORMATETC*, STGMEDIUM*, BOOL) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE EnumFormatEtc(DWORD, IEnumFORMATETC** out) override {
+        *out = nullptr;
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE DAdvise(FORMATETC*, DWORD, IAdviseSink*, DWORD*) override {
+        return OLE_E_ADVISENOTSUPPORTED;
+    }
+    HRESULT STDMETHODCALLTYPE DUnadvise(DWORD) override { return OLE_E_ADVISENOTSUPPORTED; }
+    HRESULT STDMETHODCALLTYPE EnumDAdvise(IEnumSTATDATA**) override { return OLE_E_ADVISENOTSUPPORTED; }
+
+private:
+    CLIPFORMAT format_;
+    HGLOBAL memory_;
+    ULONG refs_ = 1;
+};
+
+Com<IDataObject> mislabeled(CLIPFORMAT format, const std::string& bytes) {
+    Com<IDataObject> data;
+    *data.put() = new MislabeledDrag(format, bytes);
+    return data;
+}
+
 std::wstring testRoot() {
     wchar_t temp[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, temp);
@@ -1367,6 +1426,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 *heldTillSaved = true;
             return *heldTillSaved && saved && write != INVALID_HANDLE_VALUE;
         });
+    // A drag's memory is read only when its source says it is memory: what else it is, Windows can't tell.
+    static std::wstring notesAtDrag;
+    add(L"a file drag whose source says its list is another kind of medium than memory leaves nothing in the notes "
+        L"(5.12)",
+        [=, this] {
+            DROPFILES head{};
+            head.pFiles = sizeof head;
+            head.fWide = TRUE;
+            std::wstring list = path(L"file1.txt") + L'\0' + L'\0';
+            std::string bytes(reinterpret_cast<const char*>(&head), sizeof head);
+            bytes.append(reinterpret_cast<const char*>(list.data()), list.size() * sizeof(wchar_t));
+            notesAtDrag = windowText(notes_);
+            answers = dropOnNotes(mislabeled(CF_HDROP, bytes), MK_LBUTTON);
+        },
+        [=, this] { return windowText(notes_) == notesAtDrag; });   // the box answers each drop with a copy
     add(L"Ctrl+M hides the notes: the tree takes their place, and the focus goes from the notes to the list (5.12)",
         [=, this] {
             SetFocus(notes_);
@@ -1410,6 +1484,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             answers = {enter, drop, DROPEFFECT_COPY};
         },
         [=, this] { return answers == copied && windowText(address_) == L"D:\\logs" && GetFocus() == address_; });
+    escBack();
+    static std::wstring addressBefore;
+    add(L"...but not text whose source says it is another kind of medium than memory (5.3)",
+        [=, this] {
+            std::wstring text = L"D:\\other";
+            Com<IDataObject> data = mislabeled(CF_UNICODETEXT, std::string(reinterpret_cast<const char*>(text.c_str()),
+                                                                           (text.size() + 1) * sizeof(wchar_t)));
+            DWORD enter = DROPEFFECT_COPY, drop = enter;
+            addressBefore = windowText(address_);
+            addressDrop_->DragEnter(data.get(), MK_LBUTTON, {}, &enter);
+            addressDrop_->Drop(data.get(), 0, {}, &drop);
+            answers = {enter, drop, DROPEFFECT_NONE};
+        },
+        [=, this] { return answers[1] == DROPEFFECT_NONE && windowText(address_) == addressBefore; });
     escBack();
     // The notes drawn into a bitmap: whether their first lines show anything but their own gray.
     auto notesInked = [this] {

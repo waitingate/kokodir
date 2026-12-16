@@ -1746,15 +1746,18 @@ expected result:
     from the tree to the notes and on. A file dragged onto them (also with
     Shift) leaves its path as a line and is answered with a copy; text is copied
     the same way; a right-button drop leaves the path with no menu; a name
-    ending in a period keeps it. What was dropped is saved, and another program
-    can read the file but not write it. Ctrl+M in the notes hides them (the tree
-    takes their place, the list gets the focus); with the tree hidden too,
-    Ctrl+M brings both back. Ctrl+S saves at once, says so and creates no
-    `Bookmarks\Tabs`. Two lines dropped on the address bar leave the first
-    there, focused, answered with a copy. Empty, the notes show their pale name;
-    with a space in them, they don't. Ctrl+Enter on the second of three lines,
-    `sub`'s path, opens `sub`; on a tab and quotes, nothing. The test's file
-    pasted in leaves its path as a line, after text on a line of its own.
+    ending in a period keeps it; a drag whose source says its file list is
+    another kind of medium than memory leaves nothing. What was dropped is
+    saved, and another program can read the file but not write it. Ctrl+M in the
+    notes hides them (the tree takes their place, the list gets the focus); with
+    the tree hidden too, Ctrl+M brings both back. Ctrl+S saves at once, says so
+    and creates no `Bookmarks\Tabs`. Two lines dropped on the address bar leave
+    the first there, focused, answered with a copy; text that its source says is
+    another kind of medium than memory isn't taken. Empty, the notes show their
+    pale name; with a space in them, they don't. Ctrl+Enter on the second of
+    three lines, `sub`'s path, opens `sub`; on a tab and quotes, nothing. The
+    test's file pasted in leaves its path as a line, after text on a line of its
+    own.
     WM_ENDSESSION saves the notes before it returns. Sort A to Z with nothing
     selected sorts all lines, numbers first and the blank one last, selects
     them, and one Undo takes it back; Sort Z to A with a selection across two
