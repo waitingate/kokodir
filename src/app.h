@@ -83,7 +83,7 @@ struct Deleted {   // a delete's reply from its worker (deleteSelection, deleteN
     std::wstring node{};   // a tree node's: the folder it was in, whose nodes are read again
 };
 
-struct LinksFound {   // shortcuts to files opened with other items, and files on a server, looked for (activate)
+struct LinksFound {   // shortcuts to files opened with other items, and files on a server, looked for (openFound)
     std::vector<std::wstring> there;     // those whose file is there, to open
     std::vector<std::wstring> folders;   // a shortcut's "file" that is a folder after all, to show in a tab
     std::wstring why;                    // the first file that isn't, and why
@@ -207,6 +207,8 @@ private:
     std::vector<std::wstring> tabFolders() const;
     void goToTyped(bool notes = false);   // what the address bar holds; `notes`: a line of the notes put it there
     void activate(bool inNewTab);   // Enter / double-click on the selection
+    // Each a file to open and the file it leads to (itself, or a shortcut's): opened once a worker found that there.
+    void openFound(std::vector<std::pair<std::wstring, std::wstring>> links);
     void openShortcut(const std::wstring& path, bool inNewTab, bool keyed = false);
     void openTargetLocation(const std::wstring& lnk);   // a shortcut's Open file location: its target's folder, here
     void renameNode(const std::wstring& path);                // a tree node's Rename, done in the file list
@@ -445,7 +447,7 @@ private:
     UINT uncountedLoad_ = 0;   // a read the self-test leaves stuck on a network timeout: in neither count
     int bookmarkNotices_ = 0;   // changes the Bookmarks watch passed on (self-test)
     int propertiesAsked_ = 0;   // Alt+Enters that got as far as asking Windows for the properties (self-test)
-    int linksDone_ = 0;   // replies about shortcuts opened with other items, done with (self-test)
+    int linksDone_ = 0;   // openFound's replies, done with (self-test)
     int newFoldersDone_ = 0;   // New folder's replies, done with (self-test)
     int deletesStarted_ = 0;   // Delete's workers started (self-test)
     int bookmarksDone_ = 0;   // Bookmark this folder's replies, done with (self-test)

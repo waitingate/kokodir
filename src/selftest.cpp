@@ -8330,6 +8330,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return keyMs < 100 && linksDone_ > *fileReplies && statusHas(L"x.txt: ");
         },
         180000);
+    add(L"...and so does Enter on a web link there opened alone, which goes to Windows (4.1, 4.4)",
+        [=, this] {
+            Item link;
+            link.name = L"x.url";
+            list_.setListing(Listing{L"\\\\localhost\\qoqdir-no-such-share", {link}});
+            focusRow(L"x.url");
+            setMessage(L"");
+            *fileReplies = linksDone_;
+            t0 = timerStart();
+            selfTestKey(VK_RETURN);
+            keyMs = timedMs(t0);
+        },
+        [=, this] {
+            selfTest_->note = L"Enter took " + std::to_wstring(int(keyMs)) + L" ms; " + message();
+            return keyMs < 100 && linksDone_ > *fileReplies && statusHas(L"x.url: ");
+        },
+        180000);
     add(L"(the test folder shown again)", [=, this] { showTab(); }, [=, this] { return at(dir) && list_.shows(dir); });
     // A reply that comes while "Open N files?" is up (the saved tabs Ctrl+O read, say) may show another tab: the folder
     // chosen with the files then opens in a background tab, not over the folder of the tab shown (5.4). The files are

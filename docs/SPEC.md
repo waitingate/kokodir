@@ -1556,10 +1556,10 @@ expected result:
     Mode or an administrator; elsewhere the step says it checked nothing).
 21. Enter on a shortcut to a folder that doesn't exist: the status bar names
     it, the tab stays, no program window appears. Enter on two shortcuts to
-    files that are gone, or on a file on a share of this PC's that doesn't
-    exist, returns at once with the reason in the status bar. Enter on two
-    shortcuts to folders created while they were missing (they say "file")
-    opens them in background tabs, not in Explorer.
+    files that are gone, or on a file or a web link (`.url`) on a share of this
+    PC's that doesn't exist, returns at once with the reason in the status bar.
+    Enter on two shortcuts to folders created while they were missing (they
+    say "file") opens them in background tabs, not in Explorer.
 22. F5 held (20 repeats) while a folder loads starts one load; Backspace held
     goes up once while the folder above loads.
 23. A change notice while a folder is being opened doesn't cancel the open; the

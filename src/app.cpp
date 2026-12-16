@@ -809,7 +809,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_TERMINAL:   // Ctrl+`'s terminal was looked for and started on a worker (openTerminal)
         if (!wp && lp == kFromWorker) warn(L"Can't start a terminal");
         return 0;
-    case WM_APP_LINKS: {   // shortcuts to files, and files on a server, whose files a worker looked for (activate)
+    case WM_APP_LINKS: {   // shortcuts to files, and files on a server, whose files a worker looked for (openFound)
         std::unique_ptr<LinksFound> found(reinterpret_cast<LinksFound*>(lp));
         for (const std::wstring& lnk : found->there) openFile(wnd_, lnk);
         // Folders after all: background tabs, as the folders chosen with them got (activate).
@@ -1937,11 +1937,22 @@ void App::activate(bool inNewTab) {
         if (onLocalDrive(f)) openFile(wnd_, f);
         else links.emplace_back(f, f);   // on a server, which may have stopped answering since the folder was read
     }
-    // Windows would look for a shortcut's file here, on the window's thread, and for a file on a server: one that is
-    // gone, or on a server that is off, holds the window, and Windows asks about it in a box (4.1, 4.4). A worker looks
-    // first, and the reply opens those whose file is there, as the loader does for a shortcut opened alone.
+    openFound(std::move(links));
+    if (dirs.size() == 1 && !inNewTab && tab().id == asked) {
+        open(dirs[0], Nav::New);
+    } else if (!dirs.empty()) {   // background tabs, also for one folder not to take over the tab shown now; the bar
+                                  // drawn once for them all, not once each
+        for (const auto& d : dirs) tabs_.push_back(makeTab(d));
+        showTabs();
+    }
+}
+
+// Windows would look for a shortcut's file here, on the window's thread, and for a file on a server: one that is gone,
+// or on a server that is off, holds the window, and Windows asks about it in a box (4.1, 4.4). A worker looks first,
+// and the reply opens those whose file is there, as the loader does for a shortcut opened alone.
+void App::openFound(std::vector<std::pair<std::wstring, std::wstring>> links) {
     if (!links.empty())
-        inBackground([wnd = wnd_, links] {
+        inBackground([wnd = wnd_, links = std::move(links)] {
             auto found = std::make_unique<LinksFound>();
             for (const auto& [lnk, file] : links) {
                 DWORD attrs = GetFileAttributesW(file.c_str());
@@ -1954,13 +1965,6 @@ void App::activate(bool inNewTab) {
             }
             post(wnd, WM_APP_LINKS, 0, std::move(found));
         });
-    if (dirs.size() == 1 && !inNewTab && tab().id == asked) {
-        open(dirs[0], Nav::New);
-    } else if (!dirs.empty()) {   // background tabs, also for one folder not to take over the tab shown now; the bar
-                                  // drawn once for them all, not once each
-        for (const auto& d : dirs) tabs_.push_back(makeTab(d));
-        showTabs();
-    }
 }
 
 // A shortcut to a folder or This PC opens here, or in a background tab; Windows opens anything else.
@@ -1970,8 +1974,10 @@ void App::openShortcut(const std::wstring& path, bool inNewTab, bool keyed) {
     // Moving onto it with the keyboard opens a folder shortcut, but not a program or a web link: those need Enter, a
     // click or the menu, so arrowing through Bookmarks starts nothing (4.4, 5.6).
     if (keyed && !(target && target->folder)) return;
-    if (!opensInTab(target)) {
-        if (!refused(path)) openFile(wnd_, path);   // a web link, a program, a library...
+    if (!opensInTab(target)) {   // a web link, a program, a library...
+        if (refused(path)) return;
+        if (onLocalDrive(path)) openFile(wnd_, path);
+        else openFound({{path, path}});   // on a server, as a file opened with others (activate)
         return;
     }
     if (inNewTab && target->folder) newTab(target->path, false);
