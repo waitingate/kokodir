@@ -201,6 +201,12 @@ cmake --build build-checked
 powershell -File tests\watch-windows.ps1 -Exe build-checked\qoqdir-test.exe
 ```
 
+Expected failures in that build: the unit test that reads past a vector's end
+on purpose (debug mode stops it first, with its own message and abort(), so
+the crash log has no "Assertion" line), and now and then a timing step, such as
+the scroll a tab's return asks for, which the slower build takes past its
+limit.
+
 Coverage: a debug build with gcov counters. `selftest.cpp` needs `-mbig-obj`.
 The last line prints the share of lines run per source file (`main.cpp` and
 `crashlog.cpp` show up once per program).
@@ -238,9 +244,10 @@ powershell -File tests\watch-windows.ps1 -Exe build-asan\qoqdir-test.exe
 Get-ChildItem build-asan -Filter *san.*
 ```
 
-Expected failures in that build: the unit test that reads past a vector's end
-on purpose (clang's library doesn't catch it, ASan reports it in a file
-instead), the 10,000 and 100,000 file sorts (slower than their limits), the
+Expected failures in that build: the unit tests that read past a vector's end
+and write past a stack buffer on purpose (clang's library doesn't catch the
+first, and ASan reports both in a file instead), the 10,000 and 100,000 file
+sorts (slower than their limits), the
 self-test's fault inside a DLL (ASan takes it before the crash log), and the
 command-line check with a dead server first in PATH, which ends with
 0xC00000BE under ASan.
