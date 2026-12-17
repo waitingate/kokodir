@@ -63,7 +63,20 @@ $docs = New-Item -ItemType Directory -Force "$($pack.FullName)\docs"
 Copy-Item -LiteralPath "$work\src\docs\COMMANDS.md" -Destination $docs.FullName
 Copy-Item -LiteralPath "$work\src\README.md", "$work\src\LICENSE", $exe, "$work\src\THIRD-PARTY-NOTICES.txt" `
     -Destination $pack.FullName
-Compress-Archive -Force -DestinationPath $zip -LiteralPath $pack.FullName
+# Names in a zip have / between folders. Compress-Archive, and .NET's CreateFromDirectory under Windows PowerShell 5.1,
+# write \, which some unzip tools on Linux and macOS keep as part of a file's name: so each name is made here, and
+# the finished zip is read back to check them.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($file in Get-ChildItem -LiteralPath $pack.FullName -Recurse -File) {
+        $name = 'qoqdir/' + $file.FullName.Substring($pack.FullName.Length + 1).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name, 'Optimal')
+    }
+} finally { $archive.Dispose() }
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try { $bad = @($archive.Entries.FullName) -match '\\' } finally { $archive.Dispose() }
+if ($bad) { Remove-Item -LiteralPath $zip; throw "Names in the zip with \ in them: $bad" }
 Copy-Item -LiteralPath "$work\build\qoqdir.exe" "$out\qoqdir-$version-debug.exe" -Force
 Remove-Item -LiteralPath $work -Recurse -Force
 # The SHA-256 for the release notes, as Get-FileHash shows it, and in a file to publish beside the zip, as sha256sum
