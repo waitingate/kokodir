@@ -1,9 +1,9 @@
 # Running your own tools from Qoqdir
 
 Qoqdir can run a command on the files you select. You write the command once,
-with a few placeholders in it, and run it whenever you need it. It's handy for
-the things you do again and again: packing files into an archive, converting
-videos, shrinking pictures.
+with a few placeholders in it, and run it whenever you need it. That's handy
+for the jobs you do again and again, like packing files into an archive,
+converting videos or shrinking pictures.
 
 ## A first example
 
@@ -19,8 +19,8 @@ videos, shrinking pictures.
    Ctrl+Enter.
 
 Qoqdir shows you the command it's about to run and asks first. Say yes, and
-the files you selected go into one archive named after the first of them:
-`a-1.txt`, `a-2.txt` and `a-3.txt` become `a-1.7z`.
+the files you selected go into one archive named after the first of them, so
+`a-1.txt`, `a-2.txt` and `a-3.txt` end up in `a-1.7z`.
 
 You can also type a command straight into the address bar and press Enter.
 It runs in the folder you're looking at.
@@ -43,10 +43,10 @@ puts in the names of the files you selected:
 | `%%` | a plain `%` sign | |
 
 So `ffmpeg -i %n %b.mp4` converts every selected video, one after the other,
-while `7zr a %e.7z %N` makes a single archive. Folders you select count too.
-Write `%N` and `%F` with spaces around them.
+while `7zr a %e.7z %N` makes a single archive. Selected folders count too.
+Put spaces around `%N` and `%F`.
 
-If you've used Linux file managers like Thunar or Nemo, these are the same
+If you've used a Linux file manager like Thunar or Nemo, these are the same
 placeholders.
 
 ## Adding the date
@@ -68,40 +68,44 @@ Put the date between `%{` and `}`, the way the Linux `date` command writes it:
 | `%F` | the whole date, 2026-12-15 |
 
 You can put `-`, `_` or `.` between them. Other characters, like `/` or `:`,
-aren't allowed there, because a file name can't have them. And remember: `%d`
-on its own, outside the braces, is the folder, not the day.
+aren't allowed, because a file name can't have them. One thing to watch:
+`%d` on its own, outside the braces, is the folder, not the day.
 
 ## Where to put your tools
 
 Make a folder called `qoqdir-tools` next to `qoqdir.exe` and put your programs
-in it. When a command names a program, Qoqdir looks in the usual places Windows
-looks first, then there. Since the folder travels with Qoqdir, your notes keep
-working when you run Qoqdir from a USB stick, a network share or another PC.
+in it. When a command names a program, Qoqdir first looks where Windows
+usually looks, then in that folder. The folder travels with Qoqdir, so your
+notes keep working when you run Qoqdir from a USB stick, a network share or
+another PC.
 
 Programs you've installed (ffmpeg, Python, VS Code) work as well, as long as
 Windows can find them by name. If one of them has the same name as a program
-in `qoqdir-tools`, the installed one runs; give yours another name to run it.
-That way a file someone slips into `qoqdir-tools` can add a program, but it
-can never take the place of one you have, like `cmd` or `git`.
+in `qoqdir-tools`, the installed one runs, so give yours another name. This
+way a file someone slips into `qoqdir-tools` can add a program, but it can
+never take the place of one you already have, like `cmd` or `git`.
 
-Keep `qoqdir.exe` in a folder of its own: whatever can write next to it can
-change what Qoqdir runs. So Qoqdir doesn't use `qoqdir-tools` at all while
-`qoqdir.exe` sits directly in Downloads or on the Desktop, where archives get
-unpacked, and the status bar says so when a program isn't found. A folder like
-`%LOCALAPPDATA%\Programs\Qoqdir` is fine, and so is a USB stick, or a folder of
-its own inside Downloads (Windows' Extract All makes one).
+Keep `qoqdir.exe` in a folder of its own, because anything that can write next
+to it can change what Qoqdir runs. That's why Qoqdir ignores `qoqdir-tools`
+while `qoqdir.exe` sits directly in Downloads or on the Desktop, where
+archives get unpacked. The status bar tells you when a program isn't found
+because of that. A folder like `%LOCALAPPDATA%\Programs\Qoqdir` is fine, and
+so is a USB stick, or a folder of its own inside Downloads (Windows' Extract
+All makes one).
 
 Qoqdir never runs a program from the folder you're looking at, so a file
 someone left in your Downloads folder can't pretend to be one of your tools.
-A shell like `cmd` would: it looks in the folder you're in first. So a line
-with placeholders that goes through cmd, or through a launcher like `sudo` or
-`gsudo`, doesn't run while a program named like one of its words sits in that
-folder (a `certutil.bat` or `certutil.exe` for `cmd /k certutil ...`), and
-the status bar says which. Write `.\certutil` if you do mean that one. cmd
-only looks on the PATH and in the folder you're in, not in `qoqdir-tools`.
-A batch file that a command starts (an npm tool like `prettier.cmd`, or one
-of your own) finds the programs it names the same way, in the folder you're
-in first.
+A shell like `cmd` is different: it looks in the folder you're in first. So
+when a line with placeholders goes through cmd, or through a launcher like
+`sudo` or `gsudo`, it doesn't run while that folder has a program named like
+one of the line's words (a `certutil.bat` or `certutil.exe` for
+`cmd /k certutil ...`). The status bar says which file it found. If you do
+mean that one, write `.\certutil`.
+
+cmd only looks on the PATH and in the folder you're in, not in
+`qoqdir-tools`. A batch file that a command starts (an npm tool like
+`prettier.cmd`, or one of your own) finds the programs it calls the same way,
+in the folder you're in first.
 
 ## Examples to copy
 
@@ -191,56 +195,60 @@ programs that open a black console window (7zr, ffmpeg, Python, batch files)
 run one after the other, each waiting for the one before to finish. Programs
 with a normal window, like Notepad, all open at once.
 
-If something goes wrong, you'll hear about it. The console window closes as
-soon as the program is done, so you don't see its messages, but if it ended
-with an error the status bar tells you, for example "7zr.exe ended with code 2".
-To read everything a program printed, put `cmd /k` in front of it: `cmd /k git
-log --oneline -5 -- %n` keeps the window open until you close it.
+The console window closes as soon as the program is done, so you don't see
+what it printed. If it ended with an error, the status bar tells you, for
+example "7zr.exe ended with code 2". To read everything a program printed, put
+`cmd /k` in front of it: `cmd /k git log --oneline -5 -- %n` keeps the window
+open until you close it.
 
 To stop, press Ctrl+C in the program's window, or close it. The files it
 hasn't got to yet are skipped. A `cmd /k` window is the exception: you close it
-once you've read it, so the next file goes on. If you close Qoqdir in the
-middle, it warns you first; close it once more and the rest is skipped.
+once you've read it, and then the next file goes on. If you close Qoqdir in
+the middle, it warns you first; close it again and the rest is skipped.
 
-Shells are treated with care, because they'd read characters like `&` in a
-name as part of a command:
+Shells need some care, because they read characters like `&` in a name as
+part of a command:
 
-- A shell only gets names made of letters, digits and `\ . _ - :`, without
-  spaces, as it would split a name there. That goes for PowerShell and the
-  programs that run something as administrator (`sudo`, `gsudo`). So `%f` and
-  `%d` only work with them in folders whose path has no space. A name that
-  starts with a digit goes to PowerShell as `.\name`, as it would read `0x10`
-  as the number 16.
+- A shell only gets names made of letters, digits and `\ . _ - :`, with no
+  spaces, since it would split a name at a space. The same goes for
+  PowerShell and for the programs that run something as administrator
+  (`sudo`, `gsudo`). So with them, `%f` and `%d` only work in folders whose
+  path has no spaces. PowerShell gets a name that starts with a digit as
+  `.\name`, because it would read `0x10` as the number 16.
 - cmd and batch files get names with spaces as well, unless the line names
-  another shell (`cmd /c powershell ...`, even `cmd /k findstr /i bash ...`)
-  or has quotes right after `cmd /k`. VS Code's `code` is a batch file too.
-- bash, WSL and ssh get no `\` either, so `%f` and `%d` never work with them,
-  also when cmd or PowerShell starts them (`cmd /c wsl ...`): use `%n` and the
-  other plain names.
+  another shell (`cmd /c powershell ...`, or even `cmd /k findstr /i bash
+  ...`) or has quotes right after `cmd /k`. VS Code's `code` is a batch file
+  too.
+- bash, WSL and ssh don't get `\` either, so `%f` and `%d` never work with
+  them, even when cmd or PowerShell starts them (`cmd /c wsl ...`). Use `%n`
+  and the other plain names instead.
 
-A line that would give a shell such a name doesn't run, and the status bar
-says why. Don't put a command with placeholders in quotes after `cmd /k`:
+If a line would give a shell a name like that, it doesn't run, and the status
+bar says why. Don't put a command with placeholders in quotes after `cmd /k`:
 write `cmd /k certutil -hashfile %n SHA256`, not `cmd /k "certutil ..."`.
-Windows Terminal (`wt`), `psexec` and `runas` start in a folder of their own,
-where the names would be other files, so a line with placeholders can't use
-them.
 
-A command you type without placeholders, like `cmd` or `python`, simply opens
-the program and leaves it to you.
+Windows Terminal (`wt`), `psexec` and `runas` start in a folder of their own,
+where the names would point to other files, so a line with placeholders can't
+use them.
+
+A command you type without placeholders, like `cmd` or `python`, just opens
+the program and leaves the rest to you.
 
 Windows variables such as `%USERPROFILE%` work as usual:
 `7zr a %USERPROFILE%\backup\%e.7z %N`.
 
-Typing mistakes stay as they are: a `%` followed by a letter that isn't a
-placeholder is left alone, so `%B.7z` would make a file really called `%B.7z`.
+Typos stay as they are. A `%` followed by a letter that isn't a placeholder is
+left alone, so `%B.7z` would make a file that's really called `%B.7z`.
 
 Windows only takes a command up to 32,767 characters long, which is a few
-hundred full paths. If you select more than that, select their folder instead.
-
-cmd, batch files and WSL don't run in a network folder, because they would
-quietly work in a different folder there. Nor does any shell's line with
-placeholders, as it might start cmd. Open the share through a drive letter
+hundred full paths. If you select more files than that, select their folder
 instead.
 
-Qoqdir asks before a line that would run more than 15 times, or that would
-work on a whole drive or your home folder, even if you've told it not to ask.
+cmd, batch files and WSL don't run in a network folder, because there they
+would quietly work in a different folder. Nor does any shell's line with
+placeholders, since it might start cmd. Open the share through a drive letter
+instead.
+
+Qoqdir always asks before a line that would run more than 15 times, or that
+would work on a whole drive or your home folder, even if you told it not to
+ask.

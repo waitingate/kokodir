@@ -248,10 +248,9 @@ Get-ChildItem build-asan -Filter *san.*
 Expected failures in that build: the unit tests that read past a vector's end
 and write past a stack buffer on purpose (clang's library doesn't catch the
 first, and ASan reports both in a file instead), the 10,000 and 100,000 file
-sorts (slower than their limits), the
-self-test's fault inside a DLL (ASan takes it before the crash log), and the
-command-line check with a dead server first in PATH, which ends with
-0xC00000BE under ASan.
+sorts (slower than their limits), the self-test's fault inside a DLL (ASan
+takes it before the crash log), and the command-line check with a dead server
+first in PATH, which ends with 0xC00000BE under ASan.
 
 Repeated runs, to find a step that fails now and then: 20 full runs, the last
 five with half the cores busy (one job per core, so 4 on an 8-core PC):
@@ -290,8 +289,8 @@ Raise the version in `src\version.h` (both lines), commit and push, then tag
 that commit and push the tag:
 
 ```powershell
-git tag v0.3.5
-git push origin v0.3.5
+git tag v0.3.10
+git push origin v0.3.10
 ```
 
 The release workflow (`.github\workflows\release.yml`) runs
@@ -312,25 +311,26 @@ it with Defender first (no admin rights needed; it should end with "found no
 threats" and exit code 0):
 
 ```powershell
-& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\qoqdir-0.3.5.zip" -DisableRemediation
+& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\qoqdir-0.3.10.zip" -DisableRemediation
 ```
 
 To check a download: `Get-FileHash` should match the release notes, and
-`gh attestation verify qoqdir-0.3.5.zip --repo waitingate/qoqdir` shows where
+`gh attestation verify qoqdir-0.3.10.zip --repo waitingate/qoqdir` shows where
 it was built.
 
 `powershell -File scripts\release.ps1` also works locally, to try a release.
 It refuses if there are uncommitted changes, the two lines of `version.h`
 disagree, the version is already in `release\` or tagged on another commit, a
-build variable like `CXXFLAGS` is set, or the repository path has a space. It builds the last commit in a clean copy, runs the unit
-tests, exe checks and command-line checks on the exe that ships and the
-self-test on `qoqdir-test.exe`, and leaves the three files in `release\`
-(about five minutes). Delete them to build the same version again.
+build variable like `CXXFLAGS` is set, or the repository path has a space.
+Otherwise it builds the last commit in a clean copy, runs the unit tests, exe
+checks and command-line checks on the exe that ships and the self-test on
+`qoqdir-test.exe`, and leaves the three files in `release\` (about five
+minutes). Delete them to build the same version again.
 
 ### Not done yet: signing, and VirusTotal
 
-The exe isn't signed, so SmartScreen warns on first start and some antivirus
-programs distrust it. Both need the owner's accounts:
+The exe isn't signed, so SmartScreen warns on the first start and some
+antivirus programs distrust it. Neither of these is set up yet:
 
 - Signing: SignPath Foundation signs open-source projects for free
   (https://signpath.org). Once accepted, a step in `release.yml` would send the

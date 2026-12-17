@@ -1,25 +1,26 @@
 # Developing Qoqdir
 
 Notes for working on the code. `SPEC.md` decides what's right: section 4 is
-behavior, section 7 the tests, section 6 what not to build. `BUILDING.md` covers
-building and testing.
+the behavior, section 7 the tests, and section 6 what not to build.
+`BUILDING.md` covers building and testing.
 
 ## Rules
 
-- A change is done when `scripts\build.ps1 -Test` passes: no warnings, every
-  check green.
+- A change is done when `scripts\build.ps1 -Test` passes, with no warnings and
+  every check green.
 - For a bug, first add a test that fails, then fix it.
 - Tests never touch the desktop (SPEC 2). The self-test calls `App::onKey`
-  directly and works in its own folder in `%TEMP%` (never the real
-  `qoqdir.ini` or Bookmarks).
-  `\\192.0.2.1\share` is its network path that never answers.
+  directly and works in its own folder in `%TEMP%`, never with the real
+  `qoqdir.ini` or Bookmarks. Its network path that never answers is
+  `\\192.0.2.1\share`.
 - When Windows really has to start something, the self-test starts a copy of
-  the test exe under another name, which shows no window, reports how it was
-  started and exits (`launchProbe`).
+  the test exe under another name. The copy shows no window, reports how it
+  was started and exits (`launchProbe`).
 - Helpers: `Canvas` draws a control into a bitmap to read its colours (no
-  screen needed), `focusRow` selects a row, `renameTo` renames (it presses Enter
-  only while the rename box is open). Menu items are called the way the menu
-  calls them (`pickedChoice`, `homeChoice`); the self-test opens no menus.
+  screen needed), `focusRow` selects a row, and `renameTo` renames (it presses
+  Enter only while the rename box is open). Menu items are called the way the
+  menu calls them (`pickedChoice`, `homeChoice`), so the self-test opens no
+  menus.
 
 ## Layout
 
@@ -29,9 +30,9 @@ building and testing.
   command codes, the notes' page breaks and titles, `listFolder`, and shared
   helpers (`fileInfo` around `SHGetFileInfoW`, `toUtf8`, `trimmed`); sorting
   and filtering are in `sorting.cpp`. No UI and no COM, so it's all
-  unit-tested. `""` means This PC. Only typed text gets `%VARS%`
-  expanded (and a bookmark's fields, as Windows expands them), since a folder
-  may really be called `%TEMP%`.
+  unit-tested. `""` means This PC. Only typed text gets its `%VARS%` expanded
+  (and a bookmark's fields, as Windows expands them), since a folder may
+  really be called `%TEMP%`.
 - `shell.cpp`: everything that talks to the Windows shell. Copy, paste,
   delete, rename, context menus, icons and type names come from Windows so they
   behave like Explorer; don't write your own. `uiObject` looks items up
@@ -187,8 +188,8 @@ Other parts:
   for the window it was typed in, not where the focus is when it's read: an
   input method's word arrives as several characters at once.
 - `qoqdir.ini` is saved on close and at shutdown (Home and `AskNotes` when
-  chosen). A saved position on a monitor
-  that's gone falls back to the default.
+  chosen). A saved position on a monitor that's gone falls back to the
+  default.
 - Open in new window starts the exe again with `--tab=` (`tabArgument`) and
   passes the new window's place and size in its `STARTUPINFO`; `create` uses
   it instead of the saved place. `newWindow` works out what to start (so the
@@ -208,22 +209,23 @@ The notes (5.12):
   `kSortNotes`, `kSortNotesDown`, `kRunNoteLine` and `kNoteTitle`. A drop with
   the right button gets no menu.
 - A window holds the notes file, with read sharing only, from the first change
-  (`EN_CHANGE` with the box's modified flag set) until `saveNotes` wrote it, and
-  lets it go then (`holdNotes`). It takes it only if the file still holds
-  `notesRead_`, what it last read or saved. A change that can't hold the file
-  posts an immediate save (a `WM_TIMER` for `kNotesTimer`, which comes before
-  the next key), and that save undoes it by showing the file again
-  (`followNotes(false, true)`). While no change waits and no note's title is
-  typed, a window re-reads the file when it comes to the front, 2.5 s after
-  that, when the notes get the focus and after each save (`followNotes`),
-  keeping the caret. `endNoteTitle` saves a title before the notes get the
-  focus back, so that read can't move it to another note. The box is
-  read-only only when the file can't be kept or written. `followNotes` opens
-  the file to write, to see whether it can, only for a read-only box or after
-  an undo: opened so, even for a moment, it would turn away another window's
-  `holdNotes`. A file still held
-  after a failed save is let go in `WM_CLOSE`, before the window is destroyed
-  and before a copy it started is done.
+  (`EN_CHANGE` with the box's modified flag set) until `saveNotes` has written
+  it, and then lets it go (`holdNotes`). It takes the file only if it still
+  holds `notesRead_`, what this window last read or saved. A change that can't
+  hold the file posts an immediate save (a `WM_TIMER` for `kNotesTimer`, which
+  comes before the next key), and that save undoes the change by showing the
+  file again (`followNotes(false, true)`).
+- While no change waits and no note title is being typed, a window reads the
+  file again when it comes to the front, 2.5 s after that, when the notes get
+  the focus, and after each save (`followNotes`), keeping the caret.
+  `endNoteTitle` saves a title before the notes get the focus back, so that
+  read can't move it to another note.
+- The box is read-only only when the file can't be kept or written.
+  `followNotes` opens the file for writing, to see whether it can, only for a
+  read-only box or after an undo: opened that way, even for a moment, it would
+  turn away another window's `holdNotes`. A file still held after a failed
+  save is let go in `WM_CLOSE`, before the window is destroyed and before a
+  copy it started is done.
 - A file that isn't UTF-8 (`keepsText`), has characters the box changes (U+2028,
   a bell: `readNotes` compares what the box gives back), or opens but can't be
   read, is left alone and never written: saving would lose text.
@@ -231,27 +233,29 @@ The notes (5.12):
   in the self-test `answers_` answers). While it's up, a message filter
   (`heldEnter`) keeps a held Enter from pressing Run.
 - Command codes (`%f`, `%n`...) are plain text handling in `folder.cpp`
-  (`fillCodes`): `goToTyped` passes the line, the folder and the selected
-  names, and gets back a line per run, or the reason why not. `runFilled`
-  starts each, and gives a shell only plain values. `commandProgram` looks in
-  the `qoqdir-tools` folder (`setToolsFolder`, from `App::create`; a
-  self-test's is `<test folder>-tools`) after the PATH and App Paths, each
-  name as a file there, and not for `terminalProgram`; `toolsFolderFor` gives
-  none for an exe directly in Downloads or on the Desktop. For a line
-  with codes, the worker waits for each console program it starts
-  (`consoleProcess`: the process's image, else the file, by SHGFI_EXETYPE
-  without a Windows version) before the next run, with
-  `CoWaitForMultipleHandles`, as its thread is a COM single-threaded
-  apartment. It replies with `WM_APP_COMMAND` and lets go of `holdProcess`
-  once the first has started, tells `queues_` (`WM_APP_QUEUE`, which holds a
-  close once) while runs are left, stops at a run ended with 0xC000013A, one
-  that doesn't start or a closed window, and posts `WM_APP_ENDED` for what is
-  to be told; `consoleStandIn_` lets the self-test's probe, a program with a
-  window, count as one. `expandVars` leaves a date's pattern alone. A date's
-  pattern (`%{%Y-%m-%d}`, `dateOf`, strftime's conversions) takes one moment
-  for all the runs: local time, or the one a unit test passes. Each code letter is
-  taken from a Linux file manager or spec (SPEC 5.12 names which); a new one
-  should be too.
+  (`fillCodes`). `goToTyped` passes it the line, the folder and the selected
+  names, and gets back a line per run, or the reason the line can't run.
+  `runFilled` starts each one, and gives a shell only plain values. Each code
+  letter is taken from a Linux file manager or a spec (SPEC 5.12 says which);
+  a new one should be too.
+- `commandProgram` looks in the PATH and App Paths first, then in the
+  `qoqdir-tools` folder, each name as a file there (`setToolsFolder`, called
+  from `App::create`; the self-test's is `<test folder>-tools`).
+  It doesn't look there for `terminalProgram`, and `toolsFolderFor` gives no
+  folder for an exe directly in Downloads or on the Desktop.
+- For a line with codes, the worker waits for each console program it starts
+  before the next run. `consoleProcess` tells one by the process's image, or
+  else the file, through SHGFI_EXETYPE without a Windows version. The worker
+  waits with `CoWaitForMultipleHandles`, since its thread is a COM
+  single-threaded apartment. Once the first run has started, it replies with
+  `WM_APP_COMMAND` and lets go of `holdProcess`. While runs are left it tells
+  `queues_` (`WM_APP_QUEUE`, which holds a close once). It stops at a run that
+  ended with 0xC000013A, one that doesn't start, or a closed window, and posts
+  `WM_APP_ENDED` with anything to report. `consoleStandIn_` lets the
+  self-test's probe, a program with a window, count as a console program.
+- `expandVars` leaves a date pattern alone. A date pattern (`%{%Y-%m-%d}`,
+  `dateOf`, strftime's conversions) takes one moment for all the runs: the
+  local time, or the time a unit test passes in.
 - `saveNotes` writes two seconds after the last change (`kNotesTimer`, set on
   `EN_CHANGE`) and when the window goes. `hintProc` draws the empty box's
   word, like the filter box's funnel.
