@@ -174,6 +174,19 @@ robocopy reports "1" when it copied files, so the status bar will say
 "robocopy.exe ended with code 1". That's fine: anything up to 7 means it
 worked.
 
+### Dates in file names
+
+| Line | What it does |
+|---|---|
+| `cmd /c ren %n %{%Y-%m-%d}_%n` | put today's date in front of each selected name: `2026-12-15_photo.jpg` |
+| `cmd /c ren %n %{%Y-%m-%d_%H%M%S}_%n` | the time as well, to the second: `2026-12-15_130705_photo.jpg` |
+| `cmd /c copy %n %{%Y-%m-%d}_%n` | a dated copy of each file, keeping the old one |
+
+`ren` and `copy` are part of cmd, which is why the line starts with `cmd /c`.
+The date goes in front, because there's no placeholder for the extension: put
+it after `%b` and the extension is gone. It's the time you run the line, the
+same for every file, not the file's own date.
+
 ### Editors and scripts
 
 | Line | What it does |
