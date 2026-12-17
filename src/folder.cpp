@@ -695,15 +695,16 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     // file name can). A selected item gives its path, its name relative to the folder shown (where the line runs), or
     // that name without its extension; %e the first one's in the list, whichever run it is, so that one archive can be
     // named after it, as Send to names a zip after one of them (7zr a %e.7z %N). A folder has no extension: "v1.2" stays
-    // whole. A name is never taken for an option or a command: one that starts with anything but a letter, a digit, "."
-    // or "_" gets ".\" in front ("-x", "+!cmd" to nvim, "@file" to gcc); for PowerShell one that starts its word as a
-    // number does (0x10 is 16, 1kb 1024, .5 a half), as PowerShell would read it so.
+    // whole. A name is never taken for an option or a command: one that starts its word with anything but a letter, a
+    // digit, "." or "_" gets ".\" in front ("-x", "+!cmd" to nvim, "@file" to gcc), and stays as it is inside a word
+    // (bak_-x); for PowerShell one that starts its word as a number does (0x10 is 16, 1kb 1024, .5 a half), as
+    // PowerShell would read it so.
     bool toPowerShell = false;   // the line starts PowerShell (set below, from its words)
     auto number = [&](const std::wstring& v) {
         bool digit = !v.empty() && v[0] >= L'0' && v[0] <= L'9';
         return toPowerShell && (digit || (v.size() > 1 && v[0] == L'.' && v[1] >= L'0' && v[1] <= L'9'));
     };
-    auto value = [&](wchar_t code, size_t i) {
+    auto value = [&](wchar_t code, size_t i, bool atStart) {
         if (code == L'd') return dir;
         if (code == L'e') i = 0;
         const std::wstring& item = code != L'p' ? names[i] : folderName;
@@ -711,7 +712,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         size_t stem = code == L'p' || (i < folders.size() && folders[i]) ? 0 : item.size() - wcslen(extPtr(item));
         std::wstring given = (code == L'b' || code == L'e') && stem ? item.substr(0, stem) : item;   // ".gitignore" whole
         bool plain = given.empty() || IsCharAlphaNumericW(given[0]) || given[0] == L'.' || given[0] == L'_';
-        return plain ? given : L".\\" + given;
+        return plain || !atStart ? given : L".\\" + given;
     };
     // A value's checks: how plain it is to a shell, and whether an older program would get a character of it as another
     // (a full-width quote as a plain one: the word would end there). A quote itself, which only a server could put in a
@@ -815,7 +816,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             } else if (!wrapped && (inside == L"%F" || inside == L"%N")) {
                 // All the selected items, each a word of its own.
                 for (size_t k = 0; k < names.size(); ++k) {
-                    std::wstring v = value(inside[1], k);
+                    std::wstring v = value(inside[1], k, true);
                     if (number(v)) v = L".\\" + v;
                     check(v);
                     for (const std::wstring& w : {inCodePage(v, codePage), v})   // as an older program gets it too
@@ -844,11 +845,11 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     } else if (code == L'F' || code == L'N') {
                         f.error = std::wstring(L"%") + code + L" stands alone, as a word of its own";
                     } else {
-                        std::wstring v = code == L'{' ? dateOf(pattern, moment) : value(code, i);
                         // At a word's start, inside quotes too ("Get-FileHash %n"), or a parameter's (-Path:%n).
                         size_t token = word.find_last_of(L" \t(,;={") + 1;   // 0 if none
                         bool atStart = word.empty() || token == word.size() ||
                                        (word.back() == L':' && word[token] == L'-');
+                        std::wstring v = code == L'{' ? dateOf(pattern, moment) : value(code, i, atStart);
                         if (code != L'{' && atStart && number(v)) v = L".\\" + v;
                         check(v);
                         starts.push_back(word.size());

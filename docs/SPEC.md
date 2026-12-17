@@ -1099,10 +1099,11 @@ is on a monitor.
   Desktop Entry specification refuses the line, but a Windows variable looks
   the same, and so does cmd's `for %i`); and a code may be inside quotes, as
   Qoqdir quotes each value itself. Outside the braces `%d` is the folder
-  shown, not the day. A name starting with anything but a letter, a digit,
-  `.` or `_` gets `.\` in front, so no program takes it for an option or a
-  command (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads as
-  its arguments).
+  shown, not the day. A name that starts a word with anything but a letter, a
+  digit, `.` or `_` gets `.\` in front, so no program takes it for an option
+  or a command (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads
+  as its arguments). Inside a word it stays as it is: `bak_%n` gives
+  `bak_-x`.
   - The first word is the program, as typed: a code in it stops the line ("The
     program can't come from a code"). A word ends at a blank, or is what one
     pair of quotes holds. A value stays inside its code's word, which gets
@@ -1374,7 +1375,8 @@ At least these, with concrete examples:
   (`(default is "Y"): `), other text, and a line typed after it.
 - Command codes (5.12): one run per item or one for all, names relative and
   never taken as an option or a command (`-`, `+`, `@`, `~` first; not a letter
-  in any script, a digit, `.` or `_`), `%b` of a name that's all extension
+  in any script, a digit, `.` or `_`), as they are inside a word, `%b` of a
+  name that's all extension
   and of a folder, `%e` the first's in one run or in each, `%p` of a folder,
   a share and a drive's top folder,
   `%%`, a code

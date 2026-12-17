@@ -654,6 +654,8 @@ int main(int argc, char** argv) {
         CHECK_EQ(runs(L"tool %NVM_HOME%\\x %fx %b2 100%"), L"tool %NVM_HOME%\\x %fx %b2 100%");
         CHECK_EQ(runs(L"tool %b_small.mp4 %n."), L"tool \"a b_small.mp4\" \"a b.txt.\"|tool c_small.mp4 c.mp4.|"
                                                  L"tool .\\-x_small.mp4 .\\-x.");
+        // Inside a word a name can't be taken for an option, and goes in as it is: "bak_.\-x" would be a folder's.
+        CHECK_EQ(runs(L"tool bak_%n x%e --in=%n", dir, {L"-x.txt"}), L"tool bak_-x.txt x-x --in=.\\-x.txt");
         // %b keeps a name that is all extension, and takes only the last one.
         CHECK_EQ(runs(L"tool %b", dir, {L".gitignore", L"a.tar.gz", L"folder"}), L"tool .gitignore|tool a.tar|tool folder");
         // %e (Nemo's): the first selected item's name without its extension, in one run, as Send to names a zip after one of
@@ -869,6 +871,7 @@ int main(int argc, char** argv) {
         auto dated = [&](const std::wstring& line, const std::wstring& in = L"D:\\w",
                          const std::vector<std::wstring>& names = {}) { return runs(line, in, names, &at); };
         CHECK_EQ(dated(L"ffmpeg -i %n %b_%{%Y-%m-%d}.mp4", dir, {L"clip.mov"}), L"ffmpeg -i clip.mov clip_2026-03-07.mp4");
+        CHECK_EQ(dated(L"cmd /c ren %n %{%Y-%m-%d}_%n", dir, {L"-x.txt"}), L"cmd /c ren .\\-x.txt 2026-03-07_-x.txt");
         CHECK_EQ(dated(L"7z a backup_%{%Y%m%d-%H%M}.7z x"), L"7z a backup_20260307-0905.7z x");
         CHECK_EQ(dated(L"md %{%d.%m.%y_%H-%M-%S}", L""), L"md 07.03.26_09-05-04");
         CHECK_EQ(dated(L"tool %n_%{%S}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
