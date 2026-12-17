@@ -24,7 +24,7 @@ GCC 13.2 from winlibs, with CMake and Ninja in the same archive. Releases are
 built with it.
 
 1. Download `winlibs-x86_64-posix-seh-gcc-13.2.0-mingw-w64ucrt-11.0.1-r8.zip`
-   (216 MB) or the `.7z` (94 MB) from
+   (215 MB) or the `.7z` (94 MB) from
    https://github.com/brechtsanders/winlibs_mingw/releases/tag/13.2.0posix-18.1.5-11.0.1-ucrt-r8.
    There's a `.sha256` next to it. On winlibs.com it's the Win64 link "without
    LLVM/Clang/LLD/LLDB" under GCC 13.2.0, UCRT, release 8 (POSIX threads).
@@ -76,7 +76,7 @@ cmake -S . -B build -G Ninja      # once; Release unless told otherwise
 cmake --build build
 ```
 
-`qoqdir.exe` is statically linked, one file of about 430 KB. GCC's runtime
+`qoqdir.exe` is statically linked, one file of about 420 KB. GCC's runtime
 checks stay on: a bad index or a signed overflow stops the program and writes
 the reason to `%TEMP%\qoqdir-crash.log`. For a build to step through with
 `gdb` (it comes with winlibs):
@@ -133,7 +133,7 @@ After the build it runs, stopping at the first failure:
 2. the command-line checks;
 3. the self-test, with the popup watch.
 
-About five minutes, mostly the self-test.
+About six minutes, mostly the self-test.
 
 - Unit tests (`tests\unit-tests.cpp`): paths, command line, sorting,
   filtering, folder reads, the notes and the crash log. One `main()` of `CHECK`
@@ -227,7 +227,7 @@ Get-ChildItem build-cov -Recurse -Filter *.gcda | ForEach-Object { gcov -n $_.Fu
 AddressSanitizer and UBSan, which say where a bad read, write or undefined
 operation happened. GCC has neither on Windows, so this uses clang from
 llvm-mingw (https://github.com/mstorsjo/llvm-mingw/releases, the
-`ucrt-x86_64` zip, 190 MB), unpacked into `%LOCALAPPDATA%\Programs` like
+`ucrt-x86_64` zip, 182 MB), unpacked into `%LOCALAPPDATA%\Programs` like
 MinGW-w64. CMake and Ninja still come from MinGW-w64, at the end of the PATH.
 A windowed program can't print, so `log_path` names a file (quoted: a colon
 separates options); a file only appears when something is found.
@@ -324,7 +324,7 @@ disagree, the version is already in `release\` or tagged on another commit, a
 build variable like `CXXFLAGS` is set, or the repository path has a space.
 Otherwise it builds the last commit in a clean copy, runs the unit tests, exe
 checks and command-line checks on the exe that ships and the self-test on
-`qoqdir-test.exe`, and leaves the three files in `release\` (about five
+`qoqdir-test.exe`, and leaves the three files in `release\` (about seven
 minutes). Delete them to build the same version again.
 
 ### Not done yet: signing, and VirusTotal

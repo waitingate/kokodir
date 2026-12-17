@@ -1,7 +1,7 @@
 # Qoqdir
 
 A small file explorer for Windows 10 and 11, with tabs, a folder tree and a
-detail list. It's one portable exe of about 430 KB, written in C++ and plain
+detail list. It's one portable exe of about 420 KB, written in C++ and plain
 Win32. No installer, and no network code.
 
 Get `qoqdir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't
@@ -59,7 +59,7 @@ The layout (tabs, tree, a fast detail list) is borrowed from CubicExplorer.
 - Details or icons: Ctrl+Shift+6 or Ctrl+Shift+3, or the button next to "…" at
   the right end of the toolbar.
 
-  ![The photos folder as large icons, the first one selected](docs/icons.png)
+  ![The photos folder as icons, the first one selected](docs/icons.png)
 
 - Notes under the tree, for paths and commands. Keep as many notes as you
   like, each with its own title. Ctrl+Enter runs a line, and placeholders such
@@ -73,16 +73,17 @@ The layout (tabs, tree, a fast detail list) is borrowed from CubicExplorer.
   Right-click it to choose which one.
 - Pick files in several folders, then move or copy them all at once.
 - Changes made by other programs show up within about half a second.
-- Everything it writes stays next to the exe, so it runs from a USB stick.
+- Its settings, notes and bookmarks stay next to the exe, so it runs from a
+  USB stick.
 
 How fast is it? Measured with [scripts/bench.ps1](scripts/bench.ps1) on a
 laptop with an Intel Core i5-1035G1, 8 GB and an NVMe SSD, on Windows 11
-(2026-12-14): 0.20 s from the start until a folder of 3,000 files is on
-screen, and also 0.20 s for 30,000 files. The window then uses 33 MB.
+(2026-12-17, version 0.3.11): 0.19 s from the start until a folder of 3,000
+files is on screen, and 0.20 s for 30,000 files. The window then uses 32 MB.
 
 Left out on purpose: thumbnails, previews, search in subfolders, dark mode,
-archives, dual panes and plugins. For those, the right-click menu has Open in
-Explorer and Search in Explorer.
+archives, dual panes and plugins. For those, right-click an empty part of the
+list: the menu has Open in Explorer and Search in Explorer.
 
 ## Download
 
@@ -168,8 +169,8 @@ Placeholders in the line stand for those files:
 | `%%` | a plain `%` sign |
 
 For example, `ffmpeg -i %n %b.mp4` converts each selected video, and
-`7zr a %e.7z %N` packs them all into one archive named after the first. Linux
-file managers like Thunar and Nemo use the same placeholders.
+`7zr a %e.7z %N` packs them all into one archive named after the first. The
+placeholders are borrowed from Linux file managers like Thunar and Nemo.
 
 Programs you want to carry along with Qoqdir, like `7zr.exe`, go in a
 `qoqdir-tools` folder next to `qoqdir.exe`. Give Qoqdir a folder of its own
@@ -220,13 +221,14 @@ The mouse's back and forward buttons work too. Hold Ctrl while you drop to
 copy, Shift to move, or Alt to make shortcuts. To close a tab, click the × on
 the current tab or middle-click any tab; a tab's right-click menu also has
 Duplicate tab and Close other tabs. The "…" button at the right end of the
-toolbar lists everything that has no button of its own, with its key.
+toolbar lists more commands, each with its key.
 
 ## Files and privacy
 
 - Next to `qoqdir.exe` go `qoqdir.ini` (window and view settings; the only
   path in it is Home), `qoqdir-notes.txt` and the `Bookmarks` folder. Nothing
-  goes into the registry or AppData.
+  goes into the registry, and the only file of its own that it writes
+  anywhere else is the crash log below.
 - No network code. Qoqdir never connects to the internet, checks for updates
   or sends anything. Network folders are read through Windows, the same way
   Explorer reads them.

@@ -46,8 +46,8 @@ So `ffmpeg -i %n %b.mp4` converts every selected video, one after the other,
 while `7zr a %e.7z %N` makes a single archive. Selected folders count too.
 Put spaces around `%N` and `%F`.
 
-If you've used a Linux file manager like Thunar or Nemo, these are the same
-placeholders.
+If you've used a Linux file manager like Thunar or Nemo, these will look
+familiar: they're borrowed from there.
 
 ## Adding the date
 
@@ -240,9 +240,11 @@ Windows variables such as `%USERPROFILE%` work as usual:
 Typos stay as they are. A `%` followed by a letter that isn't a placeholder is
 left alone, so `%B.7z` would make a file that's really called `%B.7z`.
 
-Windows only takes a command up to 32,767 characters long, which is a few
-hundred full paths. If you select more files than that, select their folder
-instead.
+A line from the notes can be at most 500 characters once the placeholders are
+filled in, so that you can always see all of what runs. That's a handful of
+full paths, or a few dozen short names. For more files, use `%N` instead of
+`%F`, or select their folder. A line you type in the address bar can usually
+be longer, up to Windows' own limit of 32,767 characters.
 
 cmd, batch files and WSL don't run in a network folder, because there they
 would quietly work in a different folder. Nor does any shell's line with
