@@ -1226,8 +1226,9 @@ is on a monitor.
   is two line ends (as other editors show it; the box would drop it). Saved two
   seconds after the last change, and when the window closes or Windows shuts
   down. A file that can't be written any more is reopened once, and written
-  only if it still holds what this window last read or saved; if another
-  window saved there meanwhile, that stays ("The notes' file changed
+  only if it still holds what this window last read or saved, or the start of
+  the text being saved over that, as a save that failed half-way leaves it; if
+  another window saved there meanwhile, that stays ("The notes' file changed
   elsewhere: not saved over it"). A save that still fails says "Can't save the
   notes" (Ctrl+S says it again). On this PC's own drives it is tried again
   every 5 s, quietly, and "Notes saved" says when it is done; on a share,
@@ -1998,7 +1999,8 @@ expected result:
     the window well under 2 s. Locked so it can't be read, the notes can only be
     read, saying why; locked so only after they were read, a key typed is
     undone, saying why. Swapped for one that can't be written, a save reopens it
-    and writes, but not over what was written there meanwhile, which stays and
+    and writes, also over the start of its own text left over the old, but not
+    over what was written there meanwhile, which stays and
     the status bar says so; held elsewhere too, so it can't be opened, a close
     leaves the window open and says the notes can't be saved, and a rename box
     open then closes without its name.

@@ -242,10 +242,12 @@ bool App::writeNotes(bool quiet) {
     bool saved = write(), changed = false;
     // A file that can't be written any more (its share or stick went and came back) is opened afresh, once, and written
     // only if it holds what this window last read or saved: another window may have had it meanwhile, and saved there.
+    // The start of these very notes over that is this window's own too: as far as the write that failed got them there.
     if (HANDLE dead = notesFile_; !saved) {
         std::string now;
-        bool taken = takeNotes();
-        changed = taken && !(readAll(notesFile_, now) && now == notesRead_);
+        bool taken = takeNotes(), read = taken && readAll(notesFile_, now);
+        size_t own = size_t(std::mismatch(now.begin(), now.end(), bytes.begin(), bytes.end()).first - now.begin());
+        changed = taken && !(read && !now.compare(own, now.npos, notesRead_, std::min(own, notesRead_.size())));
         if (changed) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
         saved = taken && !changed && write();
         if (notesFile_ == INVALID_HANDLE_VALUE) notesFile_ = dead;   // not to be had: the old one stays this window's

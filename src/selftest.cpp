@@ -9049,6 +9049,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=, this] { return !SendMessageW(notes_, EM_GETMODIFY, 0, 0) && notesFile() == toUtf8(windowText(notes_)); });
+    // A save that failed after part of it got there (a share that went) left the new text's start over the old: this
+    // window's own, which the file opened afresh is saved over.
+    add(L"...also over what a save of their own left there when it failed half-way, the new text's start over the old "
+        L"(5.12)",
+        [=, this] {
+            std::string old = notesFile();
+            unwritable("half" + old.substr(std::min<size_t>(4, old.size())));
+            SetWindowTextW(notes_, L"half-way");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+        },
+        [=, this] { return notesFile() == "half-way" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0); });
     add(L"...but not over what another window saved there meanwhile: that stays, and the status bar says so (5.12)",
         [=, this] {
             unwritable("other window");
