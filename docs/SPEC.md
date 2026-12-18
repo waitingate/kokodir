@@ -616,9 +616,14 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 - Pressing below the last row and moving the mouse draws Windows' selection
   box, which picks the files it touches; a click there picks nothing. A click
   on a row's date, type or size is a click on the row, but pressing there and
-  moving draws the box from that point, picking rows it touches anywhere. Rows
-  touch edge to edge; the header's "Name" sits above the icons, and each header
-  above its column.
+  moving draws the box from that point, picking rows it touches anywhere.
+- In front of every row's icon is a blank space an icon wide, as in Explorer.
+  It is the row's: a click, a double-click or a right-click there is one on the
+  row, the pointer over it lights the row, and a selected row's colour runs
+  through it. Pressing there and moving draws the box, from the list's left
+  edge at that height. Icons have no such space.
+- Rows touch edge to edge; the header's "Name" sits above the icons, and each
+  header above its column.
 - Status bar: `N items` (`N items (of M)` when filtered) and, with a selection,
   `K selected  <total size of the selected files>`. No count while the folder
   is still being read or is unavailable.
@@ -1606,8 +1611,14 @@ expected result:
     shortcut's row whose folder was deleted isn't highlighted.
 30. Middle-click on a folder in the list opens a background tab there; the
     current tab stays. A click below the last row picks nothing; one on a file's
-    icon or size picks that file. The header's "Name" starts at most 8 pixels
-    (at 100%) right of the icons, and "Type" as close to its column's edge.
+    icon or size, or in the space in front of its row, picks that file; the
+    space is at least an icon wide, and the pointer in it lights the row. A
+    right-click in that space, the pointer moving a pixel while the button is
+    down, picks the row alone, or keeps the group it is selected in, and asks
+    for the menu once, at the pointer, with no drag; a second click at either
+    end of the space on a selected row starts no rename. The header's "Name"
+    starts at most 8 pixels (at 100%) right of the icons, and "Type" as close
+    to its column's edge.
 31. Middle-click on a tree node opens a background tab there; on a program's
     bookmark it starts nothing and opens no tab. Arrowing onto a bookmark that
     claims to be a folder but leads to a file, or onto the program's bookmark,
@@ -2174,8 +2185,15 @@ Write down what goes wrong, with the step:
     keeps all its files (4.8).
 14. The selection box (5.4): pressed below the last row, or on a row's date,
     type or size, and dragged, Windows' box picks what it touches, starting
-    where pressed; Ctrl adds. A click on a date, type or size picks that row,
-    Ctrl and Shift working as on a name; a drag from a name drags the file.
+    where pressed; Ctrl adds. Pressed in the space in front of a row and
+    dragged, the box comes from the list's left edge and picks rows as soon as
+    it touches them, also when dragged straight down inside that space, from
+    its first pixel at the list's edge or its last beside the icon, and with
+    the list scrolled sideways a little. A click on a date, type or size or in
+    that space picks that row, Ctrl and Shift working as on a name; a
+    double-click there opens it, and a right-click gives its menu at the
+    pointer, also with a hand that is not quite still. A drag from a name or an
+    icon drags the file.
 15. Home (5.1): its menu has "Make this folder Home", grayed out on This PC,
     and "Reset Home to user folder", grayed out until another is chosen. A
     folder with a Chinese name made Home opens at the next start, and

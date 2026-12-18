@@ -55,6 +55,23 @@ the behavior, section 7 the tests, and section 6 what not to build.
   - Row height comes from the list's small image list, an empty one made that
     tall (`spaceRows`). The pixel-compare step swaps Windows' icons back in for
     the moment.
+  - The space in front of each row is the place Windows keeps for a state
+    icon (a check box in other lists): the list has an empty state image list
+    an icon wide and one pixel high (`spaceRows`; a taller one makes the rows
+    taller). Windows moves the icon, the name and the rename box right by
+    itself and draws a selected row through the space, but a click there
+    picks nothing, and the 4 pixels at its left end and the 3 beside the icon
+    are the name to Windows (a drag there drags the file). So `listProc`
+    takes all that is left of a row's icon for the space and passes the mouse
+    on as if on the icon, and a drag's press as one left of all rows, where
+    Windows starts its selection box. A right press is not passed on: Windows
+    measures a drag from the place of the press it is given, not from the
+    pointer, and puts the menu there, so `listProc` picks the row itself and
+    leaves the release alone, which asks for the menu at the pointer. An
+    indent (`LVIF_INDENT`) was tried first: Windows takes clicks there, but
+    its box picks a row only past the indent. A column header's text can't be
+    moved, so `spaceRows` puts spaces in front of "Name". Icon view gets no
+    state image list: it would widen the cells.
   - The column header's gray and the line under it are drawn after Windows
     draws the header (`headerProc`): the header tells the list only before it
     draws, and paints its own white over anything put under it. Its pixels

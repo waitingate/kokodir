@@ -1096,6 +1096,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 },
                 1, 0);
             other.create(host, 1, 0, 0);
+            other.spaceRows(0);   // for the space in front of its rows (5.4); then Windows' icons again, for it to draw
+            ListView_SetImageList(other.hwnd(), systemImageList(), LVSIL_SMALL);
             SetThreadDpiAwarenessContext(was);
             MoveWindow(other.hwnd(), 0, 0, 900, 400, FALSE);
             Listing copy;
@@ -4954,10 +4956,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return tabs_.size() == 2 && samePath(tabs_[size_t(active_) + 1].path, path(L"sub")) && at(dir); });
     add(L"(close that tab)", [=, this] { closeTab(active_ + 1); }, [=, this] { return idle() && tabs_.size() == 1; });
-    // Below the last row is the list's empty space: a click there picks nothing, where one on a file's icon or past its
-    // name, on its size, picks that file (5.4). The button's release waits in the queue as it goes down, so the list
-    // takes it for a click. The box a drag draws follows the real mouse: checked by hand (7.6).
-    add(L"a click below the last row picks nothing, one on an icon or on a size picks its file (5.4)",
+    // Below the last row is the list's empty space: a click there picks nothing, where one on a file's icon, past its
+    // name, on its size, or in the space in front of it, an icon wide, picks that file, and the pointer in that space
+    // lights the row (5.4). The button's release waits in the queue as it goes down, so the list takes it for a click.
+    // The box a drag draws follows the real mouse: checked by hand (7.6).
+    add(L"a click below the last row picks nothing, one on an icon, on a size or in the space in front of a row, an "
+        L"icon wide, picks its file, and the pointer in that space lights the row (5.4)",
         [=, this] {
             HWND lv = list_.hwnd();
             RECT icon{}, size{}, last{};
@@ -4965,6 +4969,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             ListView_GetSubItemRect(lv, 1, 3, LVIR_BOUNDS, &size);
             ListView_GetItemRect(lv, list_.count() - 1, &last, LVIR_BOUNDS);
             int row = (icon.top + icon.bottom) / 2, below = last.bottom + (last.bottom - last.top) / 2;
+            int front = icon.left - last.left, cx = 0, cy = 0;   // the rows start where the last does
+            ImageList_GetIconSize(systemImageList(), &cx, &cy);
             auto click = [lv](int x, int y) {
                 PostMessageW(lv, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
                 SendMessageW(lv, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
@@ -4975,8 +4981,73 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             ListView_SetItemState(lv, 0, LVIS_SELECTED, LVIS_SELECTED);
             selfTest_->note = L"below" + click(size.left + 4, below) + L", size" + click(size.left + 4, row);
             selfTest_->note += L", below" + click(icon.left + 4, below) + L", icon" + click(icon.left + 4, row);
+            selfTest_->note += L", below" + click(last.left + front / 2, below) + L", front" +
+                               click(last.left + front / 2, row);
+            SendMessageW(lv, WM_MOUSEMOVE, 0, MAKELPARAM(last.left + front / 2, row));
+            selfTest_->note += L", lights " + std::to_wstring(ListView_GetHotItem(lv)) + L", " + std::to_wstring(front) +
+                               L" px of " + (front >= cx ? L"an icon's" : std::to_wstring(cx));
+            ListView_SetHotItem(lv, -1);
         },
-        [=, this] { return list_.count() > 1 && selfTest_->note == L"below none, size 1, below none, icon 1"; });
+        [=, this] {
+            return list_.count() > 1 && selfTest_->note.starts_with(L"below none, size 1, below none, icon 1, below "
+                                                                    L"none, front 1, lights 1, ") &&
+                   selfTest_->note.ends_with(L"an icon's");
+        });
+    // A right-click in that space is one on the row, also when the pointer moves a pixel while the button is down, which
+    // Windows would take for a drag were the press passed on as one on the icon: it picks the row alone, or leaves a
+    // selected row's group as it is, and asks for the menu once, where the pointer is. And the space's two ends, which
+    // Windows takes for the name, are the space too: a second click there on a selected row starts no rename. The menu
+    // and a drag are counted in the window's place, not shown or made; the button's release and the pointer's move
+    // before it wait in the queue as the button goes down.
+    add(L"a right-click in the space in front of a row, the pointer moving a pixel, picks the row, or keeps the group it "
+        L"is selected in, and asks for the menu once at the pointer, with no drag; a second click at either end of the "
+        L"space starts no rename (5.4)",
+        [=, this] {
+            HWND lv = list_.hwnd();
+            RECT icon{}, bounds{};
+            ListView_GetItemRect(lv, 1, &icon, LVIR_ICON);
+            ListView_GetItemRect(lv, 1, &bounds, LVIR_BOUNDS);
+            int row = (icon.top + icon.bottom) / 2, x = (bounds.left + icon.left) / 2;
+            static int menus, drags;
+            static POINT asked;
+            menus = drags = 0;
+            SUBCLASSPROC counted = [](HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) -> LRESULT {
+                UINT code = msg == WM_NOTIFY ? reinterpret_cast<NMHDR*>(lp)->code : 0;
+                if (msg == WM_CONTEXTMENU) asked = {short(LOWORD(lp)), short(HIWORD(lp))};
+                if (msg == WM_CONTEXTMENU) return ++menus;
+                if (code == LVN_BEGINDRAG || code == LVN_BEGINRDRAG) return ++drags;
+                return DefSubclassProc(h, msg, wp, lp);
+            };
+            auto rightClick = [=] {
+                ListView_SetItemState(lv, 0, LVIS_SELECTED, LVIS_SELECTED);   // row 0 selected before it
+                PostMessageW(lv, WM_MOUSEMOVE, MK_RBUTTON, MAKELPARAM(x + 1, row));
+                PostMessageW(lv, WM_RBUTTONUP, 0, MAKELPARAM(x + 1, row));
+                SendMessageW(lv, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, row));
+                MSG m;
+                while (PeekMessageW(&m, lv, WM_MOUSEFIRST, WM_MOUSELAST, PM_REMOVE)) DispatchMessageW(&m);
+                std::wstring picked;
+                for (int i = -1; (i = ListView_GetNextItem(lv, i, LVNI_SELECTED)) >= 0;) picked += L" " + std::to_wstring(i);
+                return picked;
+            };
+            SetWindowSubclass(wnd_, counted, 2, 0);
+            SetFocus(lv);
+            ListView_SetItemState(lv, -1, 0, LVIS_SELECTED);
+            selfTest_->note = L"picks" + rightClick();
+            selfTest_->note += L", then" + rightClick();
+            RemoveWindowSubclass(wnd_, counted, 2);
+            POINT pointer{x + 1, row};
+            ClientToScreen(lv, &pointer);
+            selfTest_->note += L", menus " + std::to_wstring(menus) + L", drags " + std::to_wstring(drags) +
+                               (asked.x == pointer.x && asked.y == pointer.y ? L", at the pointer" : L", elsewhere");
+            for (int end : {int(bounds.left) + 1, int(icon.left) - 1}) {
+                PostMessageW(lv, WM_LBUTTONUP, 0, MAKELPARAM(end, row));
+                SendMessageW(lv, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(end, row));
+            }
+        },
+        [=, this] {
+            return GetTickCount64() - selfTest_->startTick > GetDoubleClickTime() + 200 && !list_.renaming() &&
+                   selfTest_->note == L"picks 1, then 0 1, menus 2, drags 0, at the pointer";
+        });
     // Drawn into a bitmap, the column header's "Name" starts a few pixels right of where the icons do, and "Type" as
     // far right of where its column does (5.4): the first pixel well darker than the header's background is where a
     // header's text starts, whatever its colour and smoothing. The lines under the header and between its columns are
@@ -6403,7 +6474,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     auto view = [this] { return ListView_GetView(list_.hwnd()); };
     auto widths = std::make_shared<std::vector<int>>();   // the details' column widths, which icons keep for them
-    add(L"Ctrl+Shift+3 shows Windows' large icons, drawn by Windows, the focused file still focused (5.4)",
+    add(L"Ctrl+Shift+3 shows Windows' large icons, drawn by Windows, without the space the rows have in front, the "
+        L"focused file still focused (5.4)",
         [=, this] {
             *widths = list_.columnWidths();
             focusRow(L"item 5000.dat");
@@ -6413,6 +6485,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return view() == LV_VIEW_ICON && ListView_GetImageList(list_.hwnd(), LVSIL_NORMAL) && !drawsRows() &&
+                   !ListView_GetImageList(list_.hwnd(), LVSIL_STATE) &&
                    list_.focusedName() == L"item 5000.dat" && windowText(view_) == L"\uE8FD" &&
                    list_.columnWidths() == *widths &&
                    message() == L"Icons; Ctrl+Shift+6 shows details";
@@ -6434,9 +6507,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(wnd_, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(view_), BN_CLICKED), LPARAM(view_));
             return view() == LV_VIEW_ICON && windowText(view_) == L"\uE8FD";
         });
-    add(L"Ctrl+Shift+6 shows the details again (5.4)", [=, this] { selfTestKey('6', true, true); },
+    add(L"Ctrl+Shift+6 shows the details again, the space in front of their rows too (5.4)",
+        [=, this] { selfTestKey('6', true, true); },
         [=, this] {
             return view() == LV_VIEW_DETAILS && drawsRows() && windowText(view_) == L"\uE8A9" &&
+                   ListView_GetImageList(list_.hwnd(), LVSIL_STATE) &&
                    message() == L"Details; Ctrl+Shift+3 shows icons";
         });
     // From This PC: from a folder nearby, the old watch would still see the change through a parent's timestamp.

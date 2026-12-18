@@ -51,8 +51,11 @@ void FileList::drawRow(const NMLVCUSTOMDRAW& cd) {
     RECT icon = cellAt(0);
     int cx = 0, cy = 0;
     ImageList_GetIconSize(systemImageList(), &cx, &cy);
-    ImageList_Draw(systemImageList(), iconOf(it), dc, icon.left + (icon.right - icon.left - cx) / 2,
-                   icon.top + (icon.bottom - icon.top - cy) / 2, ILD_TRANSPARENT);
+    // As much of it as its column has room for after the space in front of it (5.4), as Windows cuts it.
+    int left = icon.left + (icon.right - icon.left - cx) / 2, shown = std::min(cx, int(cellAt(1).right) - left);
+    if (shown > 0)
+        ImageList_DrawEx(systemImageList(), iconOf(it), dc, left, icon.top + (icon.bottom - icon.top - cy) / 2, shown, cy,
+                         CLR_NONE, CLR_NONE, ILD_TRANSPARENT);
     if (hasOwnIcon(it)) wantIcon(it.name);   // a drawn row asks for its own icon, as Windows' request for it did
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, !plain || !marked ? paintText_

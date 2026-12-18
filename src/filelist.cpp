@@ -18,6 +18,13 @@ const wchar_t* const kColumns[] = {L"Name", L"Date modified", L"Type", L"Size"};
 // that press the rows are their names alone, as they are without whole-row selection, and the box's start
 // (LVN_MARQUEEBEGIN, App) makes them whole again, so that it picks the rows it touches anywhere. Only a press the mouse
 // really holds is watched for a drag (DragDetect would wait for the mouse otherwise).
+// The space in front of a row (5.4), all that is left of its icon, is the row too. To Windows it is the place of a state
+// icon (spaceRows), where a click picks nothing, between two edges it takes for the name: the mouse there goes on as
+// on the row's icon, and a drag's press as one just left of all rows, which is empty space, so Windows draws its box
+// from there. Not a right-click: Windows measures a drag from where a press is, so it would take the pointer, away
+// from the icon, for one that drags the file, and it puts the menu where the press is. The press picks the row as one
+// on the icon does (alone, unless it is selected already or Ctrl or Shift is held), and the release, left as it is,
+// asks for the menu at the pointer.
 LRESULT CALLBACK listProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     // A scroll asked by message (a tab's place brought back) jumps: Windows glides one under a page, holding the window
     // 50 ms, unless the list is hidden, as WM_SETREDRAW hides other windows. Page Down and the scroll bar still glide.
@@ -29,20 +36,35 @@ LRESULT CALLBACK listProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
         RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
         return r;
     }
-    if (msg == WM_LBUTTONDOWN && GetKeyState(VK_LBUTTON) < 0) {
+    if (msg >= WM_MOUSEMOVE && msg <= WM_MBUTTONDBLCLK) {   // the mouse, at a place in the list
         LVHITTESTINFO hit{};
         hit.pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-        if (ListView_SubItemHitTest(h, &hit) >= 0 && hit.iSubItem > 0) {
+        RECT icon{}, row{};
+        int item = ListView_SubItemHitTest(h, &hit);
+        bool front = item >= 0 && !hit.iSubItem && ListView_GetImageList(h, LVSIL_STATE) &&   // none: the icons' view
+                     ListView_GetItemRect(h, item, &icon, LVIR_ICON) && hit.pt.x < icon.left;
+        bool drag = false;
+        if (msg == WM_LBUTTONDOWN && GetKeyState(VK_LBUTTON) < 0 && item >= 0 && (front || hit.iSubItem > 0)) {
             POINT screen = hit.pt;
             ClientToScreen(h, &screen);
-            if (!DragDetect(h, screen)) {
-                PostMessageW(h, WM_LBUTTONUP, wp & ~MK_LBUTTON, lp);   // the release DragDetect took, for the list
-            } else {
-                ListView_SetExtendedListViewStyleEx(h, LVS_EX_FULLROWSELECT, 0);
-                LRESULT r = DefSubclassProc(h, msg, wp, lp);
-                ListView_SetExtendedListViewStyleEx(h, LVS_EX_FULLROWSELECT, LVS_EX_FULLROWSELECT);   // had no box begun
-                return r;
+            drag = DragDetect(h, screen);
+            if (!drag) PostMessageW(h, WM_LBUTTONUP, wp & ~MK_LBUTTON, lp);   // the release DragDetect took, for the list
+        }
+        if (front && ListView_GetItemRect(h, item, &row, LVIR_BOUNDS)) {
+            if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) {
+                SetFocus(h);
+                if (!(wp & (MK_CONTROL | MK_SHIFT))) {
+                    if (!ListView_GetItemState(h, item, LVIS_SELECTED)) ListView_SetItemState(h, -1, 0, LVIS_SELECTED);
+                    ListView_SetItemState(h, item, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                }
+                return 0;
             }
+            if (msg != WM_RBUTTONUP) lp = MAKELPARAM(drag ? row.left - 1 : icon.left, hit.pt.y);
+        } else if (drag) {
+            ListView_SetExtendedListViewStyleEx(h, LVS_EX_FULLROWSELECT, 0);
+            LRESULT r = DefSubclassProc(h, msg, wp, lp);
+            ListView_SetExtendedListViewStyleEx(h, LVS_EX_FULLROWSELECT, LVS_EX_FULLROWSELECT);   // had no box begun
+            return r;
         }
     }
     return DefSubclassProc(h, msg, wp, lp);
@@ -381,6 +403,7 @@ void FileList::showIcons(bool icons) {
     std::vector<int> widths = columnWidths();   // the details' (columnWidths)
     icons_ = icons;
     ListView_SetView(lv_, icons ? LV_VIEW_ICON : LV_VIEW_DETAILS);
+    ListView_SetImageList(lv_, icons ? nullptr : front_, LVSIL_STATE);   // it would widen the icons' cells
     setColumnWidths(widths);
     ensureVisible(focused());
 }
@@ -423,6 +446,19 @@ void FileList::spaceRows(int air) {
     ListView_SetImageList(lv_, spacer ? spacer : systemImageList(), LVSIL_SMALL);   // none made: Windows' height
     if (spacer_) ImageList_Destroy(spacer_);
     spacer_ = spacer;
+    // The space in front of each row (5.4, listProc): the place of a state icon, as wide as an icon, with no icon in it.
+    HIMAGELIST front = ImageList_Create(cx, 1, ILC_COLOR32, 0, 1);
+    ListView_SetImageList(lv_, icons_ ? nullptr : front, LVSIL_STATE);
+    if (front_) ImageList_Destroy(front_);
+    front_ = front;
+    // "Name" stays over the icons: a column header's text can't be moved, so spaces in front of it do it, as many as
+    // fit in that space in this font and one for the gap after it.
+    int space = std::max(1, ListView_GetStringWidth(lv_, L" "));
+    std::wstring name = std::wstring(size_t(cx / space + 1), L' ') + kColumns[0];
+    LVCOLUMNW col{};
+    col.mask = LVCF_TEXT;
+    col.pszText = name.data();
+    ListView_SetColumn(lv_, 0, &col);
 }
 
 void FileList::showSortArrow() {

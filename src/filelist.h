@@ -111,6 +111,7 @@ private:
 
     HWND lv_ = nullptr;
     HIMAGELIST spacer_ = nullptr;   // the list's own small icons: none, only their height (spaceRows)
+    HIMAGELIST front_ = nullptr;    // its state icons: none, only their width, the space in front of a row (spaceRows)
     HWND parent_ = nullptr;
     UINT askMsg_ = 0, iconMsg_ = 0;
     std::wstring dir_;
