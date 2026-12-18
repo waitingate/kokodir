@@ -698,10 +698,9 @@ std::optional<std::wstring> commandProgram(const std::wstring& name, bool tools)
         if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) return tool;
     }
     // A web address that ends as a program's name does ("www.example.com"): with its scheme put in front, as the Run
-    // box reads it, it is no file's name in the folder shown.
-    wchar_t url[2084];   // the longest a web address gets
-    DWORD size = ARRAYSIZE(url);
-    if (UrlApplySchemeW(name.c_str(), url, &size, URL_APPLY_GUESSSCHEME) == S_OK) return url;
+    // box reads it, it is no file's name in the folder shown. Windows' own guess (UrlApplyScheme) is not asked: it takes
+    // any name that starts with www, ftp or home for one ("homework.bat").
+    if (toLower(name).starts_with(L"www.")) return L"http://" + name;
     return std::nullopt;
 }
 

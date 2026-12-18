@@ -3791,10 +3791,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *firstOnPath;
         },
         [=, this] { return samePath(*firstOnPath, path(L"pathA\\qoqprobe.cmd")); });
-    add(L"a web address that ends as a program's name does (www.example.com) is handed to Windows as one (5.3)", nullptr,
-        [=, this] {
-            selfTest_->note = commandProgram(L"www.qoqdir-test.com").value_or(L"(none)");
-            return selfTest_->note == L"http://www.qoqdir-test.com" && !commandProgram(L"qoqdir-test.com");
+    add(L"a web address that ends as a program's name does (www.example.com) is handed to Windows as one; a name that "
+        L"only starts as Windows' other guesses do (homework.bat, ftpsync.exe, wwwroot) is none (5.3)",
+        nullptr, [=, this] {
+            selfTest_->note = commandProgram(L"WWW.qoqdir-test.com").value_or(L"(none)");
+            for (const wchar_t* name : {L"qoqdir-test.com", L"homeqoqdir-test.bat", L"homeqoqdir-test",
+                                        L"ftpqoqdir-test.exe", L"wwwqoqdir-test"})
+                selfTest_->note += L" | " + commandProgram(name).value_or(L"(none)");
+            return selfTest_->note == L"http://WWW.qoqdir-test.com | (none) | (none) | (none) | (none) | (none)";
         });
     // An empty PATHEXT, or blanks round its entries, is no reason to take a program's name for a document's: "cmd.exe"
     // would then be run from the folder shown (5.3).
