@@ -765,7 +765,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   tab (a name too long, a full disk), or where a tab's server doesn't answer
   within 3 s (4.1), writes nothing and says "Can't save every tab in
   Bookmarks\Tabs". A save cut short (a shutdown) leaves the old set, maybe with
-  new files named "1 logs.lnk.new", which the next save removes first.
+  new files named "1 logs.lnk.new", which the next save removes first, or
+  with new shortcuts beside the old ones, one in place of an old one of its
+  name: the new ones take their names before the rest of the old set goes.
 - Ctrl+O opens the saved folders as tabs after the open ones, skipping any
   already open, and shows the first new one. Renaming the folder keeps a set.
   Both run on a worker (a folder may be on a server that is off). A held Ctrl+S
@@ -1663,7 +1665,9 @@ expected result:
     at another Tabs folder; a held Ctrl+S saves once; Ctrl+O waits for a save; a
     save that can't delete a read-only old shortcut writes nothing; Yes at a
     close asks the Tabs folder's server too; the next save removes a "7
-    left.lnk.new" that a cut-short save left. (While 300 shortcut saves send
+    left.lnk.new" that a cut-short save left; a save whose second shortcut
+    can't take its name (a folder has it) leaves both old shortcuts, and the
+    next save only the new set. (While 300 shortcut saves send
     notices, Windows reports no other change, so the test then creates a file
     each second until the list notices one.)
 42. With `sub` right of the current tab, Ctrl+Shift+PgDn twice moves the

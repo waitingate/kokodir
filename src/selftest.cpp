@@ -6045,8 +6045,34 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = L"saved: " + std::to_wstring(*readOnlySaved) + L", " + std::to_wstring(left.size()) + L" left";
             return !*readOnlySaved && left == std::vector<std::wstring>{L"1 old.lnk"};
         });
+    // A save cut short while the new set takes its names, played by a new shortcut that can't take its own (a folder
+    // has it): the old set's shortcuts are still there, each but one whose name a new one took (5.7).
+    auto cutShort = std::make_shared<std::wstring>();
+    add(L"a save of the tabs cut short while the new set takes its names leaves the old set's shortcuts, and the next "
+        L"save only the new set (5.7)",
+        [=, this] {
+            std::wstring tabs = path(L"tabscut");
+            auto save = [&] {
+                std::wstring left = std::to_wstring(saveFolderShortcuts(tabs, {path(L"made"), path(L"sub")})) + L":";
+                std::vector<std::wstring> names;
+                for (const Item& it : listFolder(tabs, true).items) names.push_back(it.name);
+                std::ranges::sort(names);
+                for (const std::wstring& name : names) left += L" " + name + L",";
+                return left;
+            };
+            saveFolderShortcuts(tabs, {path(L"sub"), path(L"made")});
+            CreateDirectoryW(joinPath(tabs, L"2 sub.lnk").c_str(), nullptr);
+            *cutShort = L"saved " + save();
+            RemoveDirectoryW(joinPath(tabs, L"2 sub.lnk").c_str());
+            selfTest_->note = *cutShort += L" then " + save();
+        },
+        [=] {
+            return *cutShort == L"saved 0: 1 made.lnk, 1 sub.lnk, 2 made.lnk, 2 sub.lnk, 2 sub.lnk.new, then 1: "
+                                L"1 made.lnk, 2 sub.lnk,";
+        });
     add(L"(remove them)",
         [=, this] {
+            deleteTree(path(L"tabscut"));
             SetFileAttributesW(path(L"tabsro\\1 old.lnk").c_str(), FILE_ATTRIBUTE_NORMAL);
             deleteTree(path(L"tabsro"));
             deleteTree(path(L"tabsrace2"));

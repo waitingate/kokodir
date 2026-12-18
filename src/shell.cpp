@@ -1010,10 +1010,17 @@ bool saveFolderShortcuts(const std::wstring& dir, const std::vector<std::wstring
         for (const std::wstring& lnk : lnks) DeleteFileW((lnk + L".new").c_str());
         return false;
     }
-    for (const Item& it : old.items)
-        if (isLink(it)) ok &= DeleteFileW(joinPath(dir, it.name).c_str()) != 0;
+    // The new ones take their names first, each over an old one of its name, and only then the rest of the old set
+    // goes: a save cut short between the two, or one that can't give a new one its name, leaves the old set with new
+    // ones beside it, never neither.
     for (const std::wstring& lnk : lnks)
-        ok &= MoveFileExW((lnk + L".new").c_str(), lnk.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        ok = ok && MoveFileExW((lnk + L".new").c_str(), lnk.c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (!ok) return false;
+    for (const Item& it : old.items) {
+        std::wstring was = joinPath(dir, it.name);
+        if (isLink(it) && std::ranges::none_of(lnks, [&](const std::wstring& lnk) { return samePath(lnk, was); }))
+            ok &= DeleteFileW(was.c_str()) != 0;
+    }
     return ok;
 }
 
