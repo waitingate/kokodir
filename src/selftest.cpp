@@ -7250,6 +7250,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             std::string text = fileText(said);
             return text.starts_with(toUtf8(path(L"sub")) + "\n") && text.ends_with(" -d .");
         }, 20000);
+    // cmd can't stay in a network folder: Ctrl+`'s, where there is no Windows Terminal, would go on in C:\Windows (5.3).
+    // A cmd.exe that isn't there, so that nothing starts whatever the answer; nothing answers at 192.0.2.1.
+    auto cmdOnShare = std::make_shared<Ran>(Ran::yes);
+    add(L"Ctrl+`'s cmd is not started in a network folder, before anything is asked of the share, and the status bar "
+        L"says why (5.3)",
+        [=, this] {
+            ULONGLONG startedAt = GetTickCount64();
+            *cmdOnShare = startTerminal(wnd_, Terminal{path(L"none\\cmd.exe"), L""}, L"\\\\192.0.2.1\\share");
+            selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - startedAt) + L" ms";
+            setMessage(L"");
+            PostMessageW(wnd_, WM_APP_TERMINAL, WPARAM(*cmdOnShare), kFromWorker);
+        },
+        [=, this] {
+            return *cmdOnShare == Ran::network &&
+                   message() == L"No terminal: cmd can't start in a network folder; open it through a drive letter";
+        });
     // A symbolic link on a drive of this PC's can lead to a share: a path through it is asked about on a worker first,
     // as on the share (4.1). A junction can't, and stays this PC's. Beside the test folder, so no list shows them.
     // Making a symbolic link takes Developer Mode or an administrator, as on GitHub's machines; elsewhere the step says

@@ -163,7 +163,7 @@ void App::openTerminal() {
     if (refused(dir)) return;   // it would open in another folder (5.4)
     inBackground([wnd = wnd_, dir, hold = holdProcess()] {   // a close doesn't stop it (4.9)
         std::optional<Terminal> t = terminalProgram();
-        PostMessageW(wnd, WM_APP_TERMINAL, t && startTerminal(wnd, *t, dir), kFromWorker);
+        PostMessageW(wnd, WM_APP_TERMINAL, WPARAM(t ? startTerminal(wnd, *t, dir) : Ran::no), kFromWorker);
     });
 }
 

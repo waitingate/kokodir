@@ -857,9 +857,11 @@ std::optional<Terminal> terminalProgram() {
     return Terminal{joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe"), L""};
 }
 
-bool startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir) {
+Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir) {
+    // cmd, on a PC without Windows Terminal, would go on in C:\Windows, where a command typed works on other files.
+    if (leavesShare(terminal.program, dir)) return Ran::network;
     const wchar_t* args = terminal.args.empty() ? nullptr : terminal.args.c_str();
-    return shellExecute(owner, kFromWorker, nullptr, terminal.program.c_str(), args, dir.c_str());
+    return shellExecute(owner, kFromWorker, nullptr, terminal.program.c_str(), args, dir.c_str()) ? Ran::yes : Ran::no;
 }
 
 bool copyText(HWND owner, const std::wstring& text) {

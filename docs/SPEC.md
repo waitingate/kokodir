@@ -544,7 +544,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   otherwise Windows' own cmd (System32's), never one in `qoqdir-tools`. During
   a tab switch's read it opens in that tab's folder; on This PC or an
   unavailable folder, in the home folder. It is found and started on a worker
-  (4.1).
+  (4.1). In a network folder (`\\server\share`) cmd is not started, as a typed
+  `cmd` isn't: it would go on in C:\Windows ("No terminal: cmd can't start in a
+  network folder; open it through a drive letter").
 
 ### 5.4 File list
 - Detail view: Name, Date modified, Type and Size (right-aligned, empty for
@@ -1905,7 +1907,8 @@ expected result:
     copy of this exe under another name, which shows no window and reports how
     it was started: Enter on it runs it in its own folder, and Enter on its
     bookmark in the tree starts it; Ctrl+`'s call passes on its arguments and
-    folder. Two shortcuts to it in `sub`, one with arguments (a %VAR% among
+    folder, and starts no cmd in a network folder, saying why. Two shortcuts
+    to it in `sub`, one with arguments (a %VAR% among
     them), a hotkey and Run minimized, one with a Start in of `%SystemRoot%`
     and an odd window state, start from Qoqdir with the folder, command line,
     window state, hotkey, monitor, error mode, environment and shortcut Windows

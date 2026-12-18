@@ -122,12 +122,13 @@ std::wstring toolsFolderFor(const std::wstring& dir);
 // kinds PATHEXT lists): one they would take from there before the PATH's.
 bool takenFromFolder(const std::wstring& dir, const std::wstring& name);
 // What Ctrl+` starts in a folder (5.3): Windows Terminal ("wt -d ."), found as a typed name is but never in
-// qoqdir-tools, or else Windows' own cmd. Finding it reads the PATH, so both run on a worker.
+// qoqdir-tools, or else Windows' own cmd. Finding it reads the PATH, so both run on a worker. Started (yes), not
+// (no), or refused as cmd in a network folder, where a typed cmd is not run either (network).
 struct Terminal {
     std::wstring program, args;
 };
 std::optional<Terminal> terminalProgram();
-bool startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
+Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
 bool copyText(HWND owner, const std::wstring& text);   // the clipboard then holds just this text
 // The full path a typed program name runs (the PATH, App Paths, then the qoqdir-tools folder unless `tools` is false),
 // nothing when it is in none of them (so a file of that name in the folder shown is never run, 5.3); a path or a

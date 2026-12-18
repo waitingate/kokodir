@@ -806,8 +806,11 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
-    case WM_APP_TERMINAL:   // Ctrl+`'s terminal was looked for and started on a worker (openTerminal)
-        if (!wp && lp == kFromWorker) warn(L"Can't start a terminal");
+    case WM_APP_TERMINAL:   // Ctrl+`'s terminal was looked for and started on a worker (openTerminal): how it went
+        if (lp == kFromWorker && Ran(wp) != Ran::yes)
+            warn(Ran(wp) == Ran::network
+                     ? L"No terminal: cmd can't start in a network folder; open it through a drive letter"
+                     : L"Can't start a terminal");
         return 0;
     case WM_APP_LINKS: {   // shortcuts to files, and files on a server, whose files a worker looked for (openFound)
         std::unique_ptr<LinksFound> found(reinterpret_cast<LinksFound*>(lp));
