@@ -939,6 +939,16 @@ int main(int argc, char** argv) {
         CHECK_EQ(whole(L"tool %F", L"C:\\Users", {L"you", L"me"}), home);
         CHECK(whole(L"tool %d\\backup", L"E:\\").empty() && whole(L"tool %d", L"D:\\my work").empty() &&
               whole(L"tool E:\\ %d", L"D:\\w").empty() && whole(L"tool %N", L"C:\\", {L"Users"}).empty());
+        // ...and a name alone (%n, %N, %b, %e), which is in the folder shown, where the line runs.
+        CHECK_EQ(whole(L"robocopy %n D:\\bak /MOVE", L"C:\\Users", {L"me"}), home);
+        CHECK_EQ(whole(L"tool %N", L"C:\\Users", {L"you", L"me"}), home);
+        CHECK_EQ(whole(L"tool %b", L"C:\\Users", {L"me"}), home);
+        CHECK_EQ(whole(L"tool %e/", L"C:\\Users", {L"me", L"you"}), home);
+        CHECK_EQ(whole(L"rmdir /s %n\\..", L"E:\\", {L"x"}), L"E:\\");
+        CHECK_EQ(whole(L"tool --out=%n\\..", L"C:\\Users\\me", {L"x"}), home);
+        CHECK_EQ(fillCodes(L"tool %n", L"C:\\Users", {L"-me"}, L"C:\\Users\\-me").whole, L"C:\\Users\\-me");   // as .\-me
+        CHECK(whole(L"tool %n", L"E:\\", {L"x"}).empty() && whole(L"tool %n\\..", L"E:\\w", {L"x"}).empty() &&
+              whole(L"7zr a %b.7z", L"C:\\Users", {L"me"}).empty() && whole(L"tool %n", L"C:\\Users", {L"you"}).empty());
         // ...also as an older program gets the word: under the western code page a full-width E is E there.
         CHECK_EQ(whole(L"format %n:", L"D:\\w", {L"\uFF25"}, 1252), L"E:\\");
         // ...and as written, %F's items too: a home folder named with a letter the code page has no own for (Ł, which

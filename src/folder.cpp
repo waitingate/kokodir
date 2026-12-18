@@ -576,9 +576,11 @@ int plainness(const std::wstring& value) {
 
 // The drive, share or home folder that a command's word names all of ("E:\", "E:", "E:/*", "E:\x\..", "//srv/share"),
 // or "".
-std::wstring wholeOf(const std::wstring& word, const std::wstring& home) {
+std::wstring wholeOf(const std::wstring& word, const std::wstring& dir, const std::wstring& home) {
     // As Windows reads it: "/" is "\", and ".." and the periods at its end are gone. "E:." and "E:*.*" are of E:\ too.
+    // A name alone (%n) is in the folder shown, where the line runs: the home folder selected, or "x\.." in E:\.
     std::wstring path = normalizePath(word);
+    if (!isAbsolutePath(path)) path = normalizePath(joinPath(dir, word));
     if (leafName(path).find_first_of(L"*?") != std::wstring::npos) path = parentPath(path);   // "E:\*.txt": of E:\ itself
     // A drive is a letter: "3:" is none. A server alone ("\\srv") is no share.
     bool letter = path.size() < 2 || path[1] != L':' || (towupper(path[0]) >= L'A' && towupper(path[0]) <= L'Z');
@@ -820,7 +822,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     if (number(v)) v = L".\\" + v;
                     check(v);
                     for (const std::wstring& w : {inCodePage(v, codePage), v})   // as an older program gets it too
-                        if (f.whole.empty()) f.whole = wholeOf(w, home);
+                        if (f.whole.empty()) f.whole = wholeOf(w, dir, home);
                     (out += L" ") += v.find_first_of(kQuoteFor) != v.npos ? quoted(v) : v;
                 }
                 continue;
@@ -861,7 +863,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 std::wstring older = inCodePage(word, codePage);   // as an older program gets it, and that first
                 for (const std::wstring* w : {&older, &word})
                     for (size_t start : starts)
-                        if (f.whole.empty() && starts.size() > 1) f.whole = wholeOf(w->substr(start), home);
+                        if (f.whole.empty() && starts.size() > 1) f.whole = wholeOf(w->substr(start), dir, home);
             }
             (out += out.empty() ? L"" : L" ") += quote ? quoted(word) : word;
         }

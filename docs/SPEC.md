@@ -1207,7 +1207,9 @@ is on a monitor.
     A typed line that goes no further stays in the address bar, selected (5.3).
   - A word containing a value that names a whole drive, share or the home
     folder, as Windows reads it from where the value starts (`E:\`, `E:`,
-    `E:/*`, `E:\x\..`, `--out=E:\`, `E:.`, `E:*.*`; `3:` is not a drive; also
+    `E:/*`, `E:\x\..`, `--out=E:\`, `E:.`, `E:*.*`; `3:` is not a drive; a
+    name alone is in the folder shown, so `%n` of the home folder selected in
+    `C:\Users` is all of it, and `%n\..` in `E:\` all of `E:\`; also
     as an older program would get it, so `Ｅ` is E), asks "This line works on
     all of E:\. Run it?", typed lines too. This question and the one for more
     than 15 runs come even after "Don't ask again", and don't offer it; for a
@@ -1401,7 +1403,8 @@ At least these, with concrete examples:
   (cmd, `.bat`, wsl and WSL's distributions, System32's bash, not Git's); wt,
   psexec and runas with codes; the words looked for in the folder
   shown; a word naming a whole
-  drive, share or home folder from a value's start, also as an older program
+  drive, share or home folder from a value's start, by a name alone in the
+  folder shown too, also as an older program
   gets it (`Ｅ` is E under 1252); characters an older program gets as others
   (code pages 1252, 932, 950); a value with a quote in it; characters that
   don't show.
