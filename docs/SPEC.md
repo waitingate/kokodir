@@ -327,7 +327,8 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
    More opens a menu of what has no button, for those who don't know the keys:
    New tab, Reopen closed tab, Save tabs, Open saved tabs; New folder, Copy as
    path, Open a terminal here; Hidden files, Folder tree, Notes, each with a
-   check while shown; Keyboard shortcuts. Each line shows its key and does just
+   check while shown, and Notes at the bottom, with a check while that is
+   their place (5.12); Keyboard shortcuts. Each line shows its key and does just
    what the key does, on the list. The buttons are flat like Windows' toolbars:
    just the icon on the window's gray. Under the mouse a button is GitHub's
    hover gray, RGB(239, 242, 245), in a frame of its border gray, RGB(209, 217,
@@ -342,8 +343,9 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
    `qoqdir.ini` at once (5.11); other windows open at the time keep their own
    Home until they restart.
 3. The folder tree on the left with the notes under it (5.12), a splitter, and
-   the file list on the right. Ctrl+B hides the tree, the notes and the
-   splitter (5.5).
+   the file list on the right. Ctrl+B hides the tree, the notes under it and
+   the splitter (5.5). Ctrl+Shift+M puts the notes across the bottom of the
+   window instead, under the tree and the list (5.12).
 4. Status bar: item counts and selection size on the left, messages on the
    right.
 
@@ -375,7 +377,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   every cell's text again on every paint, most of the cost of a page.
 - A line in the same pale colour marks where the panels meet: one between the
   tree and the notes, and one between those and the file list, each in the
-  middle of the gap. No line next to a hidden panel.
+  middle of the gap. With the notes at the bottom (5.12), the line above them
+  runs across the window and the other ends at it. No line next to a hidden
+  panel.
 - All tabs have the same width: 150 pixels at 100% scaling while they fit, then
   all narrower together as more open, down to 80. Past that the bar scrolls,
   with arrows at its right end. Switching tabs (wheel, click, key) changes only
@@ -860,6 +864,7 @@ Anywhere in the window:
 | Ctrl+H | show or hide hidden files |
 | Ctrl+B | show or hide the folder tree (5.5) |
 | Ctrl+M | show or hide the notes (5.12) |
+| Ctrl+Shift+M | the notes at the bottom of the window, or back under the tree (5.12) |
 | Ctrl+Shift+3 / Ctrl+Shift+6 | icons / details in the file list (5.4) |
 | Ctrl+` | a terminal in the folder shown (5.3) |
 | Alt+Left / Alt+Right / Alt+Up | back / forward / up |
@@ -959,7 +964,8 @@ Saved when the window closes or Windows shuts down, and loaded at start:
   maximizes a window by giving it the focus, so one a script starts without
   focus (7.3) shows at its normal place; when it closes, a saved "maximized"
   stays, unless it was maximized in the meantime;
-- tree width, notes height, and whether the tree and the notes are shown;
+- tree width, notes height, whether the tree and the notes are shown, and
+  whether the notes are at the bottom (`NotesBottom`, 5.12);
 - the note shown (`NotesPage`, from 1; past the last note means the last,
   5.12);
 - column widths (stored independent of DPI), also when the window closes in
@@ -1280,8 +1286,23 @@ is on a monitor.
   aren't read while it is typed: one typed while another window saved them is
   undone too, never given to another note.
 - Ctrl+M hides and shows the notes ("Notes hidden; Ctrl+M shows them",
-  "Showing the notes"), remembered (5.11). They hide with the tree when Ctrl+B
-  hides it; Ctrl+M brings both back.
+  "Showing the notes"), remembered (5.11). Under the tree they hide with it
+  when Ctrl+B hides it; Ctrl+M brings both back.
+- Ctrl+Shift+M, or Notes at the bottom on the "…" menu (5.1), puts the notes
+  across the bottom of the window, for text with long lines: as wide as the
+  window, under the tree and the list, which both end above them ("Notes at
+  the bottom; Ctrl+Shift+M puts them back"). Again, they go back under the tree
+  ("Notes under the folder tree"). Remembered (5.11).
+  - Either way shows them if they were hidden, and back under the tree a
+    hidden tree comes back with them.
+  - They have one height for both places, and the line above them sets it in
+    both. At the bottom the list keeps at least 100 pixels, as the tree does.
+  - At the bottom Ctrl+B hides and shows only the tree, and Ctrl+M only the
+    notes.
+  - The note shown, its text and caret, a title being typed and the focus
+    stay as they are. The strip changes its width: the shown note's tab stays
+    in view on it, with the title's box over it. Another note comes back at
+    the text it showed, though its lines wrap anew.
 - In the notes, the keys and the right-click menu are a normal edit box's
   (Undo, Cut, Copy, Paste, Delete, Select All). The menu then has Run this line
   (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to A,
@@ -1783,7 +1804,15 @@ expected result:
     only be read, Cut, Delete, Sort and Change note title, not Run this line;
     in empty notes, Run this line and Sort as well. Ctrl+M in the
     notes hides them (the tree takes their place, the list gets the focus); with
-    the tree hidden too, Ctrl+M brings both back. Ctrl+S saves at once, says so
+    the tree hidden too, Ctrl+M brings both back. Ctrl+Shift+M in the notes
+    puts them across the bottom of the window, as high as before and with the
+    focus, the tree and the list ending above their line. There the line,
+    pressed under the list, sets their height up from the window's bottom and
+    leaves the list its minimum; Ctrl+B hides the tree alone, and Ctrl+M the
+    notes alone and shows them alone. With both hidden, Ctrl+Shift+M shows
+    both, the notes under the tree, each where it was; with the tree hidden
+    and the notes with it, it shows the notes at the bottom and leaves the tree
+    hidden; once more, all is as it was. Ctrl+S saves at once, says so
     and creates no `Bookmarks\Tabs`. Two lines dropped on the address bar leave
     the first there, focused, answered with a copy; text that its source says is
     another kind of medium than memory isn't taken. Empty, the notes show their
@@ -1809,7 +1838,8 @@ expected result:
     and that note, emptied, stays; only blanks brings the number back, and a
     note's own first line `title: tea` stays text. Ctrl+S in the box keeps the
     title and says "Notes saved"; Ctrl+M there keeps it, hides the notes and
-    gives the list the focus; a sign-out (WM_ENDSESSION) keeps it in the file;
+    gives the list the focus; Ctrl+Shift+M there leaves the box open with the
+    focus, both ways; a sign-out (WM_ENDSESSION) keeps it in the file;
     so does another window coming to the front, after which the focus is to come
     back to the notes. A title with U+2028 and a bell is kept as the notes' box
     keeps them, and the notes read again stay writable; so do notes with a lone
@@ -1847,10 +1877,12 @@ expected result:
     100 ms.
 65. The seven toolbar buttons and the filter box have the tooltips and
     accessible names of 5.1. The buttons and "+" are flat: their corners show
-    the gray behind them. The "…" menu has its 11 lines in four groups, each
+    the gray behind them. The "…" menu has its 12 lines in four groups, each
     with its key (Reopen closed tab, Ctrl+Shift+T), a check by Folder tree while
     the tree is shown and none by Hidden files; its Hidden files shows them as
-    Ctrl+H does and then has a check, and a second time hides them. Told by a
+    Ctrl+H does and then has a check, and a second time hides them; its Notes
+    at the bottom puts the notes there as Ctrl+Shift+M does, with a check only
+    then, and a second time back under the tree. Told by a
     draw notification that the mouse is over Back, the window draws it 239, 242,
     245 in a frame of 209, 217, 224, and pressed all 209, 217, 224; with
     neither, Back draws itself. The empty filter box shows its funnel and no
@@ -1997,7 +2029,14 @@ expected result:
     file of three notes shows three; re-read with two while the third is shown,
     it shows the second. A title typed while another window takes the note
     before it away is undone as it is kept, though the notes are due to be read
-    meanwhile, and goes to no other note. With 1000 notes, "+" makes no 1001st;
+    meanwhile, and goes to no other note. With four titled notes at the bottom,
+    the fourth shown, its tab lies past where the strip ends under the tree:
+    Ctrl+Shift+M while its title is typed leaves the tab in view in the
+    narrower strip and the box over it, inside the strip; at the bottom again
+    the box is over the tab there; with no box open the tab is in view under
+    the tree as well. A note of long lines scrolled down, left for another
+    while Ctrl+Shift+M gives the notes another width, comes back with the same
+    text first in view. With 1000 notes, "+" makes no 1001st;
     a file of 1001 is read-only, its first 1000 shown; reading 1000 and "+" hold
     the window well under 2 s. Locked so it can't be read, the notes can only be
     read, saying why; locked so only after they were read, a key typed is
@@ -2069,15 +2108,18 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   opens there, not at the saved place. Started without focus over
   `Maximized=1`, it keeps that when it closes.
 - Closed with the tree shown, it saves `TreeShown=1`; with `TreeShown=0` it
-  starts without the tree and saves that again. With three notes and
+  starts without the tree and saves that again. Closed with the notes under
+  the tree, it saves `NotesBottom=0`. With three notes and
   `NotesPage=2` it starts on the second note and keeps `NotesPage=2`. It saves
   `AskNotes=1` at first and keeps `AskNotes=0`, and writes neither over one
   written while it was open. With `IconView=1` the list starts with icons, and
   keeps `IconView=1` and the column widths it was given.
 - Every setting comes back: in four states (details or icons, the tree and the
-  notes shown or hidden, `Maximized=1`, the second of two notes, hidden files
+  notes shown or hidden, the notes under the tree or at the bottom, also with
+  the tree hidden, `Maximized=1`, the second of two notes, hidden files
   shown, a Home chosen in a UTF-16 file, each sort column) the window starts as
-  the file says (position, tree, notes, view, rows, sort arrow, column widths)
+  the file says (position, tree, notes and how wide, view, rows, sort arrow,
+  column widths)
   and saves every value again on close, give or take a pixel of rounding.
 - With no `qoqdir.ini` or an empty one, and no notes file or an empty one, it
   starts with the defaults: details, the tree, the notes empty and writable,
@@ -2228,6 +2270,12 @@ Write down what goes wrong, with the step:
     caption buttons.
 18. The "…" button opens its menu under it, and each line does what its key
     does. A click on the current tab's × closes the tab.
+19. The notes at the bottom (5.12): with a long line in a note, Ctrl+Shift+M
+    puts them across the window and the line reads in one piece; again, they
+    are back under the tree. Nothing flickers or is left half drawn as they
+    move. At the bottom the mouse shows the up-down arrow over the line above
+    them along its whole length, and a drag from under the list sets their
+    height.
 
 ## 8. Build order
 

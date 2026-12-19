@@ -1463,6 +1463,116 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return IsWindowVisible(tree_.hwnd()) && IsWindowVisible(notes_) && IsWindowVisible(notesBar_) &&
                    message() == L"Showing the notes";
         });
+    // Ctrl+Shift+M: the notes across the bottom of the window, and back (5.12). Places are in the window, as the
+    // lines'.
+    auto inWindow = [this](HWND h) {
+        RECT r{};
+        GetWindowRect(h, &r);
+        MapWindowPoints(nullptr, wnd_, reinterpret_cast<POINT*>(&r), 2);
+        return r;
+    };
+    struct Places {
+        RECT tree, bar, notes, list;
+    };
+    auto under = std::make_shared<Places>();   // where each was with the notes under the tree
+    auto sameAsUnder = [=, this] {
+        RECT tree = inWindow(tree_.hwnd()), bar = inWindow(notesBar_), notes = inWindow(notes_),
+             list = inWindow(list_.hwnd());
+        return IsWindowVisible(tree_.hwnd()) && IsWindowVisible(notes_) && IsWindowVisible(notesBar_) &&
+               EqualRect(&tree, &under->tree) && EqualRect(&bar, &under->bar) && EqualRect(&notes, &under->notes) &&
+               EqualRect(&list, &under->list) && lines_[1].right == tree.right && lines_[0].bottom == list.bottom;
+    };
+    add(L"Ctrl+Shift+M in the notes puts them at the bottom, across the window: the tree and the list end above their "
+        L"line, and the notes are as high as before and keep the focus (5.12)",
+        [=, this] {
+            *under = {inWindow(tree_.hwnd()), inWindow(notesBar_), inWindow(notes_), inWindow(list_.hwnd())};
+            SetFocus(notes_);
+            selfTestKey('M', true, true);
+        },
+        [=, this] {
+            RECT rc{}, tree = inWindow(tree_.hwnd()), bar = inWindow(notesBar_), notes = inWindow(notes_),
+                 list = inWindow(list_.hwnd());
+            GetClientRect(wnd_, &rc);
+            selfTest_->note = L"notes " + std::to_wstring(notes.left) + L" to " + std::to_wstring(notes.right) +
+                              L" of " + std::to_wstring(rc.right) + L", list down to " + std::to_wstring(list.bottom) +
+                              L", tree to " + std::to_wstring(tree.bottom);
+            return IsWindowVisible(notes_) && IsWindowVisible(notesBar_) && EqualRect(&tree, &under->tree) &&
+                   bar.left == 0 && bar.right == rc.right && bar.top == under->bar.top && notes.left == 0 &&
+                   notes.right == rc.right && notes.top == bar.bottom && notes.bottom == under->notes.bottom &&
+                   list.top == under->list.top && list.bottom == tree.bottom && lines_[0].bottom == list.bottom &&
+                   lines_[1].left == 0 && lines_[1].right == rc.right && GetFocus() == notes_ &&
+                   message() == L"Notes at the bottom; Ctrl+Shift+M puts them back";
+        });
+    // The notes' height (96-DPI units) before a drag of their line, 40 lower, and with the line at the window's top.
+    auto pull = std::make_shared<std::array<int, 3>>();
+    add(L"(at the bottom) the line above them, pressed under the list, sets their height up from the window's bottom, "
+        L"the list keeping its least, and back (5.12)",
+        [=, this] {
+            int x = (int(lines_[0].right) + int(lines_[1].right)) / 2, bottom = inWindow(notes_).bottom;
+            (*pull)[0] = notesHeight_;
+            SendMessageW(wnd_, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, lines_[1].top));
+            SendMessageW(wnd_, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x, bottom - scale((*pull)[0] - 40, dpi_)));
+            (*pull)[1] = notesHeight_;
+            SendMessageW(wnd_, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x, 0));
+            (*pull)[2] = notesHeight_;
+            SendMessageW(wnd_, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x, bottom - scale((*pull)[0], dpi_)));   // and back
+            SendMessageW(wnd_, WM_LBUTTONUP, 0, MAKELPARAM(x, bottom - scale((*pull)[0], dpi_)));
+        },
+        [=, this] {
+            RECT list = inWindow(list_.hwnd()), notes = inWindow(notes_);
+            int limit = unscale(int(notes.bottom - list.top) - scale(100, dpi_), dpi_);
+            selfTest_->note = L"from " + std::to_wstring((*pull)[0]) + L": lower " + std::to_wstring((*pull)[1]) +
+                              L", far " + std::to_wstring((*pull)[2]) + L", limit " + std::to_wstring(limit) + L", back to " +
+                              std::to_wstring(notesHeight_);
+            return std::abs((*pull)[1] - ((*pull)[0] - 40)) <= 1 && std::abs((*pull)[2] - limit) <= 1 &&
+                   notesHeight_ == (*pull)[0] && !dragging_ && list.bottom == under->tree.bottom;
+        });
+    add(L"(at the bottom) Ctrl+B hides the tree alone: the notes stay, with the focus, and the list is as wide as the "
+        L"window above them (5.12)",
+        [=, this] { selfTestKey('B', true); },
+        [=, this] {
+            RECT rc{}, list = inWindow(list_.hwnd());
+            GetClientRect(wnd_, &rc);
+            return !IsWindowVisible(tree_.hwnd()) && IsWindowVisible(notes_) && IsWindowVisible(notesBar_) &&
+                   list.left == 0 && list.right == rc.right && list.bottom == under->tree.bottom &&
+                   GetFocus() == notes_ &&
+                   message() == L"Folder tree hidden; Ctrl+B shows it";
+        });
+    auto alone = std::make_shared<bool>(false);   // Ctrl+M hid the notes and nothing else
+    add(L"(at the bottom, the tree hidden) Ctrl+M hides the notes alone, the list then down to the window's bottom, "
+        L"and shows them alone (5.12)",
+        [=, this] {
+            selfTestKey('M', true);
+            *alone = !IsWindowVisible(notes_) && !IsWindowVisible(notesBar_) && !IsWindowVisible(tree_.hwnd()) &&
+                     inWindow(list_.hwnd()).bottom == under->notes.bottom && GetFocus() == list_.hwnd() &&
+                     message() == L"Notes hidden; Ctrl+M shows them";
+            selfTestKey('M', true);
+        },
+        [=, this] {
+            return *alone && IsWindowVisible(notes_) && IsWindowVisible(notesBar_) && !IsWindowVisible(tree_.hwnd()) &&
+                   inWindow(list_.hwnd()).bottom == under->tree.bottom && message() == L"Showing the notes";
+        });
+    add(L"with the notes and the tree hidden, Ctrl+Shift+M puts the notes back under the tree and shows both, each "
+        L"where it was (5.12)",
+        [=, this] {
+            selfTestKey('M', true);   // hidden again
+            selfTestKey('M', true, true);
+        },
+        [=, this] { return sameAsUnder() && message() == L"Notes under the folder tree"; });
+    add(L"with the tree hidden, and the notes with it, Ctrl+Shift+M shows the notes at the bottom and leaves the tree "
+        L"hidden (5.12)",
+        [=, this] {
+            selfTestKey('B', true);
+            selfTestKey('M', true, true);
+        },
+        [=, this] {
+            RECT rc{}, notes = inWindow(notes_), list = inWindow(list_.hwnd());
+            GetClientRect(wnd_, &rc);
+            return !IsWindowVisible(tree_.hwnd()) && IsWindowVisible(notes_) && IsWindowVisible(notesBar_) &&
+                   notes.left == 0 && notes.right == rc.right && list.left == 0 && list.bottom == under->tree.bottom;
+        });
+    add(L"(Ctrl+Shift+M: under the tree again, which comes back, all as it was)",
+        [=, this] { selfTestKey('M', true, true); }, [=] { return sameAsUnder(); });
     add(L"(empty the notes)",
         [=, this] {
             SetWindowTextW(notes_, L"");
@@ -1807,6 +1917,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    notesFile() == "title: Hidden\r\ntitle: tea";
         });
     add(L"(Ctrl+M shows them again)", [=, this] { selfTestKey('M', true); }, [=, this] { return notesVisible(); });
+    auto titleStays = std::make_shared<bool>(false);   // open, with the focus, while the notes were at the bottom
+    add(L"Ctrl+Shift+M while a note's title is typed leaves its box open with the focus, at the bottom and back "
+        L"under the tree (5.12)",
+        [=, this] {
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Moved");
+            selfTestKey('M', true, true);
+            *titleStays = titleBox_ && GetFocus() == titleBox_ && IsWindowVisible(titleBox_) &&
+                          rectOf(notesBar_).right == rectOf(list_.hwnd()).right;
+            selfTestKey('M', true, true);
+        },
+        [=, this] {
+            return *titleStays && titleBox_ && GetFocus() == titleBox_ && windowText(titleBox_) == L"Moved" &&
+                   rectOf(notesBar_).right == rectOf(tree_.hwnd()).right;
+        });
+    add(L"(Esc closes the box: the title stays as it was)", [=, this] { selfTestKey(VK_ESCAPE); },
+        [=, this] { return !titleBox_ && label(0) == L"Hidden"; });
     add(L"a title being typed as Windows signs out is kept, and saved with the notes (5.12)",
         [=, this] {
             openTitleBox();
@@ -4034,8 +4161,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     add(L"the \"…\" menu shows each line's key, and a check by a part shown: the tree, not hidden files (5.1)",
         nullptr, [=, this] {
-            return GetMenuItemCount(moreMenu().get()) == 14 && moreLine(2).first == L"Reopen closed tab\tCtrl+Shift+T" &&
-                   moreLine(8).first == L"Open a terminal here\tCtrl+`" && moreLine(14).first == L"Keyboard shortcuts\tF1" &&
+            return GetMenuItemCount(moreMenu().get()) == 15 && moreLine(2).first == L"Reopen closed tab\tCtrl+Shift+T" &&
+                   moreLine(8).first == L"Open a terminal here\tCtrl+`" && moreLine(15).first == L"Keyboard shortcuts\tF1" &&
+                   moreLine(13).first == L"Notes at the bottom\tCtrl+Shift+M" &&
                    moreLine(11) == std::pair{std::wstring(L"Folder tree\tCtrl+B"), treeShown_} &&
                    moreLine(10) == std::pair{std::wstring(L"Hidden files\tCtrl+H"), false} && !moreLine(2).second;
         });
@@ -4043,6 +4171,30 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return idle() && listed(L"secret.txt") && statusHas(L"Showing hidden files") && moreLine(10).second; });
     add(L"(again: hides them, and the check goes)", [=, this] { moreChoice(10); },
         [=, this] { return idle() && !listed(L"secret.txt") && !moreLine(10).second; });
+    // Its Notes at the bottom (5.12): at the bottom the notes end where the list does, at the window's right edge.
+    // The tree and the notes are left shown or hidden as they were.
+    auto notesWide = [=, this] { return rectOf(notes_).right == rectOf(list_.hwnd()).right; };
+    auto shownWere = std::make_shared<std::pair<bool, bool>>();   // the tree and the notes, before
+    auto unchecked = std::make_shared<bool>(false);               // no check before, nor after the second time
+    add(L"its \"Notes at the bottom\" does what Ctrl+Shift+M does, and has a check only then (5.12)",
+        [=, this] {
+            *shownWere = {treeShown_, notesShown_};
+            *unchecked = !moreLine(13).second;
+            moreChoice(13);
+        },
+        [=, this] {
+            return *unchecked && IsWindowVisible(notes_) && notesWide() && moreLine(13).second &&
+                   statusHas(L"Notes at the bottom; Ctrl+Shift+M puts them back");
+        });
+    add(L"(again: under the tree, and the check goes)",
+        [=, this] {
+            moreChoice(13);
+            *unchecked = IsWindowVisible(notes_) && !notesWide() && !moreLine(13).second &&
+                         statusHas(L"Notes under the folder tree");
+            if (!shownWere->second) selfTestKey('M', true);
+            if (!shownWere->first) selfTestKey('B', true);
+        },
+        [=, this] { return *unchecked && treeShown_ == shownWere->first && notesShown_ == shownWere->second; });
     add(L"typing a hidden folder's name opens it here (not in Explorer)",
         [=, this] { goTo(L"hid"); },
         [=, this] { return at(path(L"hid")); });
@@ -8926,6 +9078,96 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *titleLeft == "b\fc" && !titleBox_ && windowText(notes_) == L"c" &&
                    message() == L"The notes changed elsewhere: shown as they are now; make your change again";
         });
+    // Their strip is as wide as the tree, or at the bottom as the window (5.12). Windows leaves the tabs of a bar that
+    // narrows where they were, the chosen one perhaps past its end, and a box on the bar where it was put.
+    auto tabLeft = [this] {
+        RECT tab{};
+        TabCtrl_GetItemRect(notesBar_, notePage_, &tab);
+        return tab.left;
+    };
+    auto tabInView = [this] {   // the shown note's tab is the chosen one, and all of it lies in the strip
+        RECT tab{}, bar{};
+        TabCtrl_GetItemRect(notesBar_, notePage_, &tab);
+        GetClientRect(notesBar_, &bar);
+        return TabCtrl_GetCurSel(notesBar_) == notePage_ && tab.left >= 0 && tab.right <= bar.right;
+    };
+    auto boxOverTab = [this] {   // a title box has the focus and lies in the strip: from the tab's left edge, or as
+        RECT tab{}, bar{}, box{};   // near to it as the strip's end leaves room
+        TabCtrl_GetItemRect(notesBar_, notePage_, &tab);
+        GetClientRect(notesBar_, &bar);
+        GetWindowRect(titleBox_, &box);
+        MapWindowPoints(nullptr, notesBar_, reinterpret_cast<POINT*>(&box), 2);
+        return titleBox_ && GetFocus() == titleBox_ && box.left >= 0 && box.right <= bar.right &&
+               box.left == std::min(tab.left, bar.right - (box.right - box.left));
+    };
+    auto underWidth = std::make_shared<LONG>(0);   // the strip's width under the tree
+    add(L"(four titled notes at the bottom, the fourth shown: its tab lies past where the strip ends under the tree)",
+        [=, this] {
+            *underWidth = rectOf(notesBar_).right - rectOf(notesBar_).left;
+            readAgain("title: The first of four\r\na\ftitle: The second of four\r\nb\ftitle: The third of four\r\nc\f"
+                      "title: The fourth of four\r\nd");
+            chooseNote(3);
+            selfTestKey('M', true, true);
+        },
+        [=, this] {
+            return treeShown_ && notesBottom_ && strip(4, 3) && windowText(notes_) == L"d" && tabInView() &&
+                   tabLeft() > *underWidth;
+        });
+    auto boxSeen = std::make_shared<std::wstring>();   // the title in the box as it opened over its tab
+    add(L"Ctrl+Shift+M while a title is typed at the bottom takes its box along under the tree: the strip, narrower, "
+        L"shows the note's tab, and the box lies over it, inside the strip (5.12)",
+        [=, this] {
+            *boxSeen = openTitleBox();
+            selfTestKey('M', true, true);
+        },
+        [=, this] {
+            selfTest_->note = L"box " + *boxSeen + L", tab at " + std::to_wstring(tabLeft());
+            return *boxSeen == L"\"The fourth of four\"" && !notesBottom_ && tabInView() && boxOverTab();
+        });
+    add(L"(at the bottom again, where the tabs lie side by side once more, the box is over its tab there)",
+        [=, this] { selfTestKey('M', true, true); },
+        [=, this] { return notesBottom_ && tabInView() && tabLeft() > *underWidth && boxOverTab(); });
+    add(L"(Esc; with no box open the note's tab is in view under the tree as well)",
+        [=, this] {
+            selfTestKey(VK_ESCAPE);
+            selfTestKey('M', true, true);
+        },
+        [=, this] { return !titleBox_ && !notesBottom_ && tabInView() && label(3) == L"The fourth of four"; });
+    // A note's view is kept as the character its first line in view starts with. Lines are counted as they wrap: at
+    // another width the same count is other text.
+    auto topChar = std::make_shared<LRESULT>(0);   // where the note's view started, under the tree
+    auto wrapped = std::make_shared<LRESULT>(0);   // the lines it wrapped into there
+    add(L"a note left for another comes back at the text it showed, though Ctrl+Shift+M gave the notes another width "
+        L"meanwhile and its lines wrap anew (5.12)",
+        [=, this] {
+            std::wstring lines;
+            for (int i = 1; i <= 40; ++i) {
+                lines += L"line " + std::to_wstring(i);
+                for (int word = 0; word < 40; ++word) lines += L" word";
+                lines += L"\r\n";
+            }
+            SetWindowTextW(notes_, lines.c_str());
+            SendMessageW(notes_, EM_LINESCROLL, 0, 60);
+            *topChar = SendMessageW(notes_, EM_LINEINDEX, WPARAM(SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0)), 0);
+            *wrapped = SendMessageW(notes_, EM_GETLINECOUNT, 0, 0);
+            chooseNote(0);
+            selfTestKey('M', true, true);
+            chooseNote(3);
+        },
+        [=, this] {
+            LRESULT first = SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
+            LRESULT same = SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, *topChar);
+            selfTest_->note = L"line " + std::to_wstring(first) + L" first in view, its text then in line " +
+                              std::to_wstring(same) + L", of " + std::to_wstring(*wrapped) + L" lines before";
+            return notesBottom_ && *topChar > 0 && SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) < *wrapped &&
+                   first == same;
+        });
+    add(L"(the second note shown, and the notes under the tree again)",
+        [=, this] {
+            chooseNote(1);
+            selfTestKey('M', true, true);
+        },
+        [=, this] { return !notesBottom_ && strip(4, 1) && tabInView(); });
     // Their strip once laid itself out again at each tab put in: reading 1000 notes held the window for 8 s (4.1).
     auto full = std::make_shared<bool>(false);   // 1000 notes took no new one
     auto held = std::make_shared<ULONGLONG>(0);   // how long reading them and "+" held the window

@@ -104,6 +104,7 @@ void App::loadSettings(const CommandLine& cmd, const StartAsk& ask, bool quiet) 
     treeWidth_ = iniNumber(L"TreeWidth", 220);
     notesShown_ = iniNumber(L"NotesShown", 1) != 0;
     notesHeight_ = iniNumber(L"NotesHeight", 190);
+    notesBottom_ = iniNumber(L"NotesBottom", 0) != 0;
     askNotes_ = iniNumber(L"AskNotes", 1) != 0;
     showTree(iniNumber(L"TreeShown", 1) != 0);
     list_.setShowHidden(iniNumber(L"ShowHidden", 0) != 0);
@@ -162,6 +163,7 @@ void App::saveSettings() {
     number(L"IconView", list_.icons() ? 1 : 0);
     number(L"NotesShown", notesShown_ ? 1 : 0);
     number(L"NotesHeight", notesHeight_);
+    number(L"NotesBottom", notesBottom_ ? 1 : 0);
     number(L"NotesPage", notePage_ + 1);
     // Written when it is chosen (mayRun), and here only into a file that has none: a window that still asks would undo
     // another's "Don't ask again" as it closes, and one that no longer asks the AskNotes=1 the user wrote (5.11).

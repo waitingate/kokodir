@@ -24,6 +24,7 @@ const wchar_t kKeys[] =
     L"  Open a terminal here: Ctrl+`\n"
     L"  Show or hide the folder tree: Ctrl+B\n"
     L"  Show or hide the notes: Ctrl+M\n"
+    L"  Notes at the bottom, or back under the tree: Ctrl+Shift+M\n"
     L"  Open or run a line of the notes: Ctrl+Enter\n"
     L"  Next or previous note: Ctrl+PgDn or Ctrl+PgUp\n"
     L"  Back: Alt+Left\n"

@@ -287,6 +287,7 @@ private:
     std::wstring notesText() const;   // every note, the one shown as the box has it now, as the file keeps them
     void showNote(int note);          // another note in the box (5.12): past the last, a new one
     void showNotesBar();              // the strip over them: a title or number for each, "+" last, the one shown chosen
+    void fitNotesBar();               // the strip at another width: the shown note's tab in view, a title box over it
     void editNoteTitle();             // the menu's Change note title: a box over the shown note's tab
     bool endNoteTitle(bool keep, bool focusNotes);   // the box gone (if open), what it holds the title if `keep`
     // Asks before a line of the notes runs or opens that; `whole`: what a code makes it work on all of, `runs`: how many
@@ -350,9 +351,10 @@ private:
     BOOL(WINAPI* dwmDefWindowProc_)(HWND, UINT, WPARAM, LPARAM, LRESULT*) = nullptr;   // Windows' caption buttons
     int treeWidth_ = 220;           // in 96-DPI units
     RECT lines_[2] = {};            // where drawLines draws (layout)
+    int bodyBottom_ = 0;            // where the tree, the notes and the list end, over the status bar (layout)
     static constexpr int kSplitterWidth = 5;   // in 96-DPI units
     bool treeShown_ = true;         // Ctrl+B hides the tree and the splitter (5.5)
-    enum Splitter { kNoSplitter, kTreeSplitter, kNotesSplitter };   // tree | list, and the tree over the notes
+    enum Splitter { kNoSplitter, kTreeSplitter, kNotesSplitter };   // tree | list, and the line over the notes
     Splitter splitterAt(POINT p) const;
     // The notes under the tree (5.12): a rich edit box, and its file, held from a change until it is saved so that no
     // other window writes it meanwhile. Where the file can't be kept or written, the notes are only shown, or none.
@@ -367,7 +369,7 @@ private:
     struct Note {
         std::wstring title, text;
         DWORD from = 0, to = 0;   // the selection, as EM_GETSEL gives it
-        LRESULT top = 0;          // the first line in view
+        LRESULT top = 0;          // the character the first line in view starts with
     };
     std::vector<Note> notePages_{Note{}};
     int notePage_ = 0;              // the one shown, which qoqdir.ini keeps (NotesPage, from 1)
@@ -376,14 +378,15 @@ private:
     std::string notesRead_;         // the file as last read or saved: the same again leaves the box as it is (readNotes)
     bool notesKept_ = true;         // ...and the box gave its text back as it got it: else the file is only read
     bool notesEmpty_ = true;        // so they show their name (hintProc)
-    bool notesShown_ = true;        // Ctrl+M hides them; they go with the tree too
+    bool notesShown_ = true;        // Ctrl+M hides them; under the tree they go with it too
+    bool notesBottom_ = false;      // Ctrl+Shift+M: across the bottom of the window, not under the tree (5.12)
     bool askNotes_ = true;          // a line of them asks before it runs a command or opens a file (5.12)
     std::function<int(const std::wstring&)> answers_;   // a test's answer to that, or "Open N files?", for the user
     std::wstring consoleStandIn_;   // a test's program, counted as a console one: Windows' would show a window
     int queues_ = 0;                // lines with codes and several runs, with runs still to start (goToTyped)
     bool queueTold_ = false;        // a close was held once for them: the next one stops their runs not started
     int notesHeight_ = 190;         // in 96-DPI units; their splitter sets it
-    bool notesVisible() const { return notes_ && treeShown_ && notesShown_; }
+    bool notesVisible() const { return notes_ && notesShown_ && (treeShown_ || notesBottom_); }
     bool hintedFilter_ = false, hintedUp_ = false;   // the two things Explorer users don't expect, said once (5.4)
     Splitter dragging_ = kNoSplitter;   // the splitter being moved
     bool asking_ = false;          // the "Save these tabs?" box is up: a second WM_CLOSE is ignored (5.7)

@@ -469,29 +469,34 @@ void App::layout() {
     int least = scale(60, dpi_) + tabHeight_ + splitW, most = std::max(least, bodyH - scale(100, dpi_));
     int notesH = notesVisible() ? std::clamp(scale(notesHeight_, dpi_), least, most) : 0;
     if (dragging_ == kNotesSplitter) notesHeight_ = unscale(notesH, dpi_);
+    // At the bottom (5.12) the notes are as wide as the window, and the list ends above them as the tree does.
+    int notesW = notesBottom_ ? w : treeW, listH = bodyH - (notesBottom_ ? notesH : 0);
+    bodyBottom_ = y + bodyH;
     place(tree_.hwnd(), 0, y, treeW, bodyH - notesH);
     if (notes_) {   // under the line above them, the strip, and under that the note shown
         int top = y + bodyH - notesH + splitW;
-        place(notesBar_, 0, top, treeW, tabHeight_);
-        place(notes_, 0, top + tabHeight_, treeW, notesH - splitW - tabHeight_);
+        place(notesBar_, 0, top, notesW, tabHeight_);
+        place(notes_, 0, top + tabHeight_, notesW, notesH - splitW - tabHeight_);
     }
-    // A pale line in the middle of each gap (5.2): down between the tree's column and the list, and across between
-    // the tree and the notes. None where there is no gap.
+    // A pale line in the middle of each gap (5.2): down between the tree's column and the list, and across above
+    // the notes. None where there is no gap.
     int half = splitW / 2, across = y + bodyH - notesH + half;
     RECT was[2] = {lines_[0], lines_[1]};
-    lines_[0] = {treeW + half, y, treeW + half + (treeShown_ ? 1 : 0), y + bodyH};
-    lines_[1] = {0, across, treeW, across + (notesH ? 1 : 0)};
+    lines_[0] = {treeW + half, y, treeW + half + (treeShown_ ? 1 : 0), y + listH};
+    lines_[1] = {0, across, notesW, across + (notesH ? 1 : 0)};
     // A line that moved is drawn again, and wiped where it was: the panels' own moves bare only a strip of its gap.
     for (int i = 0; i < 2; ++i) {
         if (EqualRect(&was[i], &lines_[i])) continue;
         InvalidateRect(wnd_, &was[i], TRUE);
         InvalidateRect(wnd_, &lines_[i], TRUE);
     }
-    place(list_.hwnd(), listX, y, w - listX, bodyH);
-    RECT bar{};
+    place(list_.hwnd(), listX, y, w - listX, listH);
+    RECT bar{}, strip{};
     GetClientRect(tabBar_, &bar);
+    GetClientRect(notesBar_, &strip);
     if (d) EndDeferWindowPos(d);
     if (bar.right != std::max(right - btn - pad, 0)) showTabs();   // the tabs share a bar of a new width
+    if (notesBar_ && strip.right != notesW) fitNotesBar();          // and the notes' strip shows the shown note's tab
 }
 
 // The splitter at a point of the window, if any: each is the gap that its line runs through the middle of (layout).
@@ -509,8 +514,8 @@ void App::drawLines(HDC dc) {   // in the colour of the lines under the list's r
     for (const RECT& line : lines_) FillRect(dc, &line, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
 }
 
-// Ctrl+B (5.5), and after Ctrl+M (5.12): the notes go with the tree they lie under. A hidden tree still follows the
-// folder shown, so it is right when it comes back.
+// Ctrl+B (5.5), and after Ctrl+M or Ctrl+Shift+M (5.12): the notes go with the tree they lie under, not those at
+// the bottom. A hidden tree still follows the folder shown, so it is right when it comes back.
 void App::showTree(bool show) {
     treeShown_ = show;
     if (dragging_) ReleaseCapture();
@@ -980,10 +985,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         dragging_ = splitterAt({GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
         if (dragging_) SetCapture(wnd_);
         return 0;
-    case WM_MOUSEMOVE:   // the tree's width, or the notes' height up from the bottom of their column
+    case WM_MOUSEMOVE:   // the tree's width, or the notes' height up from their bottom
         if (dragging_ == kTreeSplitter) treeWidth_ = unscale(std::max(GET_X_LPARAM(lp), 0), dpi_);
         if (dragging_ == kNotesSplitter)
-            notesHeight_ = unscale(std::max(int(lines_[0].bottom) - GET_Y_LPARAM(lp), 0), dpi_);
+            notesHeight_ = unscale(std::max(bodyBottom_ - GET_Y_LPARAM(lp), 0), dpi_);
         if (dragging_) layout();
         return 0;
     case WM_LBUTTONUP:
@@ -1414,9 +1419,13 @@ bool App::onKey(const Key& key) {
             setMessage(L"No notes here: this folder can't be written to");
             return true;
         }
-        notesShown_ = !notesVisible();
-        showTree(treeShown_ || notesShown_);   // they lie under the tree: shown, they bring it back
-        setMessage(notesShown_ ? L"Showing the notes" : L"Notes hidden; Ctrl+M shows them");
+        if (shift) notesBottom_ = !notesBottom_;   // to the bottom of the window or back, and shown there
+        notesShown_ = shift || !notesVisible();
+        showTree(treeShown_ || (notesShown_ && !notesBottom_));   // shown under the tree, they bring it back
+        if (shift)
+            setMessage(notesBottom_ ? L"Notes at the bottom; Ctrl+Shift+M puts them back"
+                                    : L"Notes under the folder tree");
+        else setMessage(notesShown_ ? L"Showing the notes" : L"Notes hidden; Ctrl+M shows them");
         return true;
     }
     if (alt && k == VK_LEFT) { goBack(); return true; }
@@ -1531,14 +1540,16 @@ constexpr MoreLine kMore[] = {
     {L"New tab", 'T', true, false}, {L"Reopen closed tab", 'T', true, true}, {L"Save tabs", 'S', true, false},
     {L"Open saved tabs", 'O', true, false}, {}, {L"New folder", 'N', true, true}, {L"Copy as path", 'C', true, true},
     {L"Open a terminal here", VK_OEM_3, true, false}, {}, {L"Hidden files", 'H', true, false},
-    {L"Folder tree", 'B', true, false}, {L"Notes", 'M', true, false}, {}, {L"Keyboard shortcuts", VK_F1, false, false}};
+    {L"Folder tree", 'B', true, false}, {L"Notes", 'M', true, false}, {L"Notes at the bottom", 'M', true, true}, {},
+    {L"Keyboard shortcuts", VK_F1, false, false}};
 
 Menu App::moreMenu() {
     Menu menu(CreatePopupMenu());
     for (UINT i = 0; i < std::size(kMore); ++i) {
         const MoreLine& m = kMore[i];
         std::wstring key = m.key == VK_F1 ? L"F1" : m.key == VK_OEM_3 ? L"`" : std::wstring(1, wchar_t(m.key));
-        bool on = (m.key == 'H' && list_.showHidden()) || (m.key == 'B' && treeShown_) || (m.key == 'M' && notesVisible());
+        bool on = (m.key == 'H' && list_.showHidden()) || (m.key == 'B' && treeShown_) ||
+                  (m.key == 'M' && (m.shift ? notesBottom_ : notesVisible()));
         key = std::wstring(m.ctrl ? L"Ctrl+" : L"") + (m.shift ? L"Shift+" : L"") + key;
         AppendMenuW(menu.get(), !m.text ? MF_SEPARATOR : on ? MF_CHECKED : MF_STRING, i + 1,
                     m.text ? (m.text + (L"\t" + key)).c_str() : nullptr);

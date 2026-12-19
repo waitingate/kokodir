@@ -225,6 +225,15 @@ The notes (5.12):
   items come back as `WM_COMMAND` numbered as the messages that do them, plus
   `kSortNotes`, `kSortNotesDown`, `kRunNoteLine` and `kNoteTitle`. A drop with
   the right button gets no menu.
+- The notes lie under the tree or across the bottom of the window
+  (`notesBottom_`, Ctrl+Shift+M). It is one `layout` for both: only the notes'
+  width and the list's height differ, and `notesVisible` says when they show.
+  The self-test checks the places, the line's drag and Ctrl+B in both.
+  A tab control leaves its tabs where they were as it gets narrower, so when
+  the strip's width changes `layout` calls `fitNotesBar`: the shown note's tab
+  is chosen anew, which scrolls it into view, and an open title box is put
+  over it again. A note's view is kept as a character index (`Note::top`): a
+  line number means other text once the lines wrap at another width.
 - A window holds the notes file, with read sharing only, from the first change
   (`EN_CHANGE` with the box's modified flag set) until `saveNotes` has written
   it, and then lets it go (`holdNotes`). It takes the file only if it still

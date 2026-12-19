@@ -140,7 +140,9 @@ undo a rename, move or delete, click the desktop and press Ctrl+Z.
 The notes are a plain text box under the tree. Drag files onto it to get
 their paths. You can keep several notes and switch between them with the tabs
 above the box; Change note title on the right-click menu names one. Sort A to
-Z and Z to A sort the lines. Ctrl+M hides the notes.
+Z and Z to A sort the lines. Ctrl+M hides the notes. For long lines,
+Ctrl+Shift+M puts the notes across the bottom of the window, and back under
+the tree.
 
 Ctrl+Enter on a line does the same as typing it in the address bar: a folder
 opens, a command runs. Qoqdir asks before it runs a command or opens a file,
@@ -197,6 +199,7 @@ the notes and choose Commands and codes for a short version.
 | Ctrl+B | show or hide the folder tree |
 | Ctrl+Shift+3 / Ctrl+Shift+6 | icons / details |
 | Ctrl+M | show or hide the notes |
+| Ctrl+Shift+M | notes at the bottom of the window / back under the tree |
 | Ctrl+Enter in the notes | open or run the caret's line |
 | Ctrl+S in the notes | save the notes now |
 | Ctrl+PgUp / PgDn in the notes | previous / next note |

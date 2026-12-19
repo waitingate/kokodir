@@ -161,7 +161,9 @@ void App::showNote(int note) {
     Note& left = notePages_[size_t(notePage_)];
     left.text = windowText(notes_);
     SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&left.from), reinterpret_cast<LPARAM>(&left.to));
-    left.top = SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
+    // The view as the character its first line starts with: lines are counted as they wrap, and the notes may have
+    // another width when this one is shown again (5.12).
+    left.top = SendMessageW(notes_, EM_LINEINDEX, WPARAM(SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0)), 0);
     if (note == int(notePages_.size())) notePages_.emplace_back();   // `left` goes with a vector that grows
     if (!notesReadOnly() && notePages_[size_t(notePage_)].text.empty() && notePages_[size_t(notePage_)].title.empty()) {
         notePages_.erase(notePages_.begin() + notePage_);
@@ -172,7 +174,8 @@ void App::showNote(int note) {
     const Note& shown = notePages_[size_t(note)];   // with its caret and view where they were
     SetWindowTextW(notes_, shown.text.c_str());
     SendMessageW(notes_, EM_SETSEL, shown.from, shown.to);
-    SendMessageW(notes_, EM_LINESCROLL, 0, shown.top - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+    SendMessageW(notes_, EM_LINESCROLL, 0, SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, shown.top) -
+                                               SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
     SendMessageW(notes_, EM_SETMODIFY, changed, 0);
     // Saved if anything changed, and only then: saveNotes would end the read that the window coming to the front asked
     // for, two and a half seconds on (its timer).
@@ -189,6 +192,20 @@ void App::showNotesBar() {
     names.emplace_back(L"+");
     setTabNames(notesBar_, names, false);
     TabCtrl_SetCurSel(notesBar_, notePage_);
+}
+
+// The strip at another width (layout): the tree's, or at the bottom the window's (5.12). Windows leaves the tabs where
+// they were, the shown note's perhaps past a narrower strip's end, and lays them side by side again once all fit. That
+// tab is chosen anew, which brings it into view (chosen again as it is, it would stay there), and a title box goes
+// where the tab is now: a folder tab wide, inside the strip.
+void App::fitNotesBar() {
+    TabCtrl_SetCurSel(notesBar_, -1);
+    TabCtrl_SetCurSel(notesBar_, notePage_);
+    RECT tab{}, bar{};
+    if (!titleBox_ || !TabCtrl_GetItemRect(notesBar_, notePage_, &tab)) return;
+    GetClientRect(notesBar_, &bar);
+    int width = std::min(scale(150, dpi_), int(bar.right)), left = std::min(int(tab.left), int(bar.right) - width);
+    SetWindowPos(titleBox_, nullptr, left, tab.top, width, tab.bottom - tab.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort. One step
@@ -272,14 +289,12 @@ bool App::writeNotes(bool quiet) {
 // of it selected, and takes 20 characters at most, so the tab stays short. Only where the notes can be changed:
 // elsewhere the menu item is grayed. Its keys are onKey's, and the strip passes on what it tells (EN_KILLFOCUS).
 void App::editNoteTitle() {
-    RECT tab{}, bar{};
-    if (titleBox_ || notesReadOnly() || !TabCtrl_GetItemRect(notesBar_, notePage_, &tab)) return;
-    GetClientRect(notesBar_, &bar);
-    int width = std::min(scale(150, dpi_), int(bar.right)), left = std::min(int(tab.left), int(bar.right) - width);
+    if (titleBox_ || notesReadOnly()) return;
     titleBox_ = CreateWindowExW(0, L"EDIT", notePages_[size_t(notePage_)].title.c_str(),
-                                WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, left, tab.top, width,
-                                tab.bottom - tab.top, notesBar_, nullptr, GetModuleHandleW(nullptr), nullptr);
+                                WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 0, 0, 0, 0, notesBar_, nullptr,
+                                GetModuleHandleW(nullptr), nullptr);
     if (!titleBox_) return;
+    fitNotesBar();   // puts it over the tab
     SendMessageW(titleBox_, WM_SETFONT, SendMessageW(notesBar_, WM_GETFONT, 0, 0), FALSE);
     SendMessageW(titleBox_, EM_LIMITTEXT, 20, 0);
     SendMessageW(titleBox_, EM_SETSEL, 0, -1);
