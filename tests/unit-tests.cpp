@@ -786,6 +786,22 @@ int main(int argc, char** argv) {
               fillCodes(L"cmd /k \"echo %%x y\"", L"D:\\w", {}, home).error.empty() &&
               !fillCodes(L"cmd /k type %n \"x y\"", L"D:\\w", {L"a.txt"}, home).quoted &&
               fillCodes(L"tool /c \"a %n\"", L"D:\\w", {L"a.txt"}, home).error.empty());
+        // cmd reads its own options joined, with the command right after and in quotes too, where its /c would not be
+        // found: cmd /d/c "a b.txt" would run a, and cmd /d/c "del %n" delete a and b.txt. Up to the /c each is a word
+        // of its own, for a cmd started later in the line too; what follows the /c is the command's (xcopy /e/k/r).
+        const std::wstring apart = L"error: In a line with codes, cmd's /c and /k stand alone: write cmd /d /c dir, "
+                                   L"not /d/c or /cdir";
+        for (const wchar_t* line :
+             {L"cmd /d/c %n", L"cmd /Q/D/K type %n", L"cmd /v:on/c echo %n", L"cmd /cdel %n", L"cmd /d /Kdir %n",
+              L"cmd \"/c\" type %n", L"cmd \"/cecho %n\"", L"cmd /c\"dir /b\" %n", L"sudo cmd /d/c \"del %n\"",
+              L"\"C:\\Windows\\System32\\cmd.exe\" /d/c \"del %n\"", L"cmd /c cd&&cmd /s/c type %n"})
+            CHECK_EQ(runs(line, L"D:\\w", {L"a b.txt"}), apart);
+        CHECK_EQ(runs(L"cmd /d /c type %n", L"D:\\w", {L"a b.txt"}), L"cmd /d /c type \"a b.txt\"");
+        CHECK_EQ(runs(L"cmd /v:on /e:on /K %n", L"D:\\w", {L"a b.txt"}), L"cmd /v:on /e:on /K \"a b.txt\"");
+        CHECK_EQ(runs(L"cmd /c xcopy /e/k/r/y %n D:\\b", L"D:\\w", {L"a b.txt"}),
+                 L"cmd /c xcopy /e/k/r/y \"a b.txt\" D:\\b");
+        CHECK_EQ(runs(L"cmd /c robocopy %d D:\\b /e /r:1", L"D:\\w", {}), L"cmd /c robocopy D:\\w D:\\b /e /r:1");
+        CHECK_EQ(runs(L"findstr /i cmd /c:x %n", L"D:\\w", {L"a.txt"}), L"findstr /i cmd /c:x a.txt");
         // A line that goes through cmd or a launcher: every bare word of it, split at cmd's operators too, for the
         // folder shown to be looked at for a program of that name (runFilled); not cmd's own commands, options, paths
         // or values. Not a line PowerShell alone runs, which never looks there.

@@ -766,6 +766,19 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                     word.find_first_not_of(L'.') != word.npos && !cmdCommand(word);
         if (bare) f.lookups.push_back(word);
     }
+    // cmd reads its own options joined (/d/c), with the command right after (/cdir) and in quotes ("/c") too, where its
+    // /c is found by nothing here: it would take a value's quotes off (cmd /d/c "a b.txt" runs a). Up to the /c, /k or
+    // /r each is a word of its own, for a cmd started later in the line too, or nothing runs.
+    bool options = false;   // within a cmd's own options
+    for (size_t at = 0, from; cmd && f.error.empty() && (from = line.find_first_not_of(kBlanks, at)) != line.npos;) {
+        at = std::min(line.find_first_of(kBlanks, from), line.size());
+        std::wstring w = toLower(std::wstring(line.substr(from, at - from)));
+        std::vector<std::wstring> parts = lineWords(w);
+        options = options && w != L"/c" && w != L"/k" && w != L"/r" && (w.starts_with(L'/') || w.starts_with(L"\"/"));
+        if (options && (w[0] == L'"' || w.find(L'/', 1) != w.npos || (w.size() > 2 && wcschr(L"ckr", w[1]))))
+            f.error = L"In a line with codes, cmd's /c and /k stand alone: write cmd /d /c dir, not /d/c or /cdir";
+        options = options || (!parts.empty() && programName(parts.back()) == L"cmd");
+    }
     // Quotes typed right after cmd's /c or /k are cmd's to take off, as it does in a terminal: its values take no blank
     // then (runFilled), as more quotes would make it take others off. A quoted command there with a code and a blank in
     // it ("cmd /k \"certutil -hashfile %n SHA256\"") runs nothing: cmd runs a file of that whole name in its place

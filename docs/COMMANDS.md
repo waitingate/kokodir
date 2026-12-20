@@ -239,6 +239,8 @@ part of a command:
 If a line would give a shell a name like that, it doesn't run, and the status
 bar says why. Don't put a command with placeholders in quotes after `cmd /k`:
 write `cmd /k certutil -hashfile %n SHA256`, not `cmd /k "certutil ..."`.
+Write cmd's own options apart too: `cmd /d /c dir`, not `cmd /d/c dir` or
+`cmd /cdir`.
 
 Windows Terminal (`wt`), `psexec` and `runas` start in a folder of their own,
 where the names would point to other files, so a line with placeholders can't

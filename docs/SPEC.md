@@ -1171,7 +1171,13 @@ is on a monitor.
     as cmd runs a file of that whole name in its place when there is one
     (`certutil -hashfile a.txt SHA256.bat`): "cmd could take a command in
     quotes for a file's name: take the quotes off". Without them it is the
-    same command.
+    same command. cmd reads its own options joined (`/d/c`), with the command
+    right after (`/cdir`) and in quotes (`"/c"`) too, where Qoqdir would not
+    find its `/c` (`cmd /d/c "a b.txt"` would run `a`). So up to the `/c`,
+    `/k` or `/r` each is a word of its own, for a cmd started later in the
+    line too, or nothing runs: "In a line with codes, cmd's /c and /k stand
+    alone: write cmd /d /c dir, not /d/c or /cdir". What follows the `/c` is
+    the command's own (`xcopy /e/k/r`).
   - wt, psexec and runas start in a folder of their own (Windows Terminal in
     its profile's, psexec and runas in System32), where a name from a code is
     another file, whatever options they are given. A line with codes runs
