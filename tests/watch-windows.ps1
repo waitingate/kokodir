@@ -1,17 +1,17 @@
-# Runs "qoqdir-test.exe --selftest" and lists every new window that appears meanwhile, from ANY
+# Runs "kokodir-test.exe --selftest" and lists every new window that appears meanwhile, from ANY
 # program, so a Windows error window caused by the app (an Explorer "can't access" window, a
 # dialog) is caught. It only reports: it never closes or touches any window. Other programs you
-# use during the run show up too; only Qoqdir's own windows (and Windows' copy-progress windows
+# use during the run show up too; only Kokodir's own windows (and Windows' copy-progress windows
 # from the test's own process) are expected. A run still going after 30 minutes (-Minutes) is ended.
 #
-#   powershell -File tests\watch-windows.ps1 -Exe build\qoqdir-test.exe
+#   powershell -File tests\watch-windows.ps1 -Exe build\kokodir-test.exe
 # The log is in the temp folder as Windows gives it to the exe: TMP first, then TEMP.
-param([Parameter(Mandatory)][string]$Exe, [string]$Log = (Join-Path ([IO.Path]::GetTempPath()) 'qoqdir-selftest.log'),
+param([Parameter(Mandatory)][string]$Exe, [string]$Log = (Join-Path ([IO.Path]::GetTempPath()) 'kokodir-selftest.log'),
       [int]$Minutes = 30)   # more for the leak run (docs\BUILDING.md, section 3)
 
 Add-Type @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
-public class QoqdirWindows {
+public class KokodirWindows {
   delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -42,7 +42,7 @@ for ($i = 0; $i -lt 50 -and (Test-Path -LiteralPath $Log); $i++) {
   if (Test-Path -LiteralPath $Log) { Start-Sleep -Milliseconds 100 }
 }
 if (Test-Path -LiteralPath $Log) { "FAIL  the last run's $Log can't be removed: another program has it open"; exit 1 }
-$before = [QoqdirWindows]::Visible()
+$before = [KokodirWindows]::Visible()
 $p = Start-Process $Exe -ArgumentList '--selftest' -PassThru
 if (-not $p) { "could not start $Exe"; exit 1 }   # a bad path or a quarantined exe: fail, don't spin on a null
 [void]$p.Handle   # opened while it runs, so that its exit code can be read after it ends (else a failed run passes)
@@ -55,8 +55,8 @@ $started = @()
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $stuck = $false
 while (-not $p.HasExited) {
-  foreach ($w in [QoqdirWindows]::Visible().GetEnumerator()) {
-    if ($before.ContainsKey($w.Key) -or $seen.Contains($w.Key) -or $w.Value -match "^pid $($p.Id) \[Qoqdir\]") { continue }
+  foreach ($w in [KokodirWindows]::Visible().GetEnumerator()) {
+    if ($before.ContainsKey($w.Key) -or $seen.Contains($w.Key) -or $w.Value -match "^pid $($p.Id) \[Kokodir\]") { continue }
     $seen[$w.Key] = $w.Value
     if ($w.Value -match '\[Ghost\] ') { $busy++ }   # Windows' stand-in for a window busy 5+ s (titled as the folder shown)
     elseif ($w.Value -match "^pid $($p.Id) \[#32770\]") { "a dialog of the self-test's own came up: $($w.Value)" }
@@ -76,7 +76,7 @@ while (-not $p.HasExited) {
 }
 if ($stuck) { "FAIL  the self-test was still running after $Minutes minutes, and was ended" }
 "self-test (pid $($p.Id)) exit code: $($p.ExitCode)"
-if ($busy) { "Qoqdir's window was busy for 5+ seconds $busy time(s) (the self-test's own setup of 10,000 files, and of 10,000 folders, does this)" }
+if ($busy) { "Kokodir's window was busy for 5+ seconds $busy time(s) (the self-test's own setup of 10,000 files, and of 10,000 folders, does this)" }
 $others = @($seen.Values | Where-Object { $_ -notmatch '\[Ghost\] ' })
 if ($others) { 'new windows during the run:'; $others | ForEach-Object { "  $_" } } else { 'no new windows' }
 if (Test-Path $Log) { Get-Content -Encoding UTF8 $Log | Select-String 'FAIL|passed|paste may|symbolic link can' }

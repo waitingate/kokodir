@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 # The app's name. (In the code it is kAppName in src/util.h.)
-project(qoqdir LANGUAGES CXX RC)
+project(kokodir LANGUAGES CXX RC)
 
-# docs/BUILDING.md has a g++ command that builds qoqdir.exe without CMake, from the same flags, files and libraries
+# docs/BUILDING.md has a g++ command that builds kokodir.exe without CMake, from the same flags, files and libraries
 # as below: change it with them.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +19,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-Os -DNDEBUG")
 set_source_files_properties(src/sorting.cpp src/rows.cpp PROPERTIES COMPILE_OPTIONS -O2)
 
 add_compile_definitions(UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
-# Any warning fails the build, here and in the build on GitHub alike. GCC builds Qoqdir; clang builds it only to run
+# Any warning fails the build, here and in the build on GitHub alike. GCC builds Kokodir; clang builds it only to run
 # the tests under AddressSanitizer (docs/BUILDING.md), without the checks GCC does not make for C++ either.
 add_compile_options(-Wall -Wextra -Wshadow -Wconversion -Werror)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -68,22 +68,22 @@ set(WIN_LIBS ole32 shell32 shlwapi comctl32 uuid)
 add_library(core STATIC src/folder.cpp src/sorting.cpp)
 target_link_libraries(core PUBLIC ${WIN_LIBS})
 
-# The app, compiled once and linked twice: into qoqdir.exe, what users get, and into qoqdir-test.exe, the
+# The app, compiled once and linked twice: into kokodir.exe, what users get, and into kokodir-test.exe, the
 # same plus the self-test. So the self-test checks the very code that ships.
 # window.cpp is the main window's files compiled as one (app.cpp, tabs.cpp...).
 add_library(app OBJECT src/crashlog.cpp src/window.cpp src/filelist.cpp src/rows.cpp src/tree.cpp src/shell.cpp)
 target_link_libraries(app PUBLIC core)
 
-# windres reports no dependencies, so name what qoqdir.rc pulls in: a new version, manifest or icon then rebuilds it.
-set_source_files_properties(res/qoqdir.rc PROPERTIES OBJECT_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h;${CMAKE_CURRENT_SOURCE_DIR}/res/qoqdir.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/qoqdir.ico")
+# windres reports no dependencies, so name what kokodir.rc pulls in: a new version, manifest or icon then rebuilds it.
+set_source_files_properties(res/kokodir.rc PROPERTIES OBJECT_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.ico")
 
-add_executable(${PROJECT_NAME} WIN32 src/main.cpp res/qoqdir.rc)
+add_executable(${PROJECT_NAME} WIN32 src/main.cpp res/kokodir.rc)
 target_link_libraries(${PROJECT_NAME} PRIVATE app)
 target_link_options(${PROJECT_NAME} PRIVATE -municode)
 
-add_executable(${PROJECT_NAME}-test WIN32 src/main.cpp src/selftest.cpp res/qoqdir.rc)
-target_compile_definitions(${PROJECT_NAME}-test PRIVATE QOQDIR_SELFTEST)
+add_executable(${PROJECT_NAME}-test WIN32 src/main.cpp src/selftest.cpp res/kokodir.rc)
+target_compile_definitions(${PROJECT_NAME}-test PRIVATE KOKODIR_SELFTEST)
 target_link_libraries(${PROJECT_NAME}-test PRIVATE app oleacc oleaut32)
 target_link_options(${PROJECT_NAME}-test PRIVATE -municode)
 

@@ -58,20 +58,20 @@ const wchar_t kKeys[] =
     L"  The first one's name without extension: %e\n"
     L"  The folder shown: %d its path, %p its name\n"
     L"  Date and time: %{%Y-%m-%d_%H%M}\n"
-    L"  Example: 7zr a %e.7z %N  (your tools go in qoqdir-tools)\n"
+    L"  Example: 7zr a %e.7z %N  (your tools go in kokodir-tools)\n"
     L"  More: right-click the notes, Commands and codes\n"
     L"\n"
     L"Command line\n"
-    L"  Open folders in tabs: qoqdir -t=\"D:\\logs\" -t=\"D:\\My Files\"\n"
-    L"  Or: qoqdir --tab=\"D:\\logs\"\n"
-    L"  Show a file in its folder: qoqdir \"D:\\logs\\today.txt\"\n"
-    L"  More detail: type qoqdir --help in a terminal";
+    L"  Open folders in tabs: kokodir -t=\"D:\\logs\" -t=\"D:\\My Files\"\n"
+    L"  Or: kokodir --tab=\"D:\\logs\"\n"
+    L"  Show a file in its folder: kokodir \"D:\\logs\\today.txt\"\n"
+    L"  More detail: type kokodir --help in a terminal";
 
-// qoqdir --help, -h, -?: printed in a terminal, so the columns line up.
+// kokodir --help, -h, -?: printed in a terminal, so the columns line up.
 const wchar_t kCommandLine[] =
-    L"Qoqdir " QOQDIR_VERSION "\n"
+    L"Kokodir " KOKODIR_VERSION "\n"
     L"\n"
-    L"Usage: qoqdir [options] [folder path ...]\n"
+    L"Usage: kokodir [options] [folder path ...]\n"
     L"\n"
     L"Opens each folder in a tab and shows the first one.\n"
     L"With no folder, opens your Home folder (right-click Home to choose it).\n"
@@ -82,11 +82,11 @@ const wchar_t kCommandLine[] =
     L"  -h, --help, -?                          show this help\n"
     L"\n"
     L"Examples:\n"
-    L"  qoqdir .                               open the current folder\n"
-    L"  qoqdir -t=\"D:\\logs\"                    open D:\\logs\n"
-    L"  qoqdir -t=\"D:\\logs\" -t=\"D:\\My Files\"   open two tabs\n"
-    L"  qoqdir \"D:\\logs\"                       same as -t=\"D:\\logs\"\n"
-    L"  qoqdir \"D:\\logs\\today.txt\"             show today.txt in D:\\logs\n"
+    L"  kokodir .                               open the current folder\n"
+    L"  kokodir -t=\"D:\\logs\"                    open D:\\logs\n"
+    L"  kokodir -t=\"D:\\logs\" -t=\"D:\\My Files\"   open two tabs\n"
+    L"  kokodir \"D:\\logs\"                       same as -t=\"D:\\logs\"\n"
+    L"  kokodir \"D:\\logs\\today.txt\"             show today.txt in D:\\logs\n"
     L"\n"
     L"Notes:\n"
     L"  Always quote folders. PowerShell needs the quotes after -t=.\n"
@@ -98,20 +98,20 @@ const wchar_t kCommandLine[] =
     L"Scripts:\n"
     L"  Each run opens a new window.\n"
     L"  A .bat file waits until the window is closed. PowerShell doesn't.\n"
-    L"  Don't wait in a .bat file:  start \"\" qoqdir \"D:\\logs\"\n"
-    L"  Wait in PowerShell:         Start-Process qoqdir '\"D:\\logs\"' -Wait\n"
+    L"  Don't wait in a .bat file:  start \"\" kokodir \"D:\\logs\"\n"
+    L"  Wait in PowerShell:         Start-Process kokodir '\"D:\\logs\"' -Wait\n"
     L"  Exit code: 0 = OK, 1 = error (such as an unknown option).\n"
     L"\n"
-    L"Files next to qoqdir.exe:\n"
-    L"  qoqdir.ini        window size, sort order, column widths\n"
-    L"  qoqdir-notes.txt  the text of the notes\n"
-    L"  Bookmarks\\        shortcuts shown at the top of the tree\n"
-    L"  Bookmarks\\Tabs\\   tabs saved with Ctrl+S\n"
-    L"  qoqdir-tools\\     your own programs for commands (7zr.exe),\n"
-    L"                    found by name after the PATH; make it yourself\n";
+    L"Files next to kokodir.exe:\n"
+    L"  kokodir.ini        window size, sort order, column widths\n"
+    L"  kokodir-notes.txt  the text of the notes\n"
+    L"  Bookmarks\\         shortcuts shown at the top of the tree\n"
+    L"  Bookmarks\\Tabs\\    tabs saved with Ctrl+S\n"
+    L"  kokodir-tools\\     your own programs for commands (7zr.exe),\n"
+    L"                     found by name after the PATH; make it yourself\n";
 
 void helpBox(HWND owner, const std::wstring& text, UINT icon) {   // titled with the version
-    std::wstring title = std::wstring(kAppName) + L" " QOQDIR_VERSION;
+    std::wstring title = std::wstring(kAppName) + L" " KOKODIR_VERSION;
     MessageBoxW(owner, text.c_str(), title.c_str(), icon);
 }
 
@@ -123,7 +123,7 @@ bool printHelp(std::wstring text) {
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (out && GetFileType(out) != FILE_TYPE_UNKNOWN) {
         std::string utf8 = toUtf8(text);
-        // PowerShell 7 closes the pipe at once for $h = qoqdir -h: then the terminal.
+        // PowerShell 7 closes the pipe at once for $h = kokodir -h: then the terminal.
         if (WriteFile(out, utf8.data(), DWORD(utf8.size()), &n, nullptr)) return true;
     }
     if (!AttachConsole(ATTACH_PARENT_PROCESS)) return false;
@@ -137,7 +137,7 @@ bool printHelp(std::wstring text) {
     // help: its input line would otherwise be drawn over the help as soon as a key is typed. Only at its own prompt
     // (the text before the cursor): a script's question, such as Remove-Item's "(default is "Y")", would take that
     // Enter as its answer, and text typed after the prompt would run. cmd draws nothing over it, and a .bat file must
-    // get none (a pause after qoqdir would take it).
+    // get none (a pause after kokodir would take it).
     CONSOLE_SCREEN_BUFFER_INFO info{};
     bool midLine = GetConsoleScreenBufferInfo(con, &info) && info.dwCursorPosition.X > 0;
     std::wstring before(midLine ? size_t(info.dwCursorPosition.X) : 0, L'\0');
@@ -171,7 +171,7 @@ void showCommands(HWND owner) {
     // The notes' Commands and codes: enough to write a first line without the guide, which comes with the zip.
     helpBox(owner,
             L"Run a line: click on it in the notes and press Ctrl+Enter, or type it in the address bar and press "
-            L"Enter. It runs in the folder shown. From the notes, Qoqdir shows the line and asks first, unless you chose "
+            L"Enter. It runs in the folder shown. From the notes, Kokodir shows the line and asks first, unless you chose "
             L"not to be asked.\n"
             L"\n"
             L"Codes in a line are filled in from the files selected in the list:\n"
@@ -189,8 +189,8 @@ void showCommands(HWND owner) {
             L"  7zr a %e.7z %N  puts all selected files in one archive\n"
             L"  ffmpeg -i %n %b.mp3  saves the sound of each selected video as an MP3\n"
             L"\n"
-            L"Programs of your own go in a folder called qoqdir-tools next to qoqdir.exe. More examples: "
-            L"docs\\COMMANDS.md, which comes with Qoqdir.",
+            L"Programs of your own go in a folder called kokodir-tools next to kokodir.exe. More examples: "
+            L"docs\\COMMANDS.md, which comes with Kokodir.",
             MB_ICONINFORMATION);
 }
 
@@ -198,21 +198,21 @@ void showCommands(HWND owner) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // DLLs that Windows loads by name come from System32 only, never from the exe's folder: a planted
-    // propsys.dll next to qoqdir.exe (in Downloads, say) would run inside the app.
+    // propsys.dll next to kokodir.exe (in Downloads, say) would run inside the app.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
-#ifdef QOQDIR_SELFTEST
+#ifdef KOKODIR_SELFTEST
     if (App::launchProbe()) return 0;
 #endif
     installCrashLog();
     SetErrorMode(SEM_FAILCRITICALERRORS);   // a drive without a disk fails quietly, not with Windows' "No Disk" box
     std::vector<std::wstring> args = commandLineWords(GetCommandLineW());
     if (!args.empty()) args.erase(args.begin());   // the program's own name
-    CommandLine cmd = parseCommandLine(args);   // "qoqdir ." is resolved here, against the terminal's folder
+    CommandLine cmd = parseCommandLine(args);   // "kokodir ." is resolved here, against the terminal's folder
     // Then leave it: a program's working folder cannot be renamed, deleted or ejected. Explorer's is System32.
     wchar_t sys[MAX_PATH];
     if (GetSystemDirectoryW(sys, MAX_PATH)) SetCurrentDirectoryW(sys);
-#ifndef QOQDIR_SELFTEST
-    if (cmd.selfTest) cmd.error = L"Unknown option: --selftest";   // only qoqdir-test.exe has the self-test
+#ifndef KOKODIR_SELFTEST
+    if (cmd.selfTest) cmd.error = L"Unknown option: --selftest";   // only kokodir-test.exe has the self-test
 #endif
     if (cmd.help || !cmd.error.empty()) {
         std::wstring text = cmd.error.empty() ? kCommandLine : cmd.error + L"\n\n" + kCommandLine;   // the mistake first
@@ -227,13 +227,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         INITCOMMONCONTROLSEX icc{sizeof icc, ICC_LISTVIEW_CLASSES | ICC_TREEVIEW_CLASSES | ICC_TAB_CLASSES |
                                                  ICC_BAR_CLASSES | ICC_STANDARD_CLASSES};
         InitCommonControlsEx(&icc);
-#ifdef QOQDIR_SELFTEST
+#ifdef KOKODIR_SELFTEST
         if (cmd.selfTest) cmd.folders = {App::prepareSelfTest()};
 #endif
 
         App app;
         if (app.create(instance, cmd)) {
-#ifdef QOQDIR_SELFTEST
+#ifdef KOKODIR_SELFTEST
             if (cmd.selfTest) app.startSelfTest(cmd.folders[0], cmd.folders[0] + L".log");
 #endif
             MSG msg;

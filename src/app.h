@@ -94,7 +94,7 @@ struct FolderMade {   // New folder's reply from its worker (newFolder)
     std::wstring name;   // the folder it made
 };
 
-void showKeys(HWND owner);   // F1's help box: the main keys (main.cpp; qoqdir --help shows the command line)
+void showKeys(HWND owner);   // F1's help box: the main keys (main.cpp; kokodir --help shows the command line)
 void showCommands(HWND owner);   // the notes' Commands and codes: how to run a line on the selected files
 
 inline std::wstring windowText(HWND h) {
@@ -109,7 +109,7 @@ public:
     bool create(HINSTANCE instance, const CommandLine& cmd);
     bool handleKey(const MSG& msg);   // called for every message before dispatch
 
-    // Self-test (in qoqdir-test.exe only): drives the app from inside (no global keyboard input) and logs results.
+    // Self-test (in kokodir-test.exe only): drives the app from inside (no global keyboard input) and logs results.
     static std::wstring prepareSelfTest();   // makes a fresh test folder, returns its path
     static bool launchProbe();               // this exe is what a step starts (under another name): true, and it's done
     void startSelfTest(const std::wstring& dir, const std::wstring& logPath);
@@ -149,7 +149,7 @@ private:
     LRESULT onNotify(NMHDR* nm);
     void onContextMenu(HWND from, POINT pt);
     void onTabMenu();
-    // Item menus: the verbs Qoqdir does itself instead of handing them to Windows (4.4). False: Windows does it.
+    // Item menus: the verbs Kokodir does itself instead of handing them to Windows (4.4). False: Windows does it.
     struct MenuItems {            // what the list's menu was opened on: it is modal, and a load can land meanwhile
         std::wstring dir;
         std::vector<std::wstring> names;   // not rows: a load keeps them selected, but rows above them come and go
@@ -189,7 +189,7 @@ private:
     void goForward();
     bool goUp();   // false: at This PC, nowhere to go
     // The Home folder (5.1): the one chosen with the Home button's menu, else the user folder. goHome opens it here;
-    // setHome chooses one ("" for the user folder again) and saves it in qoqdir.ini.
+    // setHome chooses one ("" for the user folder again) and saves it in kokodir.ini.
     std::wstring home() const;
     void goHome();
     void setHome(const std::wstring& path);
@@ -271,7 +271,7 @@ private:
     NewWindow newWindow(const std::wstring& dir) const;
     void openInNewWindow(const std::wstring& dir);
     void loadSettings(const CommandLine& cmd, const StartAsk& ask, bool quiet);   // quiet: the window takes no focus
-    int iniNumber(const std::wstring& key, int fallback) const;   // a window number from qoqdir.ini, bounded
+    int iniNumber(const std::wstring& key, int fallback) const;   // a window number from kokodir.ini, bounded
     std::pair<SortKey, bool> savedSort() const;   // the list's sort as saved: column, and whether ascending
     void saveSettings();
     bool takeNotes();   // their file to write, unless another window holds it
@@ -372,7 +372,7 @@ private:
         LRESULT top = 0;          // the character the first line in view starts with
     };
     std::vector<Note> notePages_{Note{}};
-    int notePage_ = 0;              // the one shown, which qoqdir.ini keeps (NotesPage, from 1)
+    int notePage_ = 0;              // the one shown, which kokodir.ini keeps (NotesPage, from 1)
     std::wstring notesPath_;
     HANDLE notesFile_ = INVALID_HANDLE_VALUE;   // held from a change until it is saved (holdNotes)
     std::string notesRead_;         // the file as last read or saved: the same again leaves the box as it is (readNotes)
@@ -444,7 +444,7 @@ private:
     std::wstring readAheadPath_;  // ...and its folder
     UINT commands_ = 0;       // commands typed in the address bar: an older one's reply leaves the box alone
     UINT commandsDone_ = 0;   // ...whose replies came back (self-test)
-    bool toolsUnused_ = false;   // the exe is directly in Downloads or on the Desktop: no qoqdir-tools (5.3)
+    bool toolsUnused_ = false;   // the exe is directly in Downloads or on the Desktop: no kokodir-tools (5.3)
     int loadsDone_ = 0;     // folder reads that reported back (self-test)
     int loadsWasted_ = 0;   // ...of which a newer load had replaced, yet they read the whole folder (self-test)
     UINT uncountedLoad_ = 0;   // a read the self-test leaves stuck on a network timeout: in neither count

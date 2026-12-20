@@ -290,7 +290,7 @@ Com<IContextMenu> backgroundMenu(HWND owner, const std::wstring& dir) {
 
 namespace {
 // Runs a menu's command. A program it starts works in `dir`, the items' folder, as one Enter starts does and as in
-// Explorer: else Windows starts it in Qoqdir's own working folder, System32 (main) (5.8).
+// Explorer: else Windows starts it in Kokodir's own working folder, System32 (main) (5.8).
 void invoke(HWND owner, IContextMenu* cm, CMINVOKECOMMANDINFOEX& ici, const std::wstring& dir) {
     ici.cbSize = sizeof ici;
     ici.fMask |= CMIC_MASK_UNICODE;
@@ -515,12 +515,12 @@ void setToolsFolder(const std::wstring& dir) {
 
 std::wstring toolsFolderFor(const std::wstring& dir) {
     // None directly in Downloads or on the Desktop, the user's or the shared ones, where downloads and other people's
-    // files land: an archive unpacked next to the exe could bring a qoqdir-tools, or a DLL into it that a tool there
+    // files land: an archive unpacked next to the exe could bring a kokodir-tools, or a DLL into it that a tool there
     // would load. Their paths only, from the registry: a server one of them is on isn't asked, as the window waits.
     for (const KNOWNFOLDERID* id :
          {&FOLDERID_Downloads, &FOLDERID_Desktop, &FOLDERID_PublicDownloads, &FOLDERID_PublicDesktop})
         if (samePath(knownFolder(*id, KF_FLAG_DONT_VERIFY), dir)) return L"";
-    // Named after Qoqdir, as its other files are: no folder an unpacked download brings ("tools") passes for it.
+    // Named after Kokodir, as its other files are: no folder an unpacked download brings ("tools") passes for it.
     return joinPath(dir, toLower(kAppName) + L"-tools");
 }
 
@@ -592,7 +592,7 @@ bool startProgram(HWND owner, const std::wstring& lnk) {
     si.hStdInput = reinterpret_cast<HANDLE>(UINT_PTR(key));   // where the hotkey goes
     si.hStdOutput = reinterpret_cast<HANDLE>(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST));   // the window's
     PROCESS_INFORMATION pi{};
-    // A console of its own, and Windows' error boxes, which Qoqdir turns off for itself (main): as Windows starts it.
+    // A console of its own, and Windows' error boxes, which Kokodir turns off for itself (main): as Windows starts it.
     if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE,
                         CREATE_NEW_CONSOLE | CREATE_DEFAULT_ERROR_MODE, nullptr, in.c_str(), &si, &pi))
         return false;
@@ -643,7 +643,7 @@ bool namesFolder(const std::wstring& dir, const std::wstring& name) {
 }  // namespace
 
 // The full path a bare name typed in the address bar runs, found the way the Run box finds one: the PATH, then
-// App Paths; then qoqdir-tools. Windows would also look in the folder shown, where a program of that name could be
+// App Paths; then kokodir-tools. Windows would also look in the folder shown, where a program of that name could be
 // waiting (in Downloads, on a USB stick), so a program name found in none of them comes back as nothing and is not
 // run from there (5.3). A path or a web address (it has a slash or colon), and a document name (an extension outside
 // PATHEXT, "notes.txt"), stay as typed: a document still opens the folder shown's own.
@@ -685,10 +685,10 @@ std::optional<std::wstring> commandProgram(const std::wstring& name, bool tools)
     }
     std::wstring app = appPathProgram(name);
     if (!app.empty()) return app;
-    // Last the qoqdir-tools folder next to the exe: a program kept with Qoqdir (7zr) runs wherever Qoqdir does, on any
-    // PC, from any drive letter, and one put there can only add a program the PC doesn't have, never stand in for one
-    // it has (cmd, git), as the system's folders come before the user's on Windows' own PATH (5.3). Asked for each name
-    // as a file there: SearchPath would take a ";" in the folder's own name for the end of one folder.
+    // Last the kokodir-tools folder next to the exe: a program kept with Kokodir (7zr) runs wherever Kokodir does, on
+    // any PC, from any drive letter, and one put there can only add a program the PC doesn't have, never stand in for
+    // one it has (cmd, git), as the system's folders come before the user's on Windows' own PATH (5.3). Asked for each
+    // name as a file there: SearchPath would take a ";" in the folder's own name for the end of one folder.
     for (size_t at = 0, end; tools && !toolsFolder.empty() && (end = exts.find(L';', at)) != std::wstring::npos;
          at = end + 1) {
         std::wstring ext = exts.substr(at, end - at);
@@ -821,7 +821,7 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     int shell = registeredDistribution(*program) ? 3 : shellOf(*program);
     if (!known && shell && workDir.starts_with(L"\\\\")) return Ran::network;
     if (!known && found) *found = *program;
-    // cmd and a batch file take a blank in Qoqdir's quotes, unless the line names another shell, which would split the
+    // cmd and a batch file take a blank in Kokodir's quotes, unless the line names another shell, which would split the
     // value there again, and a Unix shell or WSL takes no "\" either (Filled::innerWord, as cmd counts there), or cmd
     // takes quotes typed after its /c off (Filled::quoted): what decided is named then, as is the line's own program
     // otherwise.
@@ -850,7 +850,7 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
 }
 
 std::optional<Terminal> terminalProgram() {
-    // Qoqdir's own choice, so never from qoqdir-tools, and cmd from where Windows keeps it, whatever the PATH holds.
+    // Kokodir's own choice, so never from kokodir-tools, and cmd from where Windows keeps it, whatever the PATH holds.
     // Windows Terminal is told "." for the folder: the one it is started in.
     if (std::optional<std::wstring> wt = commandProgram(L"wt", false)) return Terminal{*wt, L"-d ."};
     wchar_t sys[MAX_PATH];
@@ -956,7 +956,7 @@ std::wstring shortcutName(const std::wstring& folder) {
 std::wstring tabSaveLock(const std::wstring& tabsDir) {
     uint64_t hash = 14695981039346656037ull;
     for (wchar_t c : toLower(normalizePath(tabsDir))) hash = (hash ^ c) * 1099511628211ull;
-    std::wstring name = L"Local\\qoqdir-tabs-";
+    std::wstring name = L"Local\\kokodir-tabs-";
     for (int bits = 60; bits >= 0; bits -= 4) name += L"0123456789abcdef"[(hash >> bits) & 15];
     return name;
 }

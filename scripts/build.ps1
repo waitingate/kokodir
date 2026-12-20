@@ -1,6 +1,6 @@
-# Builds Qoqdir; with -Test it then runs every check, as is due before calling a change done (docs\BUILDING.md) and
+# Builds Kokodir; with -Test it then runs every check, as is due before calling a change done (docs\BUILDING.md) and
 # as the build on GitHub does. The tools come from the PATH, or else from where the guide puts them (find-tools.ps1).
-#   powershell -File scripts\build.ps1          build\qoqdir.exe and build\qoqdir-test.exe
+#   powershell -File scripts\build.ps1          build\kokodir.exe and build\kokodir-test.exe
 #   powershell -File scripts\build.ps1 -Test    then every check (docs\BUILDING.md, section 3)
 param([switch]$Test)
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ Step 'build' {   # any warning fails it (-Werror in CMakeLists.txt)
 if (-not $Test) { return }
 
 Step 'unit tests' { build\unit_tests.exe }
-Step 'exe checks' { RunScript tests\exe-checks.ps1 -Exe build\qoqdir.exe }
-Step 'command-line checks' { RunScript tests\cli-checks.ps1 -Exe build\qoqdir.exe }
-Step 'self-test' { RunScript tests\watch-windows.ps1 -Exe build\qoqdir-test.exe }
+Step 'exe checks' { RunScript tests\exe-checks.ps1 -Exe build\kokodir.exe }
+Step 'command-line checks' { RunScript tests\cli-checks.ps1 -Exe build\kokodir.exe }
+Step 'self-test' { RunScript tests\watch-windows.ps1 -Exe build\kokodir-test.exe }
 'all checks passed'

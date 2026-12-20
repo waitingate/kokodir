@@ -53,7 +53,7 @@ constexpr COLORREF kButtonHot = RGB(239, 242, 245);    // a button under the mou
 constexpr COLORREF kButtonFrame = RGB(209, 217, 224);  // and the whole of one pressed
 
 bool is(const std::wstring& verb, const wchar_t* name) { return _wcsicmp(verb.c_str(), name) == 0; }
-// The menu verbs that open an item, here or in a new tab (or window): Qoqdir opens folders itself.
+// The menu verbs that open an item, here or in a new tab (or window): Kokodir opens folders itself.
 bool isOpenVerb(const std::wstring& verb) { return is(verb, L"open") || is(verb, L"explore"); }
 // opennewprocess is Explorer's "Open in new process": like a new window, so a background tab here, not an Explorer
 // window (4.4).
@@ -162,7 +162,7 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     wc.lpfnWndProc = wndProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));   // qoqdir.rc; Windows takes the title bar's small one from it too
+    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));   // kokodir.rc; Windows takes the title bar's small one from it too
     wc.lpszClassName = kAppName;
     RegisterClassExW(&wc);
 
@@ -230,8 +230,8 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     // written to shows them to read only, if they are there (followNotes).
     notesPath_ = cmd.selfTest ? cmd.folders.at(0) + L"-notes.txt"
                               : joinPath(parentPath(exe), toLower(kAppName) + L"-notes.txt");
-    // Programs kept with Qoqdir, found by their names after the PATH (5.3): none for an exe directly in Downloads or on
-    // the Desktop (toolsFolderFor); a self-test's beside its test folder.
+    // Programs kept with Kokodir, found by their names after the PATH (5.3): none for an exe directly in Downloads or
+    // on the Desktop (toolsFolderFor); a self-test's beside its test folder.
     std::wstring toolsDir = cmd.selfTest ? cmd.folders.at(0) + L"-tools" : toolsFolderFor(parentPath(exe));
     toolsUnused_ = toolsDir.empty();
     setToolsFolder(toolsDir);
@@ -869,9 +869,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
                  : c->ran == Ran::failed
                      ? L"Couldn't start \"" + c->text + L"\": " + c->named
                      : L"Can't find \"" + c->text + L"\": check its name" +
-                           (toolsUnused_ ? L" (qoqdir-tools is off while Qoqdir is directly in Downloads or on the "
+                           (toolsUnused_ ? L" (kokodir-tools is off while Kokodir is directly in Downloads or on the "
                                            L"Desktop)"
-                                         : L", or put the program in qoqdir-tools"));
+                                         : L", or put the program in kokodir-tools"));
             // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
             // on the PATH that doesn't answer makes the reply late.
             if (untouched && GetFocus() == address_) focusEdit(address_);
@@ -1262,8 +1262,8 @@ void App::onContextMenu(HWND from, POINT pt) {
     }
 }
 
-// Windows shows its Open in new tab only in Explorer's own window: here a folder's menu, or a shortcut's, has Qoqdir's,
-// which Ctrl+Enter is (5.7, 5.8).
+// Windows shows its Open in new tab only in Explorer's own window: here a folder's menu, or a shortcut's, has
+// Kokodir's, which Ctrl+Enter is (5.7, 5.8).
 std::vector<OwnItem> App::itemOwnItems(const MenuItems& m, const std::vector<Item>& items) {
     std::vector<OwnItem> own;
     if (m.opensHere) own.push_back({L"Open in new tab\tCtrl+Enter", true, [this, m] { itemVerb(L"opennewtab", m); }});
@@ -1311,7 +1311,7 @@ void App::renameRow(int row) {
 }
 
 // Windows' New > Folder makes the folder, then asks the window's folder view, which only Explorer has, to rename it:
-// here it is Qoqdir's own New folder, which starts the rename as Ctrl+Shift+N does (5.8). Not when the folder shown
+// here it is Kokodir's own New folder, which starts the rename as Ctrl+Shift+N does (5.8). Not when the folder shown
 // changed while the menu was open.
 bool App::backgroundVerb(const std::wstring& verb, const std::wstring& dir) {
     if (!is(verb, L"NewFolder")) return false;

@@ -187,7 +187,7 @@ std::wstring normalizePath(std::wstring p) {
     std::replace(p.begin(), p.end(), L'/', L'\\');
     p = plainPath(p);
     // "D:" is "D:\", and "D:work" is "D:\work": from the drive's root, as Explorer takes "D:". Windows would go from a
-    // folder it keeps for each drive (on C:, Qoqdir's working folder, System32), and "D:work" would run as a command.
+    // folder it keeps for each drive (on C:, Kokodir's working folder, System32), and "D:work" would run as a command.
     if (p.size() >= 2 && p[1] == L':' && (p.size() == 2 || p[2] != L'\\')) p.insert(2, 1, L'\\');
     // Resolves "." and "..". GetFullPathName would also drop a name's end in a "\\?\" path ("data." would be "data")
     // and climb past its root. Without a name that ".." took away, the plain way may be there again.

@@ -42,7 +42,7 @@ struct Placement {
     RECT normal;
 };
 Placement placementOf(HWND wnd);
-std::map<std::wstring, std::wstring> readIniSection(const std::wstring& ini);   // qoqdir.ini's [Window], in one read
+std::map<std::wstring, std::wstring> readIniSection(const std::wstring& ini);   // kokodir.ini's [Window], in one read
 bool unicodeIni(const std::wstring& ini);   // made UTF-16 before Home is written there, its keys kept
 
 // While a question is up: an Enter that is a held key's repeat is no answer (commands.cpp).

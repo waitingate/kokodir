@@ -1,5 +1,5 @@
-# Draws res\qoqdir.ico: a yellow folder filling its square, like Windows' own, shaded a little lighter at the top,
-# with a red bookmark ribbon hanging over its front from above the top edge, and Qoqdir's mark on the ribbon: a white
+# Draws res\kokodir.ico: a yellow folder filling its square, like Windows' own, shaded a little lighter at the top,
+# with a red bookmark ribbon hanging over its front from above the top edge, and Kokodir's mark on the ribbon: a white
 # Q, a rounded square whose tail starts inside it. Every shape is drawn here from numbers on a 256 grid, nothing is
 # taken from another icon. There is a picture for every size Windows asks for at 100 to 200% scaling. The sizes up to
 # 64 are drawn eight times larger and shrunk, each straight edge first moved onto a whole pixel so that it comes out
@@ -100,6 +100,6 @@ foreach ($img in $images) {
 }
 foreach ($img in $images) { $bw.Write([byte[]]$img.bytes) }
 $bw.Flush()
-$path = Join-Path (Split-Path $PSScriptRoot) 'res\qoqdir.ico'
+$path = Join-Path (Split-Path $PSScriptRoot) 'res\kokodir.ico'
 [IO.File]::WriteAllBytes($path, $ms.ToArray())
 "wrote $path, $((Get-Item $path).Length) bytes"

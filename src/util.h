@@ -58,7 +58,7 @@ struct FontDeleter {
 using Font = std::unique_ptr<std::remove_pointer_t<HFONT>, FontDeleter>;
 
 // The app's name: window class, box titles, the settings, notes and log files. (The exe name is set in CMakeLists.txt.)
-constexpr wchar_t kAppName[] = L"Qoqdir";
+constexpr wchar_t kAppName[] = L"Kokodir";
 
 inline std::wstring exePath() {
     std::wstring exe(32768, L'\0');   // not MAX_PATH: the app may live in a deep folder

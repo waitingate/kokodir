@@ -1,14 +1,14 @@
-# Command-line checks for qoqdir.exe. Uses a private copy of the exe in a temp folder (with its
-# own qoqdir.ini and Bookmarks), so your real settings are never touched. Each check opens a
-# Qoqdir window until it shows what the check reads, and closes it again.
+# Command-line checks for kokodir.exe. Uses a private copy of the exe in a temp folder (with its
+# own kokodir.ini and Bookmarks), so your real settings are never touched. Each check opens a
+# Kokodir window until it shows what the check reads, and closes it again.
 #
-#   powershell -File tests\cli-checks.ps1 -Exe build\qoqdir.exe
+#   powershell -File tests\cli-checks.ps1 -Exe build\kokodir.exe
 param([Parameter(Mandatory)][string]$Exe)
 . "$PSScriptRoot\check.ps1"
 
 Add-Type @'
 using System; using System.Runtime.InteropServices; using System.Text;
-public class QoqdirHelp {
+public class KokodirHelp {
   delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -70,7 +70,7 @@ public class QoqdirHelp {
   [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
   [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
   // Where a window is, and px pixels at 100% at the scaling of the monitor at (x, y), in the screen's own pixels: as a
-  // program that follows each monitor's scaling sees them, as Qoqdir does (not scaled down for this one).
+  // program that follows each monitor's scaling sees them, as Kokodir does (not scaled down for this one).
   public static string Place(IntPtr h) {
     IntPtr old = SetThreadDpiAwarenessContext(new IntPtr(-4));   // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
     RECT r; GetWindowRect(h, out r);
@@ -142,9 +142,9 @@ public class QoqdirHelp {
 # A copy an earlier run left open keeps its exe in use. One that run started, from this folder, is ended first (Ctrl+C
 # stops a run before it closes its copies); if the folder can't be cleared all the same, stop, rather than check that
 # old exe in place of -Exe.
-$dir = Join-Path $env:TEMP 'qoqdir-cli-checks'
+$dir = Join-Path $env:TEMP 'kokodir-cli-checks'
 $tempWas = $env:TEMP, $env:TMP
-Get-CimInstance Win32_Process -Filter "Name like 'qoqdir%'" |
+Get-CimInstance Win32_Process -Filter "Name like 'kokodir%'" |
   Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$dir\", 'OrdinalIgnoreCase') } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 try {
@@ -166,19 +166,19 @@ function WaitFor([scriptblock]$what, [int]$ms) {   # asks every 50 ms until $wha
   }
 }
 function Box($p) {   # the message box a process shows, or nothing
-  $box = [QoqdirHelp]::Dialog([uint32]$p.Id)
+  $box = [KokodirHelp]::Dialog([uint32]$p.Id)
   if ($box -ne [IntPtr]::Zero) { $box }
 }
 function CloseBox($p) {   # waits for the process's message box, closes it, and gives what it said
   $box = WaitFor { Box $p } 5000
   if (-not $box) { return @{ Shown = $false; Text = ''; Title = '' } }
-  $r = @{ Shown = $true; Text = [QoqdirHelp]::Text($box); Title = [QoqdirHelp]::Title($box) }
-  [void][QoqdirHelp]::PostMessage($box, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_CLOSE
+  $r = @{ Shown = $true; Text = [KokodirHelp]::Text($box); Title = [KokodirHelp]::Title($box) }
+  [void][KokodirHelp]::PostMessage($box, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_CLOSE
   [void](WaitFor { -not (Box $p) } 2000)
   $r
 }
 function StartQuiet([string]$exe, [string[]]$argList, [int[]]$place = @(0, 0, 0, 0)) {   # a window that takes no focus
-  $id = [QoqdirHelp]::Start("`"$exe`" $($argList -join ' ')", 0, 4, $place[0], $place[1], $place[2], $place[3])
+  $id = [KokodirHelp]::Start("`"$exe`" $($argList -join ' ')", 0, 4, $place[0], $place[1], $place[2], $place[3])
   $p = if ($id) { Get-Process -Id $id -ErrorAction SilentlyContinue }
   if ($p) { [void]$p.Handle }   # opened while it runs, so that its exit code can be read after it ends
   $p
@@ -206,7 +206,7 @@ function StartOnPublic([int[]]$place = @(0, 0, 0, 0)) {
 }
 function PlaceAfterStart([int[]]$place = @(0, 0, 0, 0)) {   # where that window is, and closes it
   $p = StartOnPublic $place
-  $at = if ($p.HasExited) { 'none: it stopped' } else { [QoqdirHelp]::Place($p.MainWindowHandle) }
+  $at = if ($p.HasExited) { 'none: it stopped' } else { [KokodirHelp]::Place($p.MainWindowHandle) }
   CloseIt $p
   $at
 }
@@ -218,25 +218,25 @@ function TitleAfterStart([string[]]$argList, [string]$title, [int]$settle = 0) {
   if ($settle) { Start-Sleep -Milliseconds $settle }
   if (-not $p -or $p.HasExited) { return @{ Title = ''; Focused = $false; Tabs = 0 } }   # it stopped by itself (the crash log says why)
   $p.Refresh()
-  $r = @{ Title = $p.MainWindowTitle; Focused = [QoqdirHelp]::GetForegroundWindow() -eq $p.MainWindowHandle
-          Tabs = [QoqdirHelp]::Ask($p.MainWindowHandle, 105, 0x1304, 0) }   # TCM_GETITEMCOUNT
+  $r = @{ Title = $p.MainWindowTitle; Focused = [KokodirHelp]::GetForegroundWindow() -eq $p.MainWindowHandle
+          Tabs = [KokodirHelp]::Ask($p.MainWindowHandle, 105, 0x1304, 0) }   # TCM_GETITEMCOUNT
   CloseIt $p
   $r
 }
-function HelpOutput([string]$arg) {   # runs the copy with its output going to a pipe, as in "qoqdir -h | more"
+function HelpOutput([string]$arg) {   # runs the copy with its output going to a pipe, as in "kokodir -h | more"
   $si = New-Object Diagnostics.ProcessStartInfo $copy, $arg
   $si.UseShellExecute = $false; $si.RedirectStandardOutput = $true; $si.StandardOutputEncoding = [Text.Encoding]::UTF8
   $p = [Diagnostics.Process]::Start($si)
   $read = $p.StandardOutput.ReadToEndAsync()   # read meanwhile: a copy that hangs fails the check, not the whole run
   if (-not $p.WaitForExit(10000)) {
     $p.Kill(); [void]$p.WaitForExit(5000)
-    Write-Host "FAIL  qoqdir $arg did not end within 10 s, and was ended"; $script:failures++
+    Write-Host "FAIL  kokodir $arg did not end within 10 s, and was ended"; $script:failures++
   }
   $text = if ($read.Wait(5000)) { $read.Result } else { '' }
   @{ Text = $text; Code = $(if ($p.HasExited) { $p.ExitCode } else { 'none: still running' }) }
 }
 function HelpBox([string]$arg) {   # starts the copy as a shortcut would, with no terminal to print in; closes its box
-  [void][QoqdirHelp]::Start("cmd.exe /c start `"`" `"$copy`" $arg", 8, 0)   # a cmd with no console starts it
+  [void][KokodirHelp]::Start("cmd.exe /c start `"`" `"$copy`" $arg", 8, 0)   # a cmd with no console starts it
   $name = [IO.Path]::GetFileNameWithoutExtension($copy)
   $p = WaitFor { Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $copy } | Select-Object -First 1 } 5000
   if (-not $p) { return @{ Shown = $false; Code = 'none: it did not run' } }
@@ -270,12 +270,12 @@ $env:PATH = $savedPath
 $lateWindow = $late.MainWindowHandle
 $rows = 0
 if (-not $late.HasExited) {
-  $rows = WaitFor { [QoqdirHelp]::Ask($lateWindow, 108, 0x1004, 0) } 10000   # LVM_GETITEMCOUNT
-  [QoqdirHelp]::SetItemText($lateWindow, 103, 'qoqdir-no-such-program')
-  [void][QoqdirHelp]::PostMessage([QoqdirHelp]::GetDlgItem($lateWindow, 103), 0x0100, [IntPtr]0x0D, [IntPtr]::Zero)   # WM_KEYDOWN, VK_RETURN
+  $rows = WaitFor { [KokodirHelp]::Ask($lateWindow, 108, 0x1004, 0) } 10000   # LVM_GETITEMCOUNT
+  [KokodirHelp]::SetItemText($lateWindow, 103, 'kokodir-no-such-program')
+  [void][KokodirHelp]::PostMessage([KokodirHelp]::GetDlgItem($lateWindow, 103), 0x0100, [IntPtr]0x0D, [IntPtr]::Zero)   # WM_KEYDOWN, VK_RETURN
   [void]$late.CloseMainWindow()
 }
-$gone = WaitFor { -not [QoqdirHelp]::IsWindowVisible($lateWindow) } 3000
+$gone = WaitFor { -not [KokodirHelp]::IsWindowVisible($lateWindow) } 3000
 $afterWindow = [Diagnostics.Stopwatch]::StartNew()
 # A process that doesn't wait for its worker ends within that second.
 $stayed = -not (WaitFor { $late.Refresh(); $late.HasExited } 1000)
@@ -284,8 +284,8 @@ $r = TitleAfterStart @('--tab=C:\Users\Public', '-t="c:\users\public"') 'Public'
 Check ($r.Title -eq 'Public' -and $r.Tabs -eq 1) `
   "the same folder given twice (--tab=, then -t= with quotes) opens one tab: '$($r.Title)', $($r.Tabs) tab(s)"
 Check (-not $r.Focused) 'started by a script that asks for no focus (SW_SHOWNOACTIVATE), the window takes none'
-$ini = Join-Path $dir 'qoqdir.ini'
-Check (-not ((Test-Path $ini) -and (Select-String -Path $ini -Pattern ':\\' -Quiet))) 'qoqdir.ini holds no paths (saved tabs are shortcuts in Bookmarks)'
+$ini = Join-Path $dir 'kokodir.ini'
+Check (-not ((Test-Path $ini) -and (Select-String -Path $ini -Pattern ':\\' -Quiet))) 'kokodir.ini holds no paths (saved tabs are shortcuts in Bookmarks)'
 Check (Test-Path (Join-Path $dir 'Bookmarks') -PathType Container) 'a Bookmarks folder is created next to the exe'
 $homeName = Split-Path ([Environment]::GetFolderPath('UserProfile')) -Leaf
 $r = TitleAfterStart @() $homeName
@@ -293,32 +293,32 @@ Check ($r.Title -eq $homeName) "no folders opens the home folder$(if ($r.Title -
 $r = TitleAfterStart @("`"$env:WINDIR\win.ini`"") 'Windows'
 Check ($r.Title -eq 'Windows') "a file opens its folder, as explorer /select, does: '$($r.Title)'"
 $r = HelpOutput '--help'   # the switch F1's help names (-h and -? are the same: unit tests)
-Check ($r.Code -eq 0 -and $r.Text -match '^Qoqdir \d' -and $r.Text -match 'Usage: qoqdir \[options\]' -and $r.Text -match '--tab="folder path"') `
+Check ($r.Code -eq 0 -and $r.Text -match '^Kokodir \d' -and $r.Text -match 'Usage: kokodir \[options\]' -and $r.Text -match '--tab="folder path"') `
   "--help writes the command-line help where its output goes (a pipe here) and exits with 0 (exit code $($r.Code))"
 $wide = @($r.Text -split "`r?`n" | Where-Object { $_.Length -gt 72 })
 Check ($r.Text -and -not $wide) "the command-line help keeps to 72 columns (5.10)$(if ($wide) { ": '$($wide[0])'" })"
 $r = HelpOutput '-x'
-Check ($r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x') -and $r.Text -match 'Usage: qoqdir') `
+Check ($r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x') -and $r.Text -match 'Usage: kokodir') `
   "-x writes the error, then the help, and exits with 1 (exit code $($r.Code))"
-$r = HelpOutput '--selftest'   # only qoqdir-test.exe has the self-test (5.10)
+$r = HelpOutput '--selftest'   # only kokodir-test.exe has the self-test (5.10)
 Check ($r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: --selftest')) `
   "the exe users get refuses --selftest as an unknown option (exit code $($r.Code))"
 # F1 in the window: posted to the file list as a key press would arrive (nothing global), then the box is closed.
 $p = StartOnPublic
-[void][QoqdirHelp]::PostMessage([QoqdirHelp]::GetDlgItem($p.MainWindowHandle, 108), 0x0100, [IntPtr]0x70, [IntPtr]::Zero)   # WM_KEYDOWN, VK_F1
+[void][KokodirHelp]::PostMessage([KokodirHelp]::GetDlgItem($p.MainWindowHandle, 108), 0x0100, [IntPtr]0x70, [IntPtr]::Zero)   # WM_KEYDOWN, VK_F1
 $r = CloseBox $p
 CloseIt $p
-Check ($r.Text.StartsWith('Navigation') -and $r.Text -match 'Refresh: F5' -and $r.Text -match 'type qoqdir --help') `
-  "F1 in the window shows the keys and points to qoqdir --help (shown: $($r.Shown))"
+Check ($r.Text.StartsWith('Navigation') -and $r.Text -match 'Refresh: F5' -and $r.Text -match 'type kokodir --help') `
+  "F1 in the window shows the keys and points to kokodir --help (shown: $($r.Shown))"
 # The notes' Commands and codes, as its menu item sends it (WM_COMMAND 204, kNotesHelp): how to run a line, the codes.
 $p = StartOnPublic
-[void][QoqdirHelp]::PostMessage($p.MainWindowHandle, 0x0111, [IntPtr]204, [IntPtr]::Zero)   # WM_COMMAND
+[void][KokodirHelp]::PostMessage($p.MainWindowHandle, 0x0111, [IntPtr]204, [IntPtr]::Zero)   # WM_COMMAND
 $r = CloseBox $p
 CloseIt $p
-Check ($r.Text.StartsWith('Run a line') -and $r.Text -match '%e' -and $r.Text -match 'qoqdir-tools') `
+Check ($r.Text.StartsWith('Run a line') -and $r.Text -match '%e' -and $r.Text -match 'kokodir-tools') `
   "the notes' Commands and codes tells how to run a line, the codes and where tools go (shown: $($r.Shown))"
 $r = HelpBox '-x'
-Check ($r.Shown -and $r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x') -and $r.Title -match '^Qoqdir \d') `
+Check ($r.Shown -and $r.Code -eq 1 -and $r.Text.StartsWith('Unknown option: -x') -and $r.Title -match '^Kokodir \d') `
   "with no terminal (as from a shortcut), -x shows the error and help in a box and exits with 1 (shown: $($r.Shown), exit code $($r.Code))"
 # The window shows up well under a second after the start (4.7), twice that allowed, as the self-test's speed steps
 # allow (a busy PC is slower). Not this copy's first start: a virus scanner reads a new exe first.
@@ -329,50 +329,50 @@ $shownMs = WaitFor { $p.Refresh(); if ($p.HasExited) { 'none: it stopped' } else
 CloseIt $p
 $took = if ($shownMs -is [long]) { "$shownMs ms" } else { "$shownMs" }
 Check ($shownMs -is [long] -and $shownMs -lt 2000) "its window shows up within 2 s of the start, twice the 1 s it should take ($took)"
-# A damaged qoqdir.ini: a number far off any screen gives the default (x + width must not overflow and stop it), 0
+# A damaged kokodir.ini: a number far off any screen gives the default (x + width must not overflow and stop it), 0
 # for X, and the rest is taken as saved. A column width below zero, or of zero (what a window closed in icons once
 # saved), gives that column's default too (5.11): the Name column (the list's first, control 108) is 320 wide at
 # 100%, the date's 150, give or take a pixel of rounding.
-$dw = [QoqdirHelp]::Scaled(820, 0, 0); $dh = [QoqdirHelp]::Scaled(540, 0, 0)
+$dw = [KokodirHelp]::Scaled(820, 0, 0); $dh = [KokodirHelp]::Scaled(540, 0, 0)
 Set-Content -Path $ini -Value "[Window]`r`nX=2147483000`r`nWidth=$dw`r`nHeight=$dh`r`nColumn0=-1`r`nColumn1=0"
 $p = StartOnPublic
-$place = if ($p.HasExited) { 'none: it stopped' } else { [QoqdirHelp]::Place($p.MainWindowHandle) }
-$name = if ($p.HasExited) { -1 } else { [QoqdirHelp]::Ask($p.MainWindowHandle, 108, 0x101D, 0) }   # LVM_GETCOLUMNWIDTH
-$date = if ($p.HasExited) { -1 } else { [QoqdirHelp]::Ask($p.MainWindowHandle, 108, 0x101D, 1) }
+$place = if ($p.HasExited) { 'none: it stopped' } else { [KokodirHelp]::Place($p.MainWindowHandle) }
+$name = if ($p.HasExited) { -1 } else { [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x101D, 0) }   # LVM_GETCOLUMNWIDTH
+$date = if ($p.HasExited) { -1 } else { [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x101D, 1) }
 CloseIt $p
-Check ($place -eq "0,0,$dw,$dh") "a damaged qoqdir.ini (X=2147483000) falls back to 0 for X and keeps the rest (at $place)"
-$defaults = [Math]::Abs($name - [QoqdirHelp]::Scaled(320, 0, 0)) -le 1 -and
-            [Math]::Abs($date - [QoqdirHelp]::Scaled(150, 0, 0)) -le 1
-Check $defaults ("a column width below zero or of zero in qoqdir.ini (Column0=-1, Column1=0) gives the column's " +
+Check ($place -eq "0,0,$dw,$dh") "a damaged kokodir.ini (X=2147483000) falls back to 0 for X and keeps the rest (at $place)"
+$defaults = [Math]::Abs($name - [KokodirHelp]::Scaled(320, 0, 0)) -le 1 -and
+            [Math]::Abs($date - [KokodirHelp]::Scaled(150, 0, 0)) -le 1
+Check $defaults ("a column width below zero or of zero in kokodir.ini (Column0=-1, Column1=0) gives the column's " +
   "default (Name $name, Date $date wide)")
 # A saved width far over any screen: Windows cuts it, and the place it was saved with is then off every monitor.
 Set-Content -Path $ini -Value "[Window]`r`nX=-50000`r`nWidth=100000`r`nHeight=$dh"
 $p = StartOnPublic
-$seen = -not $p.HasExited -and [QoqdirHelp]::OnScreen($p.MainWindowHandle)
-$place = if ($p.HasExited) { 'none: it stopped' } else { [QoqdirHelp]::Place($p.MainWindowHandle) }
+$seen = -not $p.HasExited -and [KokodirHelp]::OnScreen($p.MainWindowHandle)
+$place = if ($p.HasExited) { 'none: it stopped' } else { [KokodirHelp]::Place($p.MainWindowHandle) }
 CloseIt $p
-Check $seen "with X=-50000 and Width=100000 in a damaged qoqdir.ini, the window still opens on a monitor (at $place)"
+Check $seen "with X=-50000 and Width=100000 in a damaged kokodir.ini, the window still opens on a monitor (at $place)"
 # Started with a place and size, as Open in new window starts one (5.8): there, not at the place saved.
 Set-Content -Path $ini -Value "[Window]`r`nX=300`r`nY=200`r`nWidth=600`r`nHeight=400"
-$w = [QoqdirHelp]::Scaled(600, 100, 80); $h = [QoqdirHelp]::Scaled(400, 100, 80)   # over its least size, 520 by 320
+$w = [KokodirHelp]::Scaled(600, 100, 80); $h = [KokodirHelp]::Scaled(400, 100, 80)   # over its least size, 520 by 320
 $place = PlaceAfterStart @(100, 80, $w, $h)
 Check ($place -eq "100,80,$(100 + $w),$(80 + $h)") `
   "started with a place and size, it opens there, not at the saved place (at $place)"
 
-# Started with no place, it opens at the place saved in qoqdir.ini (5.11), made there directly so a monitor of other
+# Started with no place, it opens at the place saved in kokodir.ini (5.11), made there directly so a monitor of other
 # scaling does not resize it. Physical pixels, over the least size, on the primary monitor.
-$sw = [QoqdirHelp]::Scaled(820, 120, 90); $sh = [QoqdirHelp]::Scaled(540, 120, 90)
+$sw = [KokodirHelp]::Scaled(820, 120, 90); $sh = [KokodirHelp]::Scaled(540, 120, 90)
 Set-Content -Path $ini -Value "[Window]`r`nX=120`r`nY=90`r`nWidth=$sw`r`nHeight=$sh"
 $place = PlaceAfterStart
 Check ($place -eq "120,90,$(120 + $sw),$(90 + $sh)") `
-  "started with no place, it opens at the place saved in qoqdir.ini (at $place)"
+  "started with no place, it opens at the place saved in kokodir.ini (at $place)"
 # Windows maximizes a window only by giving it the focus, which a script's start with no focus doesn't: that window
 # shows at its normal place, and as it closes Maximized=1 stays for the next start (5.11).
 Set-Content -Path $ini -Value "[Window]`r`nMaximized=1"
 $p = StartOnPublic
 CloseIt $p
 Check (Select-String -Path $ini -Pattern '^Maximized=1$' -Quiet) `
-  'a window started with no focus, so not maximized, keeps Maximized=1 in qoqdir.ini as it closes'
+  'a window started with no focus, so not maximized, keeps Maximized=1 in kokodir.ini as it closes'
 
 # The folder tree (control 107), hidden with Ctrl+B, is remembered (5.5).
 $savedShown = Select-String -Path $ini -Pattern '^TreeShown=1$' -Quiet
@@ -380,21 +380,21 @@ $asks = Select-String -Path $ini -Pattern '^AskNotes=1$' -Quiet   # a line of th
 $under = Select-String -Path $ini -Pattern '^NotesBottom=0$' -Quiet   # the notes lie under the tree to start with (5.12)
 Set-Content -Path $ini -Value "[Window]`r`nTreeShown=0`r`nAskNotes=0"
 $p = StartOnPublic
-$tree = if ($p.HasExited) { [IntPtr]::Zero } else { [QoqdirHelp]::GetDlgItem($p.MainWindowHandle, 107) }
-$hidden = $tree -ne [IntPtr]::Zero -and -not [QoqdirHelp]::IsWindowVisible($tree)   # no tree found is not a hidden one
+$tree = if ($p.HasExited) { [IntPtr]::Zero } else { [KokodirHelp]::GetDlgItem($p.MainWindowHandle, 107) }
+$hidden = $tree -ne [IntPtr]::Zero -and -not [KokodirHelp]::IsWindowVisible($tree)   # no tree found is not a hidden one
 CloseIt $p
 # TreeWidth is in the file only once the window has saved: TreeShown=0 was kept then, not just never written.
 $stays = (Select-String -Path $ini -Pattern '^TreeShown=0$' -Quiet) -and (Select-String -Path $ini -Pattern '^TreeWidth=' -Quiet)
 Check ($savedShown -and $hidden -and $stays) `
   "a window closed with the tree shown saves TreeShown=1, and TreeShown=0 starts with it hidden and stays (saved: $savedShown, hidden: $hidden, stays: $stays)"
 Check ($asks -and (Select-String -Path $ini -Pattern '^AskNotes=0$' -Quiet)) `
-  "qoqdir.ini says AskNotes=1 to start with, and an AskNotes=0 (Don't ask again) is kept (to start with: $asks)"
+  "kokodir.ini says AskNotes=1 to start with, and an AskNotes=0 (Don't ask again) is kept (to start with: $asks)"
 Check $under 'a window closed with the notes under the tree saves NotesBottom=0 (NotesBottom=1: the states below)'
 # The list's icons (5.4), shown with Ctrl+Shift+3, are remembered too, and the details' column widths with them:
 # the list gives none in icons.
 Set-Content -Path $ini -Value "[Window]`r`nIconView=1`r`nColumn0=400"
 $p = StartOnPublic
-$view = if ($p.HasExited) { -1 } else { [QoqdirHelp]::Ask($p.MainWindowHandle, 108, 0x108F, 0) }   # LVM_GETVIEW
+$view = if ($p.HasExited) { -1 } else { [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x108F, 0) }   # LVM_GETVIEW
 CloseIt $p
 $kept = Select-String -Path $ini -Pattern '^IconView=1$' -Quiet
 $width = (Select-String -Path $ini -Pattern '^Column0=(\d+)$').Matches.Groups[1].Value
@@ -415,7 +415,7 @@ $kept1 = Select-String -Path $ini -Pattern '^AskNotes=1$' -Quiet
 Check ($kept0 -and $kept1) `
   "a window that closes leaves an AskNotes written while it was open (0 kept: $kept0, 1 kept: $kept1)"
 
-# Every setting in qoqdir.ini (5.11) comes back as it was, in each state a window closes in: details or icons, the
+# Every setting in kokodir.ini (5.11) comes back as it was, in each state a window closes in: details or icons, the
 # tree and the notes shown or hidden, the notes under the tree (they go with it) or at the bottom (they don't, 5.12),
 # maximized, on the second of two notes, a Home
 # chosen (the file then in UTF-16, as Home is written). Started with the file as such a close leaves it, the window
@@ -428,8 +428,8 @@ New-Item -ItemType Directory $round | Out-Null
 [IO.File]::WriteAllText((Join-Path $round 'small.txt'), 'x')
 [IO.File]::WriteAllText((Join-Path $round 'hidden.txt'), 'x')
 (Get-Item (Join-Path $round 'hidden.txt')).Attributes = 'Hidden'
-[IO.File]::WriteAllText((Join-Path $dir 'qoqdir-notes.txt'), "first`fsecond")
-$sw = [QoqdirHelp]::Scaled(900, 130, 100); $sh = [QoqdirHelp]::Scaled(620, 130, 100)
+[IO.File]::WriteAllText((Join-Path $dir 'kokodir-notes.txt'), "first`fsecond")
+$sw = [KokodirHelp]::Scaled(900, 130, 100); $sh = [KokodirHelp]::Scaled(620, 130, 100)
 $states = @(
   @{ Name = 'details, the tree and the notes shown, on the second note, hidden files shown, Home chosen, by size'
      Ini = [ordered]@{ X = 130; Y = 100; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 260; TreeShown = 1
@@ -460,30 +460,30 @@ foreach ($state in $states) {
   $p = StartQuiet $copy $(if ($s.Home) { @() } else { @("--tab=`"$round`"") })   # Home, if one is chosen
   $count = if ($s.ShowHidden) { 3 } else { 2 }
   $up = WaitFor { $p.Refresh(); $p.HasExited -or ($p.MainWindowTitle -eq 'round' -and
-                  [QoqdirHelp]::Ask($p.MainWindowHandle, 108, 0x1004, 0) -eq $count) } 5000   # LVM_GETITEMCOUNT
+                  [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x1004, 0) -eq $count) } 5000   # LVM_GETITEMCOUNT
   $wrong = @()
   if ($p.HasExited -or -not $up) { $wrong += "shows '$($p.MainWindowTitle)'" } else {
     $win = $p.MainWindowHandle
-    $at = [QoqdirHelp]::Place($win)
+    $at = [KokodirHelp]::Place($win)
     if ($at -ne "$($s.X),$($s.Y),$($s.X + $s.Width),$($s.Y + $s.Height)") { $wrong += "at $at" }
-    $tree = [QoqdirHelp]::IsWindowVisible([QoqdirHelp]::GetDlgItem($win, 107))
+    $tree = [KokodirHelp]::IsWindowVisible([KokodirHelp]::GetDlgItem($win, 107))
     if ($tree -ne [bool]$s.TreeShown) { $wrong += "tree shown: $tree" }
-    $notes = [QoqdirHelp]::IsWindowVisible([QoqdirHelp]::GetDlgItem($win, 111))
+    $notes = [KokodirHelp]::IsWindowVisible([KokodirHelp]::GetDlgItem($win, 111))
     # Under the tree they go with it. At the bottom they end where the list does, at the window's right edge.
     if ($notes -ne [bool]($s.NotesShown -and ($s.TreeShown -or $s.NotesBottom))) { $wrong += "notes shown: $notes" }
-    $wide = ([QoqdirHelp]::Place([QoqdirHelp]::GetDlgItem($win, 111)) -split ',')[2] -eq
-            ([QoqdirHelp]::Place([QoqdirHelp]::GetDlgItem($win, 108)) -split ',')[2]
+    $wide = ([KokodirHelp]::Place([KokodirHelp]::GetDlgItem($win, 111)) -split ',')[2] -eq
+            ([KokodirHelp]::Place([KokodirHelp]::GetDlgItem($win, 108)) -split ',')[2]
     if ($notes -and $wide -ne [bool]$s.NotesBottom) { $wrong += "notes as wide as the window: $wide" }
-    $note = [QoqdirHelp]::ItemText($win, 111)
+    $note = [KokodirHelp]::ItemText($win, 111)
     if ($notes -and $note -ne @('first', 'second')[$s.NotesPage - 1]) { $wrong += "note '$note'" }
-    $view = [QoqdirHelp]::Ask($win, 108, 0x108F, 0)   # LVM_GETVIEW: 0 icons, 1 details
+    $view = [KokodirHelp]::Ask($win, 108, 0x108F, 0)   # LVM_GETVIEW: 0 icons, 1 details
     if ($view -ne 1 - $s.IconView) { $wrong += "view $view" }
-    $arrow = [QoqdirHelp]::SortArrow($win)
+    $arrow = [KokodirHelp]::SortArrow($win)
     if ($arrow -ne "$($s.SortColumn) $(if ($s.SortAscending) { 'up' } else { 'down' })") { $wrong += "sort arrow $arrow" }
     if (-not $s.IconView) {
       foreach ($i in 0..3) {
-        $width = [QoqdirHelp]::Ask($win, 108, 0x101D, $i)   # LVM_GETCOLUMNWIDTH
-        if ([Math]::Abs($width - [QoqdirHelp]::Scaled($s["Column$i"], $s.X, $s.Y)) -gt 1) { $wrong += "column $i $width wide" }
+        $width = [KokodirHelp]::Ask($win, 108, 0x101D, $i)   # LVM_GETCOLUMNWIDTH
+        if ([Math]::Abs($width - [KokodirHelp]::Scaled($s["Column$i"], $s.X, $s.Y)) -gt 1) { $wrong += "column $i $width wide" }
       }
     }
   }
@@ -501,7 +501,7 @@ foreach ($state in $states) {
 }
 [IO.File]::WriteAllText($ini, $iniBefore)
 
-# Each way a window finds its files as it starts (5.10 to 5.12). With no qoqdir.ini or an empty one, and no notes
+# Each way a window finds its files as it starts (5.10 to 5.12). With no kokodir.ini or an empty one, and no notes
 # file or an empty one: the defaults, details with the tree and the notes shown, the notes empty, to write, with their
 # strip. An empty folder and This PC show as they are. A Home on a server that never answers shows the window at
 # once, answering, then the user folder in its place and why; begun first, with a copy of its own, and judged last.
@@ -509,19 +509,19 @@ $deadDir = Join-Path $dir 'dead-home'
 New-Item -ItemType Directory $deadDir | Out-Null
 Copy-Item $Exe $deadDir
 $deadHome = "\\192.0.2.$(Get-Random -Minimum 100 -Maximum 255)\share"
-Set-Content -Path (Join-Path $deadDir 'qoqdir.ini') -Value "[Window]`r`nHome=$deadHome" -Encoding Unicode
+Set-Content -Path (Join-Path $deadDir 'kokodir.ini') -Value "[Window]`r`nHome=$deadHome" -Encoding Unicode
 $dead = StartQuiet (Join-Path $deadDir (Split-Path $Exe -Leaf)) @()
 $deadUp = WaitFor { $dead.Refresh(); $dead.HasExited -or $dead.MainWindowTitle -eq 'share' } 2000
 $asked = [Diagnostics.Stopwatch]::StartNew()
-if (-not $dead.HasExited) { [void][QoqdirHelp]::Ask($dead.MainWindowHandle, 108, 0x1004, 0) }   # held while it reads?
+if (-not $dead.HasExited) { [void][KokodirHelp]::Ask($dead.MainWindowHandle, 108, 0x1004, 0) }   # held while it reads?
 $deadAnswers = -not $dead.HasExited -and $asked.ElapsedMilliseconds -lt 1000
-$loadingCounts = [QoqdirHelp]::StatusText($dead.MainWindowHandle, 0)   # none for a folder not read yet
+$loadingCounts = [KokodirHelp]::StatusText($dead.MainWindowHandle, 0)   # none for a folder not read yet
 $emptyDir = Join-Path $dir 'empty'
 New-Item -ItemType Directory $emptyDir | Out-Null
-$notesAt = Join-Path $dir 'qoqdir-notes.txt'
+$notesAt = Join-Path $dir 'kokodir-notes.txt'
 $starts = @(
-  @{ Name = 'no qoqdir.ini and no notes file'; Ini = $null; Notes = $null; Folder = $round; Title = 'round'; Rows = 2 },
-  @{ Name = 'an empty qoqdir.ini and an empty notes file'; Ini = ''; Notes = ''; Folder = $round; Title = 'round'; Rows = 2 },
+  @{ Name = 'no kokodir.ini and no notes file'; Ini = $null; Notes = $null; Folder = $round; Title = 'round'; Rows = 2 },
+  @{ Name = 'an empty kokodir.ini and an empty notes file'; Ini = ''; Notes = ''; Folder = $round; Title = 'round'; Rows = 2 },
   @{ Name = 'an empty folder'; Ini = ''; Notes = ''; Folder = $emptyDir; Title = 'empty'; Rows = 0 },
   @{ Name = 'This PC'; Ini = ''; Notes = ''; Folder = 'This PC'; Title = 'This PC'; Rows = -1 }   # its drives
 )
@@ -531,23 +531,23 @@ foreach ($start in $starts) {
   if ($null -ne $start.Notes) { [IO.File]::WriteAllText($notesAt, $start.Notes) }
   $p = StartQuiet $copy @("--tab=`"$($start.Folder)`"")
   $up = WaitFor { $p.Refresh(); $p.HasExited -or ($p.MainWindowTitle -eq $start.Title -and $(
-                  $rows = [QoqdirHelp]::Ask($p.MainWindowHandle, 108, 0x1004, 0)   # LVM_GETITEMCOUNT
+                  $rows = [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x1004, 0)   # LVM_GETITEMCOUNT
                   if ($start.Rows -lt 0) { $rows -gt 0 } else { $rows -eq $start.Rows })) } 5000
   $wrong = @()
   if ($p.HasExited -or -not $up) { $wrong += "shows '$($p.MainWindowTitle)'" } else {
     $win = $p.MainWindowHandle
-    $view = [QoqdirHelp]::Ask($win, 108, 0x108F, 0)   # LVM_GETVIEW
+    $view = [KokodirHelp]::Ask($win, 108, 0x108F, 0)   # LVM_GETVIEW
     if ($view -ne 1) { $wrong += "view $view" }
     foreach ($part in @(@(107, 'tree'), @(111, 'notes'), @(112, "notes' strip"))) {
-      if (-not [QoqdirHelp]::IsWindowVisible([QoqdirHelp]::GetDlgItem($win, $part[0]))) { $wrong += "no $($part[1])" }
+      if (-not [KokodirHelp]::IsWindowVisible([KokodirHelp]::GetDlgItem($win, $part[0]))) { $wrong += "no $($part[1])" }
     }
-    if ([QoqdirHelp]::Ask($win, 111, 0x44E, 0) -band 0x800) { $wrong += 'notes only to read' }   # EM_GETOPTIONS
+    if ([KokodirHelp]::Ask($win, 111, 0x44E, 0) -band 0x800) { $wrong += 'notes only to read' }   # EM_GETOPTIONS
     # Windows' icons in both: This PC's read, at the start, asks for its drives' icons (5.4, 5.5).
-    if (-not [QoqdirHelp]::Has($win, 107, 0x1108, 0)) { $wrong += 'no icons in the tree' }   # TVM_GETIMAGELIST
-    if (-not [QoqdirHelp]::Has($win, 108, 0x1002, 1)) { $wrong += 'no icons in the list' }   # LVM_GETIMAGELIST, small
-    $note = [QoqdirHelp]::ItemText($win, 111)
+    if (-not [KokodirHelp]::Has($win, 107, 0x1108, 0)) { $wrong += 'no icons in the tree' }   # TVM_GETIMAGELIST
+    if (-not [KokodirHelp]::Has($win, 108, 0x1002, 1)) { $wrong += 'no icons in the list' }   # LVM_GETIMAGELIST, small
+    $note = [KokodirHelp]::ItemText($win, 111)
     if ($note) { $wrong += "notes '$note'" }
-    $counts = [QoqdirHelp]::StatusText($win, 0)
+    $counts = [KokodirHelp]::StatusText($win, 0)
     if ($start.Rows -ge 0 -and $counts -ne "$($start.Rows) items") { $wrong += "status '$counts'" }
   }
   CloseIt $p
@@ -555,25 +555,25 @@ foreach ($start in $starts) {
 }
 [IO.File]::WriteAllText($ini, $iniBefore)
 $why = "Home `"$deadHome`" is not available"
-$fellBack = WaitFor { $dead.Refresh(); $dead.HasExited -or [QoqdirHelp]::StatusText($dead.MainWindowHandle, 1).StartsWith($why) } 30000
+$fellBack = WaitFor { $dead.Refresh(); $dead.HasExited -or [KokodirHelp]::StatusText($dead.MainWindowHandle, 1).StartsWith($why) } 30000
 $userFolder = -not $dead.HasExited -and $dead.MainWindowTitle -eq (Split-Path $env:USERPROFILE -Leaf)
 CloseIt $dead
 Check ($deadUp -and $deadAnswers -and $loadingCounts -eq '' -and $fellBack -and $userFolder) `
   "with Home on a server that never answers, the window shows at once and answers, counting no items yet, then the user folder and why (shown: $([bool]$deadUp), answers: $deadAnswers, counts '$loadingCounts', why: $([bool]$fellBack), user folder: $userFolder)"
 
-# The notes (5.12, control 111): any window can change them, on this PC or another that runs Qoqdir from the same
+# The notes (5.12, control 111): any window can change them, on this PC or another that runs Kokodir from the same
 # folder. A window holds their file only while it has a change to save, so two windows open at once both have them
 # to write (the box without its ECO_READONLY option), and each shows what the other saved.
-[IO.File]::WriteAllText((Join-Path $dir 'qoqdir-notes.txt'), 'kept')
+[IO.File]::WriteAllText((Join-Path $dir 'kokodir-notes.txt'), 'kept')
 $p = StartOnPublic; $q = StartOnPublic
 $both = -not $p.HasExited -and -not $q.HasExited
 function Notes($w) {   # whether a window has the notes to write, to read or not at all, and what they say
-  if (-not $both -or [QoqdirHelp]::GetDlgItem($w.MainWindowHandle, 111) -eq [IntPtr]::Zero) { return @{ Has = 'none'; Text = '' } }
-  $readOnly = [QoqdirHelp]::Ask($w.MainWindowHandle, 111, 0x44E, 0) -band 0x800   # EM_GETOPTIONS, ECO_READONLY
-  @{ Has = if ($readOnly) { 'read' } else { 'write' }; Text = [QoqdirHelp]::ItemText($w.MainWindowHandle, 111) }
+  if (-not $both -or [KokodirHelp]::GetDlgItem($w.MainWindowHandle, 111) -eq [IntPtr]::Zero) { return @{ Has = 'none'; Text = '' } }
+  $readOnly = [KokodirHelp]::Ask($w.MainWindowHandle, 111, 0x44E, 0) -band 0x800   # EM_GETOPTIONS, ECO_READONLY
+  @{ Has = if ($readOnly) { 'read' } else { 'write' }; Text = [KokodirHelp]::ItemText($w.MainWindowHandle, 111) }
 }
 function ToFront($w) {   # the message a window gets as it comes to the front; nothing takes the focus
-  [void][QoqdirHelp]::PostMessage($w.MainWindowHandle, 6, [IntPtr]1, [IntPtr]::Zero)   # WM_ACTIVATE
+  [void][KokodirHelp]::PostMessage($w.MainWindowHandle, 6, [IntPtr]1, [IntPtr]::Zero)   # WM_ACTIVATE
 }
 $first = Notes $p; $second = Notes $q
 Check ($first.Has -eq 'write' -and $second.Has -eq 'write' -and $second.Text -eq 'kept') `
@@ -581,25 +581,25 @@ Check ($first.Has -eq 'write' -and $second.Has -eq 'write' -and $second.Text -eq
 # Changed in the first window, with the second brought to the front at once: the first saves two seconds after the
 # change, and the second shows it then.
 if ($both) {
-  [QoqdirHelp]::SetItemText($p.MainWindowHandle, 111, 'kept, and more')
-  [void][QoqdirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY: changed, as by typing
+  [KokodirHelp]::SetItemText($p.MainWindowHandle, 111, 'kept, and more')
+  [void][KokodirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY: changed, as by typing
   # The message alone must not make the window the active one. Read at once: later, anything on the PC may have made
   # it so (a click on it, another window closing). A window that was active already tells nothing.
-  $was = [QoqdirHelp]::Active($q.MainWindowHandle)
+  $was = [KokodirHelp]::Active($q.MainWindowHandle)
   ToFront $q
   Start-Sleep -Milliseconds 300
-  $stays = $was -or -not [QoqdirHelp]::Active($q.MainWindowHandle)
+  $stays = $was -or -not [KokodirHelp]::Active($q.MainWindowHandle)
 }
 $shown = WaitFor { (Notes $q).Text -eq 'kept, and more' } 6000
 Check $shown "a second window brought to the front before the first has saved shows the change once it is saved"
 Check ($both -and $stays) 'told so by that message alone, it does not make itself the active window'
 # Then changed in the second: saved there too, and the first shows it once it comes to the front.
 if ($both) {
-  [QoqdirHelp]::SetItemText($q.MainWindowHandle, 111, 'kept, and more from the second')
-  [void][QoqdirHelp]::Ask($q.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY
+  [KokodirHelp]::SetItemText($q.MainWindowHandle, 111, 'kept, and more from the second')
+  [void][KokodirHelp]::Ask($q.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY
 }
 $backSaved = WaitFor {   # not while the second holds the file to save it
-  try { [IO.File]::ReadAllText((Join-Path $dir 'qoqdir-notes.txt')) -eq 'kept, and more from the second' } catch { $false }
+  try { [IO.File]::ReadAllText((Join-Path $dir 'kokodir-notes.txt')) -eq 'kept, and more from the second' } catch { $false }
 } 6000
 if ($both) { ToFront $p }
 $backShown = WaitFor { (Notes $p).Text -eq 'kept, and more from the second' } 4000
@@ -607,14 +607,14 @@ Check ($backSaved -and $backShown) "the second window's change is saved too, and
 CloseIt $p; CloseIt $q
 # A notes file another editor saved as UTF-16: read as UTF-8 and saved back, its text would be lost. It is shown to
 # read only, and a change made all the same (by a message: nothing is typed) is not written.
-$notesFile = Join-Path $dir 'qoqdir-notes.txt'
+$notesFile = Join-Path $dir 'kokodir-notes.txt'
 $odd = [byte[]]([Text.Encoding]::Unicode.GetPreamble() + [Text.Encoding]::Unicode.GetBytes('milk'))
 [IO.File]::WriteAllBytes($notesFile, $odd)
 $p = StartOnPublic
-$reads = -not $p.HasExited -and ([QoqdirHelp]::Ask($p.MainWindowHandle, 111, 0x44E, 0) -band 0x800)   # EM_GETOPTIONS, ECO_READONLY
+$reads = -not $p.HasExited -and ([KokodirHelp]::Ask($p.MainWindowHandle, 111, 0x44E, 0) -band 0x800)   # EM_GETOPTIONS, ECO_READONLY
 if (-not $p.HasExited) {
-  [QoqdirHelp]::SetItemText($p.MainWindowHandle, 111, 'changed')
-  [void][QoqdirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY
+  [KokodirHelp]::SetItemText($p.MainWindowHandle, 111, 'changed')
+  [void][KokodirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY
 }
 CloseIt $p
 $after = [IO.File]::ReadAllBytes($notesFile)
@@ -626,8 +626,8 @@ Check ($reads -and [Convert]::ToBase64String($after) -eq [Convert]::ToBase64Stri
 $p = StartOnPublic
 $closed = $false
 if (-not $p.HasExited) {
-  [QoqdirHelp]::SetItemText($p.MainWindowHandle, 111, 'typed just now')
-  [void][QoqdirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY: changed, as by typing
+  [KokodirHelp]::SetItemText($p.MainWindowHandle, 111, 'typed just now')
+  [void][KokodirHelp]::Ask($p.MainWindowHandle, 111, 0xB9, 1)   # EM_SETMODIFY: changed, as by typing
   [void]$p.CloseMainWindow()
   $closed = $p.WaitForExit(1500)   # gone before their save two seconds on: the close saved them, or nothing did
 }
@@ -639,10 +639,10 @@ Check ($closed -and $saved -eq 'typed just now') `
 [IO.File]::WriteAllText($notesFile, "milk`ftea`fjuice")
 Set-Content -Path $ini -Value "[Window]`r`nNotesPage=2"
 $p = StartOnPublic
-$second = if ($p.HasExited) { '' } else { [QoqdirHelp]::ItemText($p.MainWindowHandle, 111) }
+$second = if ($p.HasExited) { '' } else { [KokodirHelp]::ItemText($p.MainWindowHandle, 111) }
 CloseIt $p
 Check ($second -eq 'tea' -and (Select-String -Path $ini -Pattern '^NotesPage=2$' -Quiet)) `
-  "with NotesPage=2 in qoqdir.ini it starts on the second note, and keeps that as it closes (shown: '$second')"
+  "with NotesPage=2 in kokodir.ini it starts on the second note, and keeps that as it closes (shown: '$second')"
 
 # The command typed just before its window closed (begun first, below): the process ended by itself once Windows gave
 # up on that server.
@@ -662,14 +662,14 @@ $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $p = StartQuiet (Join-Path $ro (Split-Path $Exe -Leaf)) '--tab=C:\Users\Public'
 [void](WaitFor { $p.Refresh(); $p.HasExited -or $p.MainWindowTitle -eq 'Public' -or (Box $p) } 5000)
 Start-Sleep -Milliseconds 500   # time for an error box, if one were to follow the start
-$p.Refresh(); $title = $p.MainWindowTitle; $box = [QoqdirHelp]::Dialog([uint32]$p.Id)
+$p.Refresh(); $title = $p.MainWindowTitle; $box = [KokodirHelp]::Dialog([uint32]$p.Id)
 CloseIt $p
 $written = @(Get-ChildItem -LiteralPath $ro -Force | Where-Object { $_.Name -ne (Split-Path $Exe -Leaf) }).Count
 [void](icacls $ro /remove:d "*$sid")
 Check ($title -eq 'Public' -and $box -eq [IntPtr]::Zero -and $p.ExitCode -eq 0 -and $written -eq 0) `
   "from a folder it can't write to, it runs and closes with no error box and writes nothing there ('$title', exit code $($p.ExitCode), files written: $written)"
 
-$crashLog = Join-Path $temp 'qoqdir-crash.log'
+$crashLog = Join-Path $temp 'kokodir-crash.log'
 $crashed = if (Test-Path $crashLog) { (Get-Content -LiteralPath $crashLog -TotalCount 1) } else { '' }
 Check (-not $crashed) "no copy logged a crash or a hang$(if ($crashed) { ": $crashed" })"
 # A crash's whole log is shown, and the copies' folder kept for a look (the next run clears it first).

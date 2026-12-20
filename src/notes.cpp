@@ -19,7 +19,7 @@ bool App::takeNotes() {
     return notesFile_ != INVALID_HANDLE_VALUE;
 }
 
-// The file is held from a change's start until it is saved, so no other window, on this PC or another that runs Qoqdir
+// The file is held from a change's start until it is saved, so no other window, on this PC or another that runs Kokodir
 // from the same folder, writes it meanwhile (5.12). Taken only while it holds what this window last read or saved:
 // another window may have saved there since, and this change would be made to notes that are no more. Null once it is
 // held, else why it can't be.

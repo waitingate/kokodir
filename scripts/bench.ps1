@@ -1,16 +1,16 @@
-# Times a Qoqdir build against another one on this PC: how long a start takes until a folder of 3,000 and one of
+# Times a Kokodir build against another one on this PC: how long a start takes until a folder of 3,000 and one of
 # 30,000 items is shown, the CPU time, memory and GDI/USER handles the window then holds, and on the 30,000 a resize
 # with its repaint, a repaint of the whole window, a page scrolled in the list, a step of the mouse wheel there and a
 # Page Down (which Windows shows in steps when list boxes scroll smoothly, as they do by default); then a start on the
 # 30,000 in icons, with the same timings (5.4; "n/a" for a build without icons). Each window starts quietly
-# (SW_SHOWNOACTIVATE), behind whatever has the focus, from its own copy and settings in %TEMP%\qoqdir-bench. The two
+# (SW_SHOWNOACTIVATE), behind whatever has the focus, from its own copy and settings in %TEMP%\kokodir-bench. The two
 # take turns, round by round, so a busy moment hits both, and go first in turn: an exe timed against a copy of itself
 # painted and scrolled 5 to 11% slower when it always went first. The table gives medians. A round whose window was
 # minimized meanwhile is not counted (a minimized window paints nothing). Busy programs make every time longer: compare
 # only numbers taken in one run.
-#     powershell -File scripts\bench.ps1                     build\qoqdir.exe against the newest release zip
-#     powershell -File scripts\bench.ps1 -Against D:\old\qoqdir.exe -Rounds 15
-param([string]$Exe = 'build\qoqdir.exe', [string]$Against = '', [int]$Rounds = 9)
+#     powershell -File scripts\bench.ps1                     build\kokodir.exe against the newest release zip
+#     powershell -File scripts\bench.ps1 -Against D:\old\kokodir.exe -Rounds 15
+param([string]$Exe = 'build\kokodir.exe', [string]$Against = '', [int]$Rounds = 9)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)   # the repository
 
@@ -79,33 +79,33 @@ public static class Bench {
 }
 '@
 
-$root = Join-Path $env:TEMP 'qoqdir-bench'
+$root = Join-Path $env:TEMP 'kokodir-bench'
 New-Item -ItemType Directory -Force $root | Out-Null
 
 # The two programs, each copied to a folder of its own: its settings file and crash log stay there.
 function Copied([string]$label, [string]$from) {
     $dir = Join-Path $root $label
     New-Item -ItemType Directory -Force (Join-Path $dir 'temp') | Out-Null
-    $exe = Join-Path $dir 'qoqdir.exe'
+    $exe = Join-Path $dir 'kokodir.exe'
     if ($from.EndsWith('.zip')) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue   # an earlier run's, never timed in its place
         $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $from).Path)
-        try { $zip.Entries | Where-Object Name -eq 'qoqdir.exe' | ForEach-Object { [IO.Compression.ZipFileExtensions]::ExtractToFile($_, $exe, $true) } }
+        try { $zip.Entries | Where-Object Name -eq 'kokodir.exe' | ForEach-Object { [IO.Compression.ZipFileExtensions]::ExtractToFile($_, $exe, $true) } }
         finally { $zip.Dispose() }
-        if (-not (Test-Path -LiteralPath $exe)) { throw "No qoqdir.exe in $from." }
+        if (-not (Test-Path -LiteralPath $exe)) { throw "No kokodir.exe in $from." }
     } else {
         Copy-Item -LiteralPath $from $exe -Force
     }
     $exe
 }
 if (-not $Against) {
-    $Against = Get-ChildItem release -Filter 'qoqdir-*.zip' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^qoqdir-(\d+\.\d+\.\d+)\.zip$' } |
-        Sort-Object { [version]($_.Name -replace '^qoqdir-|\.zip$') } | Select-Object -Last 1 -ExpandProperty FullName
+    $Against = Get-ChildItem release -Filter 'kokodir-*.zip' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^kokodir-(\d+\.\d+\.\d+)\.zip$' } |
+        Sort-Object { [version]($_.Name -replace '^kokodir-|\.zip$') } | Select-Object -Last 1 -ExpandProperty FullName
     if (-not $Against) { throw 'No release zip in release\: name another build with -Against.' }
 }
-$otherLabel = if ($Against -match 'qoqdir-(\d+\.\d+\.\d+)\.zip$') { "v$($Matches[1])" } else { 'other' }
+$otherLabel = if ($Against -match 'kokodir-(\d+\.\d+\.\d+)\.zip$') { "v$($Matches[1])" } else { 'other' }
 $programs = [ordered]@{ 'this build' = (Copied 'this-build' $Exe); $otherLabel = (Copied 'other' $Against) }
 
 # The folders: plain files of a dozen types (each its own icon and type name) and some subfolders. Made once, kept.
@@ -135,7 +135,7 @@ $tempWas = $env:TEMP, $env:TMP   # put back at the end: run with & rather than -
 function Run([string]$exe, [string]$folder, [int]$items, [bool]$paint, [bool]$icons) {
     $env:TEMP = Join-Path (Split-Path $exe) 'temp'; $env:TMP = $env:TEMP
     $view = if ($icons) { '1' } else { '0' }   # in its settings (5.11)
-    [void][Bench]::WritePrivateProfileString('Window', 'IconView', $view, (Join-Path (Split-Path $exe) 'qoqdir.ini'))
+    [void][Bench]::WritePrivateProfileString('Window', 'IconView', $view, (Join-Path (Split-Path $exe) 'kokodir.ini'))
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $id = [Bench]::Start("`"$exe`" --tab=`"$folder`"", (Split-Path $exe))
     if (-not $id) { throw "can't start $exe" }

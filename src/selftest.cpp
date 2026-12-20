@@ -1,5 +1,5 @@
-// "qoqdir-test.exe --selftest": a scripted run of the real app. Keys go straight to App::onKey, never to
-// other windows. Only qoqdir-test.exe links this file in; users get qoqdir.exe without it.
+// "kokodir-test.exe --selftest": a scripted run of the real app. Keys go straight to App::onKey, never to
+// other windows. Only kokodir-test.exe links this file in; users get kokodir.exe without it.
 
 #include "app.h"
 #include "parts.h"
@@ -48,8 +48,8 @@ struct App::SelfTest {
 
 namespace {
 
-constexpr wchar_t kProbe[] = L"qoqdir-probe.exe";   // this exe under another name is what a step starts (launchProbe)
-constexpr wchar_t kSpacedProbe[] = L"qoqdir probe.exe";   // the same, for a program name with a blank in it
+constexpr wchar_t kProbe[] = L"kokodir-probe.exe";   // this exe under another name is what a step starts (launchProbe)
+constexpr wchar_t kSpacedProbe[] = L"kokodir probe.exe";   // the same, for a program name with a blank in it
 
 // A drag of one kind of data whose source, broken or hostile, hands it over in memory but says it is another kind of
 // medium (TYMED_NULL), which nothing reads: the memory stays its own.
@@ -467,7 +467,7 @@ bool App::launchProbe() {
         SetErrorMode(SEM_NOGPFAULTERRORBOX);   // never Windows' own error window, whatever is logged
         WNDCLASSW c{};
         c.lpfnWndProc = faultingProc;
-        c.lpszClassName = L"QoqdirProbe";
+        c.lpszClassName = L"KokodirProbe";
         RegisterClassW(&c);
         PostMessageW(CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr),
                      WM_APP, 0, 0);
@@ -805,9 +805,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a start that took 6 s before its window leaves no line in the crash log: the window is judged from its "
         L"message loop on (4.10)",
         nullptr, [=, this] {
-            return GetTickCount64() - selfTest_->startTick >= 2500 && !exists(path(L"qoqdir-crash.log"));
+            return GetTickCount64() - selfTest_->startTick >= 2500 && !exists(path(L"kokodir-crash.log"));
         });
-    add(L"the folder Qoqdir was started from is not kept open (its working folder is the system folder)", nullptr,
+    add(L"the folder Kokodir was started from is not kept open (its working folder is the system folder)", nullptr,
         [=, this] {
             wchar_t cwd[MAX_PATH] = {}, sys[MAX_PATH] = {};
             GetCurrentDirectoryW(MAX_PATH, cwd);
@@ -2291,15 +2291,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return at(path(L"sub")); });
     add(L"\"Reset Home to user folder\" makes the user folder Home again, and says so", [=, this] { setHome(L""); },
         [=, this] { return samePath(home(), user) && statusMessage() == L"Home is your user folder again"; });
-    // qoqdir.ini is made UTF-16 before Home is written to it, its keys kept: in the code page, a folder name with
+    // kokodir.ini is made UTF-16 before Home is written to it, its keys kept: in the code page, a folder name with
     // letters outside it would come back as question marks (5.11). Files of the test's own: a self-test has none.
     auto iniWrong = std::make_shared<std::wstring>();
     add(L"an ini file saved as UTF-8 is made UTF-16 with its keys kept, and then keeps a Home in any script; one "
         L"already UTF-16 is left as it is, a missing one starts empty, and one there that can't be read is never "
         L"replaced (5.11)",
         [=, this] {
-            const std::wstring ini = path(L"qoqdir-a.ini"), none = path(L"qoqdir-b.ini"), held = path(L"qoqdir-c.ini"),
-                               denied = path(L"qoqdir-d.ini");
+            const std::wstring ini = path(L"kokodir-a.ini"), none = path(L"kokodir-b.ini"),
+                               held = path(L"kokodir-c.ini"), denied = path(L"kokodir-d.ini");
             const std::wstring farHome = L"D:\\\u8CC7\u6599";   // letters outside most code pages
             std::wstring& wrong = *iniWrong;
             wrong.clear();
@@ -2341,7 +2341,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = *iniWrong;
-            return iniWrong->empty() && idle() && !listed(L"qoqdir-a.ini") && !listed(L"qoqdir-d.ini");
+            return iniWrong->empty() && idle() && !listed(L"kokodir-a.ini") && !listed(L"kokodir-d.ini");
         });
     add(L"a chosen Home that can't be read as the window starts gives way to the user folder, which says why",
         [=, this] {
@@ -2401,7 +2401,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     removeNewFolders(L"(cancel that rename and remove both folders)");
     // The empty space's menu is Windows': its New > Folder makes a folder but starts no rename outside Explorer. It is
-    // Qoqdir's own New folder instead, called here as the menu calls it.
+    // Kokodir's own New folder instead, called here as the menu calls it.
     add(L"New > Folder on the empty space's menu makes \"New folder\" and starts renaming it, as Ctrl+Shift+N (5.8)",
         [=, this] {
             SetFocus(list_.hwnd());
@@ -3485,27 +3485,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // folder, and opens. Taken at once, it would be a command's, and a program of that name would run (5.3).
     add(L"(a second tab, on sub, with a folder in it that no program is named as)",
         [=, this] {
-            CreateDirectoryW(path(L"sub\\qoqheld").c_str(), nullptr);
-            CreateDirectoryW(path(L"sub\\qoqheld\\inner").c_str(), nullptr);
+            CreateDirectoryW(path(L"sub\\kokoheld").c_str(), nullptr);
+            CreateDirectoryW(path(L"sub\\kokoheld\\inner").c_str(), nullptr);
             newTab(path(L"sub"), false);
         },
-        [=, this] { return idle() && tabs_.size() == 2 && exists(path(L"sub\\qoqheld\\inner")); });
+        [=, this] { return idle() && tabs_.size() == 2 && exists(path(L"sub\\kokoheld\\inner")); });
     add(L"a subfolder's name typed while a tab switch reads the tab's folder opens that subfolder once it is read (5.3)",
         [=, this] {
             switchTab(1);
-            goTo(L"qoqheld");   // before the tab's folder can have loaded
+            goTo(L"kokoheld");   // before the tab's folder can have loaded
         },
-        [=, this] { return at(path(L"sub\\qoqheld")); });
+        [=, this] { return at(path(L"sub\\kokoheld")); });
     // Esc puts the path back: what was typed is asked for no more. Nor is it once the user went on elsewhere: taken up
     // then, it would take the focus from there (5.3).
     add(L"...but not after Esc in the address bar while the folder is read (5.3)",
         [=, this] {
             switchTab(0);
-            switchTab(1);   // its folder, sub\qoqheld, read again
+            switchTab(1);   // its folder, sub\kokoheld, read again
             goTo(L"inner");
             selfTestKey(VK_ESCAPE);
         },
-        [=, this] { return GetTickCount64() - selfTest_->startTick >= 500 && at(path(L"sub\\qoqheld")); });
+        [=, this] { return GetTickCount64() - selfTest_->startTick >= 500 && at(path(L"sub\\kokoheld")); });
     add(L"...nor once the focus went on to another box while the folder is read (5.3)",
         [=, this] {
             switchTab(0);
@@ -3513,7 +3513,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             goTo(L"inner");
             SetFocus(notes_ ? notes_ : filter_);   // as a click into the notes
         },
-        [=, this] { return GetTickCount64() - selfTest_->startTick >= 500 && at(path(L"sub\\qoqheld")); });
+        [=, this] { return GetTickCount64() - selfTest_->startTick >= 500 && at(path(L"sub\\kokoheld")); });
     // Ctrl+` then opens the terminal in the tab's folder, not in the home folder: the list shows none yet (5.3).
     auto terminalAt = std::make_shared<std::wstring>();
     add(L"Ctrl+` while a tab switch reads the tab's folder opens the terminal in that folder (5.3)",
@@ -3522,7 +3522,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             switchTab(1);
             *terminalAt = terminalFolder();
         },
-        [=, this] { return at(path(L"sub\\qoqheld")) && samePath(*terminalAt, path(L"sub\\qoqheld")); });
+        [=, this] { return at(path(L"sub\\kokoheld")) && samePath(*terminalAt, path(L"sub\\kokoheld")); });
     add(L"(close that tab, and remove its folder)",
         [=, this] {
             closeTab(active_);
@@ -3530,9 +3530,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             if (!oneTabHome()) return false;   // once the folder shown has its own watch, and none is on that one
-            RemoveDirectoryW(path(L"sub\\qoqheld\\inner").c_str());
-            RemoveDirectoryW(path(L"sub\\qoqheld").c_str());
-            return !exists(path(L"sub\\qoqheld"));
+            RemoveDirectoryW(path(L"sub\\kokoheld\\inner").c_str());
+            RemoveDirectoryW(path(L"sub\\kokoheld").c_str());
+            return !exists(path(L"sub\\kokoheld"));
         });
     // A box opened while a typed path is out is on a row of the folder still shown. A failure that puts back the filter
     // the move cleared moves the rows, which would close the box keeping the name typed so far: the failure closed it,
@@ -3612,7 +3612,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             CreateDirectoryW(path(L"node gone").c_str(), nullptr);
             t0 = timerStart();
-            *nodeDeleted = nodeVerb(L"delete", path(L"node gone"), false);   // Qoqdir's to do, not Windows' command
+            *nodeDeleted = nodeVerb(L"delete", path(L"node gone"), false);   // Kokodir's to do, not Windows' command
             keyMs = timedMs(t0);
             selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
         },
@@ -3845,7 +3845,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return at(dir) && statusHas(L"no such folder") && beeps_ == *beepsBefore + 1; });
     add(L"a command that does not exist says Can't find",
-        [=, this] { goTo(L"no-such-program-qoqdir"); },
+        [=, this] { goTo(L"no-such-program-kokodir"); },
         [=, this] {
             DWORD from = 0, to = 0;   // the text stays selected, so it can be corrected (5.3)
             SendMessageW(address_, EM_GETSEL, WPARAM(&from), LPARAM(&to));
@@ -3864,7 +3864,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             pathKept->resize(GetEnvironmentVariableW(L"PATH", pathKept->data(), DWORD(pathKept->size())));
             SetEnvironmentVariableW(L"PATH", (L"\\\\192.0.2.15\\share;" + *pathKept).c_str());
             t0 = timerStart();
-            goTo(L"no-such-program-qoqdir");
+            goTo(L"no-such-program-kokodir");
             keyMs = timedMs(t0);
             *answeredAtOnce = !statusMessage().empty();
             selfTest_->note = L"the key press took " + std::to_wstring(int(keyMs)) + L" ms";
@@ -3880,7 +3880,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             SetEnvironmentVariableW(L"PATH", pathKept->c_str());   // the PATH as it was
             setMessage(L"");
-            goTo(L"no-such-program-qoqdir");
+            goTo(L"no-such-program-kokodir");
             SetFocus(list_.hwnd());
         },
         [=, this] { return commandsDone_ == commands_ && statusHas(L"Can't find") && GetFocus() == list_.hwnd(); });
@@ -3901,10 +3901,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     auto resolved = std::make_shared<std::pair<bool, bool>>();   // {a name not on PATH is refused, "cmd" resolves}
     add(L"a program name on neither the PATH nor App Paths is refused, not run from the folder shown",
         [=, this] {
-            writeFile(path(L"qoqnotonpath.exe"));   // a decoy in the folder: commandProgram must ignore it
-            std::optional<std::wstring> decoy = commandProgram(L"qoqnotonpath");
+            writeFile(path(L"kokonotonpath.exe"));   // a decoy in the folder: commandProgram must ignore it
+            std::optional<std::wstring> decoy = commandProgram(L"kokonotonpath");
             std::optional<std::wstring> onPath = commandProgram(L"cmd");
-            DeleteFileW(path(L"qoqnotonpath.exe").c_str());
+            DeleteFileW(path(L"kokonotonpath.exe").c_str());
             resolved->first = !decoy;
             resolved->second = onPath && onPath->size() >= 7 && onPath->find(L'\\') != std::wstring::npos &&
                                _wcsicmp(onPath->substr(onPath->size() - 7).c_str(), L"cmd.exe") == 0;
@@ -3917,27 +3917,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             CreateDirectoryW(path(L"pathA").c_str(), nullptr);
             CreateDirectoryW(path(L"pathB").c_str(), nullptr);
-            writeFile(path(L"pathA\\qoqprobe.cmd"));
-            writeFile(path(L"pathB\\qoqprobe.exe"));
+            writeFile(path(L"pathA\\kokoprobe.cmd"));
+            writeFile(path(L"pathB\\kokoprobe.exe"));
             // For this one call only: the process's own PATH, so nothing else on the PC sees it.
             std::wstring saved(32767, L'\0');
             saved.resize(GetEnvironmentVariableW(L"PATH", saved.data(), DWORD(saved.size())));
             SetEnvironmentVariableW(L"PATH", (path(L"pathA") + L";" + path(L"pathB")).c_str());
-            *firstOnPath = commandProgram(L"qoqprobe").value_or(L"(none)");
+            *firstOnPath = commandProgram(L"kokoprobe").value_or(L"(none)");
             SetEnvironmentVariableW(L"PATH", saved.c_str());
             deleteTree(path(L"pathA"));
             deleteTree(path(L"pathB"));
             selfTest_->note = *firstOnPath;
         },
-        [=, this] { return samePath(*firstOnPath, path(L"pathA\\qoqprobe.cmd")); });
+        [=, this] { return samePath(*firstOnPath, path(L"pathA\\kokoprobe.cmd")); });
     add(L"a web address that ends as a program's name does (www.example.com) is handed to Windows as one; a name that "
         L"only starts as Windows' other guesses do (homework.bat, ftpsync.exe, wwwroot) is none (5.3)",
         nullptr, [=, this] {
-            selfTest_->note = commandProgram(L"WWW.qoqdir-test.com").value_or(L"(none)");
-            for (const wchar_t* name : {L"qoqdir-test.com", L"homeqoqdir-test.bat", L"homeqoqdir-test",
-                                        L"ftpqoqdir-test.exe", L"wwwqoqdir-test"})
+            selfTest_->note = commandProgram(L"WWW.kokodir-test.com").value_or(L"(none)");
+            for (const wchar_t* name : {L"kokodir-test.com", L"homekokodir-test.bat", L"homekokodir-test",
+                                        L"ftpkokodir-test.exe", L"wwwkokodir-test"})
                 selfTest_->note += L" | " + commandProgram(name).value_or(L"(none)");
-            return selfTest_->note == L"http://WWW.qoqdir-test.com | (none) | (none) | (none) | (none) | (none)";
+            return selfTest_->note == L"http://WWW.kokodir-test.com | (none) | (none) | (none) | (none) | (none)";
         });
     // An empty PATHEXT, or blanks round its entries, is no reason to take a program's name for a document's: "cmd.exe"
     // would then be run from the folder shown (5.3).
@@ -3960,8 +3960,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // Windows sees no extension there ("Mr. Smith"), and would run a "Mr. Smith.exe" in the folder shown.
     add(L"a name with a blank after its period is a program's, not a document's, as Windows reads it (5.3)", nullptr,
         [=, this] {
-            selfTest_->note = commandProgram(L"qoq. notonpath").value_or(L"(none)");
-            return !commandProgram(L"qoq. notonpath");
+            selfTest_->note = commandProgram(L"koko. notonpath").value_or(L"(none)");
+            return !commandProgram(L"koko. notonpath");
         });
 
     add(L"(open This PC)", [=, this] { open(L"", Nav::New); }, [=, this] { return at(L""); });
@@ -4069,8 +4069,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"typing ..\\ goes up", [=, this] { goTo(L"..\\"); }, [=, this] { return at(dir); });
     add(L"typing .\\sub opens it here (not in Explorer)", [=, this] { goTo(L".\\sub"); },
         [=, this] { return at(path(L"sub")); });
-    // A path from the root without a drive ("\Users\...\qoqdir-selftest", as a script or another program can give one):
-    // on the folder's own drive or share, as Explorer takes it (5.3).
+    // A path from the root without a drive ("\Users\...\kokodir-selftest", as a script or another program can give
+    // one): on the folder's own drive or share, as Explorer takes it (5.3).
     add(L"typing a path that starts at the root, without a drive, opens it on the folder's own drive",
         [=, this] {
             std::wstring root = dir;
@@ -4850,7 +4850,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     add(L"Paste on empty space is offered for items without a file path, as copied from a zip or a phone",
         pcOnClipboard, [=, this] { pcOnClipboard(); return canPaste(); });
-    add(L"a tab made on a file, as qoqdir <file> makes one, shows the file's folder with the file selected",
+    add(L"a tab made on a file, as kokodir <file> makes one, shows the file's folder with the file selected",
         [=, this] { newTab(path(L"file1.txt"), true); },
         [=, this] {
             return tabs_.size() == 2 && at(dir) && list_.selectedNames() == std::vector<std::wstring>{L"file1.txt"} &&
@@ -5258,7 +5258,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (tabs_.size() > 1) closeTab(int(tabs_.size()) - 1);
         },
         [=, this] { return at(dir) && tabs_.size() == 1; });
-    // Windows shows its Open in new tab only in Explorer's own window: a folder's menu has Qoqdir's, as Ctrl+Enter
+    // Windows shows its Open in new tab only in Explorer's own window: a folder's menu has Kokodir's, as Ctrl+Enter
     // (5.7). A file's menu has none.
     add(L"a folder's menu has Open in new tab, which opens it in a background tab; a file's has none (5.7)",
         [=, this] {
@@ -5370,7 +5370,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(tree_.hwnd(), WM_KEYDOWN, VK_DOWN, 0);   // to "sub", as the user would
         },
         [=, this] { return at(path(L"sub")); });
-    // A shortcut may say "folder" and lead to a file: one Qoqdir wrote for a tab that was a file, a stale one, one put
+    // A shortcut may say "folder" and lead to a file: one Kokodir wrote for a tab that was a file, a stale one, one put
     // there. Moved onto with the keyboard it opens as a folder or not at all, never through Windows (5.6).
     auto nodesBefore = std::make_shared<std::wstring>();
     auto keyedOrigin = std::make_shared<std::wstring>(L"-");
@@ -5845,7 +5845,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     backHome(L"(back to the test folder)");
 
-    // A DLL Windows loads by name, for Qoqdir or a shell extension in it, comes from System32 only: one planted beside
+    // A DLL Windows loads by name, for Kokodir or a shell extension in it, comes from System32 only: one planted beside
     // the exe (in Downloads, say) is never loaded (3, main.cpp).
     auto plantedLoaded = std::make_shared<bool>(true);
     add(L"a DLL loaded by name is never taken from beside the exe (3)",
@@ -5853,9 +5853,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             wchar_t exe[MAX_PATH], sys[MAX_PATH];
             GetModuleFileNameW(nullptr, exe, MAX_PATH);
             GetSystemDirectoryW(sys, MAX_PATH);
-            const std::wstring planted = joinPath(parentPath(exe), L"qoqdir-planted.dll");
+            const std::wstring planted = joinPath(parentPath(exe), L"kokodir-planted.dll");
             bool made = CopyFileW(joinPath(sys, L"version.dll").c_str(), planted.c_str(), FALSE);
-            HMODULE loaded = LoadLibraryW(L"qoqdir-planted.dll");
+            HMODULE loaded = LoadLibraryW(L"kokodir-planted.dll");
             *plantedLoaded = !made || loaded != nullptr;   // none planted proves nothing: that fails too
             if (loaded) FreeLibrary(loaded);
             DeleteFileW(planted.c_str());
@@ -6053,7 +6053,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"(remove the set it saved)", [=, this] { deleteTree(path(L"Bookmarks\\Tabs")); },
         [=, this] { return !exists(path(L"Bookmarks\\Tabs")) && bookmarkNodes() == L"one,two,sub"; });
-    // The Tabs folder is asked too, where the shortcuts are written: Qoqdir run from a share that went away (4.1).
+    // The Tabs folder is asked too, where the shortcuts are written: Kokodir run from a share that went away (4.1).
     add(L"Yes at a close asks the Tabs folder's server too, and keeps the window when it is late (4.1, 5.7)",
         [=, this] {
             t0 = nowMs();
@@ -6171,7 +6171,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             }
         },
         [=, this] { return otherWindow->saved == 1 && exists(path(L"tabsrace\\1 sub.lnk")); });
-    // The lock is the Tabs folder's own: a save to another one (another copy of Qoqdir, with Bookmarks of its own)
+    // The lock is the Tabs folder's own: a save to another one (another copy of Kokodir, with Bookmarks of its own)
     // doesn't wait for it (5.7).
     add(L"a save to another Tabs folder doesn't wait for this one's lock (5.7)",
         [=, this] {
@@ -7050,7 +7050,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     firstTab();
     add(L"a tab made on a file goes where a move that overtook its read goes, not to the file's folder (4.2)",
         [=, this] {
-            tabs_[1].path = path(L"file1.txt");   // as qoqdir with a file makes it
+            tabs_[1].path = path(L"file1.txt");   // as kokodir with a file makes it
             overtake(L"big");
             Listing found;
             found.path = dir;   // what its read brings back: the file's folder
@@ -7211,7 +7211,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return *heldKeys && listFolder(path(L"big"), true).items.size() == *bigBefore; });
     // 5.8: Open in new window starts this exe on the folder, a title bar down and right of this window. A start would
     // show a window, which the self-test never does: it checks what would be started.
-    add(L"Open in new window starts Qoqdir on the folder, a title bar down and right of this window (5.8)", nullptr,
+    add(L"Open in new window starts Kokodir on the folder, a title bar down and right of this window (5.8)", nullptr,
         [=, this] {
             NewWindow w = newWindow(dir);
             std::vector<std::wstring> args = commandLineWords(w.commandLine);
@@ -7262,7 +7262,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTestKey(VK_RETURN);
         },
         [=, this] { return fileText(said).starts_with(toUtf8(dir) + "\n"); }, 20000);
-    // Windows' menu starts a program in the working folder it is told, else in Qoqdir's own, System32 (main): told the
+    // Windows' menu starts a program in the working folder it is told, else in Kokodir's own, System32 (main): told the
     // items' folder, the program works there, as one Enter starts does and as in Explorer (5.8).
     add(L"Open on a program's menu starts it in its own folder too, as Enter does (5.8)",
         [=, this] {
@@ -7464,44 +7464,44 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a program cmd would start, put in the folder shown, is found there by its bare name, and a name that is no "
         L"file there, or another kind of file, by its bare name or its whole one, nor a script given whole (5.12)",
         [=, this] {
-            writeFile(path(L"qoqdir-planted.bat"), "@rem");
-            writeFile(path(L"qoqdir-text.txt"), "");
-            writeFile(path(L"qoqdir-script.js"), "");   // node's to read: node qoqdir-script.js
+            writeFile(path(L"kokodir-planted.bat"), "@rem");
+            writeFile(path(L"kokodir-text.txt"), "");
+            writeFile(path(L"kokodir-script.js"), "");   // node's to read: node kokodir-script.js
             // Looked at as cmd would, which this PC may have told to take none from there: not for this step.
             const wchar_t* name = L"NoDefaultCurrentDirectoryInExePath";
             wchar_t was[64];
             DWORD had = GetEnvironmentVariableW(name, was, DWORD(std::size(was)));
             SetEnvironmentVariableW(name, nullptr);
-            *taken = std::wstring(takenFromFolder(dir, L"qoqdir-planted") ? L"" : L"missed; ") +
-                     (takenFromFolder(dir, L"qoqdir-nothing") ? L"one that isn't there; " : L"") +
-                     (takenFromFolder(dir, L"qoqdir-text") ? L"a text file; " : L"") +
-                     (takenFromFolder(dir, L"qoqdir-text.txt") ? L"a text file by its whole name; " : L"") +
-                     (takenFromFolder(dir, L"qoqdir-script.js") ? L"a script by its whole name" : L"");
+            *taken = std::wstring(takenFromFolder(dir, L"kokodir-planted") ? L"" : L"missed; ") +
+                     (takenFromFolder(dir, L"kokodir-nothing") ? L"one that isn't there; " : L"") +
+                     (takenFromFolder(dir, L"kokodir-text") ? L"a text file; " : L"") +
+                     (takenFromFolder(dir, L"kokodir-text.txt") ? L"a text file by its whole name; " : L"") +
+                     (takenFromFolder(dir, L"kokodir-script.js") ? L"a script by its whole name" : L"");
             SetEnvironmentVariableW(name, had && had < std::size(was) ? was : nullptr);
-            DeleteFileW(path(L"qoqdir-planted.bat").c_str());
-            DeleteFileW(path(L"qoqdir-text.txt").c_str());
-            DeleteFileW(path(L"qoqdir-script.js").c_str());
+            DeleteFileW(path(L"kokodir-planted.bat").c_str());
+            DeleteFileW(path(L"kokodir-text.txt").c_str());
+            DeleteFileW(path(L"kokodir-script.js").c_str());
         },
         [=, this] {
             selfTest_->note = *taken;
-            return taken->empty() && idle() && !listed(L"qoqdir-planted.bat") && !listed(L"qoqdir-text.txt") &&
-                   !listed(L"qoqdir-script.js");
+            return taken->empty() && idle() && !listed(L"kokodir-planted.bat") && !listed(L"kokodir-text.txt") &&
+                   !listed(L"kokodir-script.js");
         });
     // A program found that Windows doesn't start (a file it can't run, a no to its question) is told with Windows'
     // reason, not as one that can't be found (5.3).
     auto badStart = std::make_shared<std::wstring>();
     add(L"a program found that Windows can't start is told with Windows' reason, not as not found (5.3)",
         [=, this] {
-            writeFile(path(L"qoqdir-bad.exe"), "not a program");
+            writeFile(path(L"kokodir-bad.exe"), "not a program");
             Started s;
-            Ran ran = runCommand(wnd_, path(L"qoqdir-bad.exe"), dir, &s);
+            Ran ran = runCommand(wnd_, path(L"kokodir-bad.exe"), dir, &s);
             *badStart = ran == Ran::failed && !s.program.empty() ? L"" : L"not told as failed";
             if (s.process) CloseHandle(s.process);
-            DeleteFileW(path(L"qoqdir-bad.exe").c_str());
+            DeleteFileW(path(L"kokodir-bad.exe").c_str());
         },
         [=, this] {
             selfTest_->note = *badStart;
-            return badStart->empty() && idle() && !listed(L"qoqdir-bad.exe");
+            return badStart->empty() && idle() && !listed(L"kokodir-bad.exe");
         });
     add(L"a path through a symbolic link counts as on the network, through a junction and in the link's own folder as "
         L"on this PC (4.1)",
@@ -7714,11 +7714,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
         },
         [=] { return commandProgram(probe).has_value(); });
-    // Programs kept with Qoqdir: a qoqdir-tools folder next to the exe, the test's beside its folder, looked in last
+    // Programs kept with Kokodir: a kokodir-tools folder next to the exe, the test's beside its folder, looked in last
     // (5.3): one there adds a program the PC doesn't have, and never stands in for one it has. The probe there, under
     // its own name, loses to the one on the PATH; with the test folder off the PATH, it is the one that runs.
     const std::wstring tools = dir + L"-tools", kept = tools + L"\\" + kProbe;
-    add(L"a program in the qoqdir-tools folder next to the exe is not taken for one of that name on the PATH, which "
+    add(L"a program in the kokodir-tools folder next to the exe is not taken for one of that name on the PATH, which "
         L"runs (5.3)",
         [=, this] {
             CreateDirectoryW(tools.c_str(), nullptr);
@@ -7731,9 +7731,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return samePath(commandProgram(probe).value_or(L""), path(kProbe)) &&
                    fileText(said).starts_with(toUtf8(dir) + "\n") && !exists(kept + L".said");
         }, 20000);
-    // An exe directly in Downloads or on the Desktop gets no qoqdir-tools: an archive unpacked next to it could bring
+    // An exe directly in Downloads or on the Desktop gets no kokodir-tools: an archive unpacked next to it could bring
     // one, or a DLL into the user's, which a tool there would load. A folder of its own there is one like any other.
-    add(L"an exe directly in Downloads or on the Desktop, the user's or the shared ones, gets no qoqdir-tools; one in "
+    add(L"an exe directly in Downloads or on the Desktop, the user's or the shared ones, gets no kokodir-tools; one in "
         L"a folder of its own there does (5.3)",
         nullptr, [=] {
             bool none = true;
@@ -7741,21 +7741,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                  {&FOLDERID_Downloads, &FOLDERID_Desktop, &FOLDERID_PublicDownloads, &FOLDERID_PublicDesktop})
                 none = none && toolsFolderFor(knownFolder(*id, KF_FLAG_DONT_VERIFY)).empty();
             std::wstring downloads = knownFolder(FOLDERID_Downloads, KF_FLAG_DONT_VERIFY);
-            std::wstring own = joinPath(downloads, L"qoqdir");   // a folder of its own
+            std::wstring own = joinPath(downloads, L"kokodir");   // a folder of its own
             return none && toolsFolderFor(toLower(downloads)).empty() &&
-                   toolsFolderFor(own) == joinPath(own, L"qoqdir-tools") &&
-                   toolsFolderFor(dir) == joinPath(dir, L"qoqdir-tools");
+                   toolsFolderFor(own) == joinPath(own, L"kokodir-tools") &&
+                   toolsFolderFor(dir) == joinPath(dir, L"kokodir-tools");
         });
-    add(L"...and a name found nowhere then says why, rather than to put the program in qoqdir-tools (5.3)",
+    add(L"...and a name found nowhere then says why, rather than to put the program in kokodir-tools (5.3)",
         [=, this] {
             toolsUnused_ = true;
-            goTo(L"no-such-program-qoqdir");
+            goTo(L"no-such-program-kokodir");
         },
         [=, this] {
-            return message() == L"Can't find \"no-such-program-qoqdir\": check its name (qoqdir-tools is off while "
-                                L"Qoqdir is directly in Downloads or on the Desktop)";
+            return message() == L"Can't find \"no-such-program-kokodir\": check its name (kokodir-tools is off while "
+                                L"Kokodir is directly in Downloads or on the Desktop)";
         });
-    add(L"a program in qoqdir-tools the PC doesn't have is taken from there, and runs in the folder shown (5.3)",
+    add(L"a program in kokodir-tools the PC doesn't have is taken from there, and runs in the folder shown (5.3)",
         [=, this] {
             toolsUnused_ = false;
             SetEnvironmentVariableW(L"PATH", pathBefore->c_str());   // the test folder off it, until the tools go
@@ -7774,11 +7774,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             setMessage(L"");
             goTo(probe + L" exit-with-3 %d");
         },
-        [=, this] { return message() == L"qoqdir-probe.exe ended with code 3"; }, 20000);
+        [=, this] { return message() == L"kokodir-probe.exe ended with code 3"; }, 20000);
     auto saidAt = std::make_shared<ULONGLONG>(0);   // when the probe said it ran: then a moment for a message to come
     auto quietAfter = [=, this] {
         if (!*saidAt && !fileText(kept + L".said").empty()) *saidAt = GetTickCount64();   // it ran, and ended
-        return *saidAt && GetTickCount64() - *saidAt > 1500 && !message().starts_with(L"qoqdir-probe.exe");
+        return *saidAt && GetTickCount64() - *saidAt > 1500 && !message().starts_with(L"kokodir-probe.exe");
     };
     auto runQuietly = [=, this](const std::wstring& line) {
         *saidAt = 0;
@@ -7801,7 +7801,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             setMessage(L"");
             goTo(probe + L" exit-with-%b");
         },
-        [=, this] { return message() == L"qoqdir-probe.exe ended with code 4 in 1 of 2 runs"; }, 20000);
+        [=, this] { return message() == L"kokodir-probe.exe ended with code 4 in 1 of 2 runs"; }, 20000);
     // Run in turn, each once the one before has ended: started side by side, 7zr adding to one archive would collide.
     auto rowsOf = [=] {
         std::string text = fileText(kept + L".runs");
@@ -7833,7 +7833,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = std::to_wstring(rowsOf().size()) + L" rows";
-            return message() == L"qoqdir-probe.exe was stopped at run 1 of 2: the rest were not started" &&
+            return message() == L"kokodir-probe.exe was stopped at run 1 of 2: the rest were not started" &&
                    rowsOf().size() == 1;
         }, 20000);
     // A close while runs are still to start says so, once, and leaves the window open: the next one would stop them.
@@ -7874,7 +7874,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         quietAfter, 20000);
     add(L"console programs are told from those with a window by their files: cmd.exe and a .cmd file are, Explorer and "
-        L"Qoqdir are not (5.3)",
+        L"Kokodir are not (5.3)",
         nullptr, [=, this] {
             wchar_t sys[MAX_PATH] = {}, win[MAX_PATH] = {};
             GetSystemDirectoryW(sys, MAX_PATH);
@@ -7883,11 +7883,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return consoleProgram(sys + std::wstring(L"\\cmd.exe")) && consoleProgram(tools + L"\\t.cmd") &&
                    !consoleProgram(win + std::wstring(L"\\explorer.exe")) && !consoleProgram(kept);
         });
-    // Ctrl+`'s terminal is Qoqdir's choice, not the user's: never one in qoqdir-tools, where a wt.exe would otherwise
+    // Ctrl+`'s terminal is Kokodir's choice, not the user's: never one in kokodir-tools, where a wt.exe would otherwise
     // stand in for Windows Terminal on a PC without it (Windows 10), and cmd is Windows' own. Looked for, not started.
     // Where Windows Terminal is on the PATH or in App Paths it is found before the tools folder anyway, so the lookup
     // that leaves the folder out is checked by itself too, on the probe there.
-    add(L"Ctrl+`'s terminal is never one in qoqdir-tools: Windows Terminal if it is there, else Windows' own cmd (5.3)",
+    add(L"Ctrl+`'s terminal is never one in kokodir-tools: Windows Terminal if it is there, else Windows' own cmd (5.3)",
         [=] {
             for (const wchar_t* name : {L"\\wt.exe", L"\\cmd.exe"})
                 CopyFileW(kept.c_str(), (tools + name).c_str(), FALSE);
@@ -7919,17 +7919,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a line for cmd, or for a .cmd file found on the PATH by its name, is not run in a network folder, nor a line "
         L"with codes for PowerShell (5.3)",
         [=, this] {
-            writeFile(path(L"qoqdir-tool.cmd"), "@rem");
+            writeFile(path(L"kokodir-tool.cmd"), "@rem");
             const std::wstring share = L"\\\\192.0.2.1\\share";
             ULONGLONG refusedAt = GetTickCount64();
-            *onShare = {runFilled(wnd_, L"qoqdir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share),
+            *onShare = {runFilled(wnd_, L"kokodir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share),
                         runFilled(wnd_, L"powershell -c rem x", share, Filled{})};
             selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - refusedAt) + L" ms";
-            DeleteFileW(path(L"qoqdir-tool.cmd").c_str());
+            DeleteFileW(path(L"kokodir-tool.cmd").c_str());
         },
         [=, this] {
             return *onShare == std::array<Ran, 3>{Ran::network, Ran::network, Ran::network} && idle() &&
-                   !listed(L"qoqdir-tool.cmd");
+                   !listed(L"kokodir-tool.cmd");
         });
     // A command's codes (5.12), filled in with the list's selection: here files with a blank, a "-" and an "&" in their
     // names, and 16 in all. The probe writes a row for each start while its .runs file is there (launchProbe).
@@ -8122,26 +8122,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a line with a code runs nothing where cmd would take a program it names from the folder shown, and says "
         L"which (5.3)",
         [=, this] {
-            writeFile(path(L"qoqdir-planted.bat"), "@echo ran>qoqdir-planted.said");
+            writeFile(path(L"kokodir-planted.bat"), "@echo ran>kokodir-planted.said");
             wchar_t was[64];
             DWORD had = GetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", was, DWORD(std::size(was)));
             if (had && had < std::size(was)) *noCurrentDir = was;
             SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", nullptr);
-            noteLine(L"cmd /c qoqdir-planted %n", 1);
+            noteLine(L"cmd /c kokodir-planted %n", 1);
         },
         [=, this] {
-            return commandsDone_ == commands_ && asked->size() == 1 && !exists(path(L"qoqdir-planted.said")) &&
-                   message() == L"Not run: \"qoqdir-planted\" is also in the folder shown, where it would be taken "
-                                L"first; move it away, or write .\\qoqdir-planted to run that one or the full path of "
+            return commandsDone_ == commands_ && asked->size() == 1 && !exists(path(L"kokodir-planted.said")) &&
+                   message() == L"Not run: \"kokodir-planted\" is also in the folder shown, where it would be taken "
+                                L"first; move it away, or write .\\kokodir-planted to run that one or the full path of "
                                 L"the other";
         });
     add(L"(and that program taken away)",
         [=, this] {
             if (*noCurrentDir) SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", (*noCurrentDir)->c_str());
-            DeleteFileW(path(L"qoqdir-planted.bat").c_str());
-            DeleteFileW(path(L"qoqdir-planted.said").c_str());
+            DeleteFileW(path(L"kokodir-planted.bat").c_str());
+            DeleteFileW(path(L"kokodir-planted.said").c_str());
         },
-        [=, this] { return idle() && !listed(L"qoqdir-planted.bat"); });
+        [=, this] { return idle() && !listed(L"kokodir-planted.bat"); });
     // A program whose name has a blank is given in quotes, and found by all of it, not up to the blank.
     const std::wstring spaced = path(kSpacedProbe);
     add(L"a typed line with a code runs a program on the PATH whose name has a blank, given in quotes (5.12)",
@@ -8149,7 +8149,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             CopyFileW(path(kProbe).c_str(), spaced.c_str(), FALSE);
             list_.select({codeA}, codeA);
             notesHold(L"", 1);
-            goTo(L"\"qoqdir probe\" %n");
+            goTo(L"\"kokodir probe\" %n");
         },
         [=] { return !fileText(spaced + L".said").empty(); }, 20000);
     add(L"(those files gone)",
@@ -8164,7 +8164,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return idle() && !listed(codeA) && !listed(L"code 16.txt") && !exists(runs) && !exists(spaced);
         });
     // A typed line whose later word holds a folder: Windows would take all of it as a file's name in the folder shown,
-    // and add .exe ("qoqdir-probe.exe sub\qoqdir-probe" is "<folder>\qoqdir-probe.exe sub\qoqdir-probe.exe").
+    // and add .exe ("kokodir-probe.exe sub\kokodir-probe" is "<folder>\kokodir-probe.exe sub\kokodir-probe.exe").
     const std::wstring decoyDir = path(probe + L" sub"), decoy = joinPath(decoyDir, kProbe);
     add(L"(a folder named after a typed line's first words, with a program in it)",
         [=] {
@@ -8176,15 +8176,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"folder shown (5.3)",
         [=, this] {
             DeleteFileW(said.c_str());
-            goTo(probe + L" sub\\qoqdir-probe");
+            goTo(probe + L" sub\\kokodir-probe");
         },
-        [=] { return fileText(said).ends_with(" sub\\qoqdir-probe") && !exists(decoy + L".said"); }, 20000);
+        [=] { return fileText(said).ends_with(" sub\\kokodir-probe") && !exists(decoy + L".said"); }, 20000);
     // In quotes the line is one name, and still never one with a folder in it: Windows would add .exe there too.
     add(L"...nor, typed in quotes, a program that line names in a folder there (5.3)",
         [=, this] {
             DeleteFileW((decoy + L".said").c_str());
             setMessage(L"");
-            goTo(L'"' + probe + L" sub\\qoqdir-probe\"");
+            goTo(L'"' + probe + L" sub\\kokodir-probe\"");
         },
         [=, this] {
             return commandsDone_ == commands_ && message().starts_with(L"Can't find") && !exists(decoy + L".said");
@@ -8224,7 +8224,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     removeListed(L"(remove that program)", L"bad.exe");
     removeListed(L"(and that shortcut)", L"bad.exe probe.lnk");
     // A command runs in the folder shown, and with none shown in the home folder, as Ctrl+` opens there: Windows would
-    // give it Qoqdir's own working folder, System32 (5.3).
+    // give it Kokodir's own working folder, System32 (5.3).
     add(L"(This PC)", [=, this] { open(L"", Nav::New); }, [=, this] { return at(L""); });
     add(L"a command typed on This PC runs in the home folder, as Ctrl+` opens there (5.3)",
         [=, this] {
@@ -8521,9 +8521,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return at(ends) && deviceSaid(L"CON");
         });
     // The shell refuses the path of an item whose name is a device's (ERROR_BAD_DEVICE) on the Windows this runs on
-    // for exactly the names Qoqdir refuses: those it asks the shell about in the root of Windows' drive. Which they
+    // for exactly the names Kokodir refuses: those it asks the shell about in the root of Windows' drive. Which they
     // are differs (Windows Server 2022's shell refuses "COM0", Windows 11's takes it).
-    add(L"Windows' shell refuses an item by its path for exactly the names Qoqdir takes for devices' (5.4)",
+    add(L"Windows' shell refuses an item by its path for exactly the names Kokodir takes for devices' (5.4)",
         [=] {
             for (const std::wstring& name : deviceLike) writeFile(endsNamed + L"\\" + name);
         },
@@ -8537,8 +8537,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 bool shellRefuses = hr == HRESULT_FROM_WIN32(ERROR_BAD_DEVICE),
                      ours = !likely.empty() && takenForDevice(likely[0]);
                 if (shellRefuses != ours)
-                    wrong += name + (shellRefuses ? L": the shell refuses it, Qoqdir doesn't; "
-                                                  : L": Qoqdir refuses it, the shell doesn't; ");
+                    wrong += name + (shellRefuses ? L": the shell refuses it, Kokodir doesn't; "
+                                                  : L": Kokodir refuses it, the shell doesn't; ");
             }
             selfTest_->note = wrong.empty() ? L"they agree on all " + std::to_wstring(deviceLike.size()) : wrong;
             return wrong.empty();
@@ -8625,7 +8625,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             Item file;
             file.name = L"x.txt";
-            list_.setListing(Listing{L"\\\\localhost\\qoqdir-no-such-share", {file}});   // as read before it went
+            list_.setListing(Listing{L"\\\\localhost\\kokodir-no-such-share", {file}});   // as read before it went
             focusRow(L"x.txt");
             setMessage(L"");
             *fileReplies = linksDone_;
@@ -8642,7 +8642,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             Item link;
             link.name = L"x.url";
-            list_.setListing(Listing{L"\\\\localhost\\qoqdir-no-such-share", {link}});
+            list_.setListing(Listing{L"\\\\localhost\\kokodir-no-such-share", {link}});
             focusRow(L"x.url");
             setMessage(L"");
             *fileReplies = linksDone_;
@@ -8727,7 +8727,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             }
         },
         [=] {
-            std::string log = fileText(joinPath(faultDir, L"qoqdir-crash.log"));
+            std::string log = fileText(joinPath(faultDir, L"kokodir-crash.log"));
             return log.find("Exception 0xC0000005  [0x") != log.npos && log.find("(outside the exe)]") != log.npos;
         },
         10000);
@@ -8780,14 +8780,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return GetTickCount64() - selfTest_->startTick >= 1000 && now[0] <= (*before)[0] + 15 &&
                    now[1] <= (*before)[1] + 4 && now[2] <= (*before)[2] + 4;
         });
-    // The leak run (SPEC 7.5), with QOQDIR_SOAK_MINUTES set: the rounds above go on for that many minutes, with the
+    // The leak run (SPEC 7.5), with KOKODIR_SOAK_MINUTES set: the rounds above go on for that many minutes, with the
     // filter typed and cleared, and every tenth round through System32 (thousands of icons and types). What the process
     // holds is logged each minute. From the fifth minute on nothing may keep growing: a leak of one handle or object a
     // round would be over a thousand. Memory is counted by the move: Windows keeps a heap of 9 KB for each read of
     // System32 (its icon handler for .msc files, on every new thread that asks it), so a faster PC grows more in
     // its hour.
     wchar_t soakText[8] = {};
-    DWORD soakLength = GetEnvironmentVariableW(L"QOQDIR_SOAK_MINUTES", soakText, 8);
+    DWORD soakLength = GetEnvironmentVariableW(L"KOKODIR_SOAK_MINUTES", soakText, 8);
     if (int minutes = soakLength > 0 && soakLength < 8 ? _wtoi(soakText) : 0; minutes > 5) {
         struct Soak {
             ULONGLONG start = 0, sampleAt = 0;
@@ -8854,7 +8854,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                        to[3] <= from[3] + moved / 4;
             });
     }
-    // The notes changed in another window, on this PC or on another that runs Qoqdir from the same folder (5.12). That
+    // The notes changed in another window, on this PC or on another that runs Kokodir from the same folder (5.12). That
     // window holds their file while it has a change of them to save: played by a handle of the test's own.
     auto other = std::make_shared<HANDLE>(INVALID_HANDLE_VALUE);
     const std::wstring notesAt = dir + L"-notes.txt";
@@ -9698,7 +9698,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return commandsDone_ > *typedBefore &&
-                   message() == L"Can't find \"nul\": check its name, or put the program in qoqdir-tools" && at(dir);
+                   message() == L"Can't find \"nul\": check its name, or put the program in kokodir-tools" && at(dir);
         });
     add(L"(Esc puts the path back)", [=, this] { selfTestKey(VK_ESCAPE); }, [=, this] { return at(dir); });
     // Junctions, as mklink /J makes them: one that leads back to the folder it is in, opened again and again, and one
@@ -10108,7 +10108,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // hung window gets a ghost window from Windows meanwhile, which can take the focus from the steps after it.
     // The test's own long steps (removing 10,000 files) can leave such lines too: a new one must appear.
     static std::string crashLog;   // as it was before the stall
-    auto readCrashLog = [=] { return fileText(joinPath(dir, L"qoqdir-crash.log")); };
+    auto readCrashLog = [=] { return fileText(joinPath(dir, L"kokodir-crash.log")); };
     // On an ARM64 PC, where the x64 exe runs under emulation, the thread waits in Windows' own code there, which the
     // walk can't unwind past: the line names that code alone (4.10).
     USHORT processMachine = 0, nativeMachine = 0;
@@ -10124,7 +10124,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    (onArm || added.find("exe+0x") != std::string::npos);
         }, 15000);
 
-    // Its own timer callback, so the app's code doesn't mention the self-test (qoqdir.exe has none).
+    // Its own timer callback, so the app's code doesn't mention the self-test (kokodir.exe has none).
     SetTimer(wnd_, kSelfTestTimer, kTickMs, [](HWND w, UINT, UINT_PTR, DWORD) {
         reinterpret_cast<App*>(GetWindowLongPtrW(w, GWLP_USERDATA))->selfTestTick();
     });
@@ -10216,7 +10216,7 @@ void App::selfTestTick() {
     KillTimer(wnd_, kSelfTestTimer);
     // What the run's crash log holds goes into its log before the folder goes: a hang of 5 s names where the window's
     // thread was (4.10). The steps that remove 10,000 files can make one on a busy PC, and the 7 s hang step makes one.
-    std::string logged = fileText(joinPath(t.dir, L"qoqdir-crash.log"));   // UTF-8: a DLL's name may hold any letters
+    std::string logged = fileText(joinPath(t.dir, L"kokodir-crash.log"));   // UTF-8: a DLL's name may hold any letters
     for (size_t from = 0, end; from < logged.size(); from = end + 1) {
         end = std::min(logged.find('\n', from), logged.size());
         std::string line = logged.substr(from, end - from);

@@ -71,7 +71,7 @@ void App::goToTyped(bool notes) {
     }
     // Where it runs, taken before the question: a reply that comes while it asks (Ctrl+O's saved tabs) may show another
     // tab. With no folder shown (This PC, a tab not available) the home folder, as for Ctrl+`: Windows would give the
-    // program Qoqdir's own working folder, System32 (5.3).
+    // program Kokodir's own working folder, System32 (5.3).
     std::wstring dir = terminalFolder();
     // The program would start in another folder, or be given other items: one whose name ends in a period, or a
     // device's, would be another to it (5.4).
@@ -89,7 +89,7 @@ void App::goToTyped(bool notes) {
     // (WM_APP_ENDED). A run its user stops (Ctrl+C, or its window closed) stops those not started yet: Windows ends such
     // a program with 0xC000013A, and 7-Zip and ffmpeg, which catch it, with 255 (userStopped). Not a run of `cmd /k` or
     // `powershell -NoExit`, whose window stays open to be read: closing it is its end, and the next run goes on. Closing
-    // Qoqdir stops them too, after a word (queues_), from the Enter on: finding and starting the first can take a while.
+    // Kokodir stops them too, after a word (queues_), from the Enter on: finding and starting the first can take a while.
     // A line without codes (cmd, python, ssh: used to talk to) is not waited for, nor a program with a window, which
     // shows its own errors (5.3).
     bool queued = fill.used && fill.runs.size() > 1;
@@ -174,7 +174,7 @@ std::wstring App::terminalFolder() const {
     return list_.dir().empty() ? knownFolder(FOLDERID_Profile) : list_.dir();   // This PC, or a folder not available
 }
 
-// Open in new window (5.8): the folder in another Qoqdir, a title bar down and right of this window and the same size,
+// Open in new window (5.8): the folder in another Kokodir, a title bar down and right of this window and the same size,
 // maximized if this one is. The place goes in its STARTUPINFO, where create there makes the window instead of at the
 // saved place (startAsk).
 App::NewWindow App::newWindow(const std::wstring& dir) const {

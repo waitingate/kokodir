@@ -87,7 +87,7 @@ void openFile(HWND owner, const std::wstring& path);
 // 2 to 4 times as long (a bookmark, 5.6). False, and nothing started, for anything Windows does more for or checks
 // first, and for a start that fails: openFile hands those to Windows.
 bool startProgram(HWND owner, const std::wstring& lnk);
-// Explorer on the folder, or Windows Search scoped to it: what Qoqdir leaves to Explorer (thumbnails, searching
+// Explorer on the folder, or Windows Search scoped to it: what Kokodir leaves to Explorer (thumbnails, searching
 // inside subfolders).
 void openInExplorer(HWND owner, const std::wstring& dir, bool search);
 // How a typed command went: not started, started, refused as a shell given values less plain than it takes, as cmd
@@ -113,16 +113,16 @@ bool consoleProgram(const std::wstring& path);
 // The same for a started process, by the program it really runs: python.exe for a .py file found on the PATH, cmd.exe for
 // a .bat; else by the file it was started from.
 bool consoleProcess(HANDLE process, const std::wstring& file);
-// The qoqdir-tools folder next to the exe (5.3), where a program named without a folder is looked for last; "" for
+// The kokodir-tools folder next to the exe (5.3), where a program named without a folder is looked for last; "" for
 // none. Set once, at the start, before any worker reads it.
 void setToolsFolder(const std::wstring& dir);
-// The qoqdir-tools folder for an exe in `dir` (5.3), or "" for one directly in Downloads or on the Desktop.
+// The kokodir-tools folder for an exe in `dir` (5.3), or "" for one directly in Downloads or on the Desktop.
 std::wstring toolsFolderFor(const std::wstring& dir);
 // Whether a program named so, without a folder, is in `dir` as a file cmd or Windows would start by that name (the
 // kinds PATHEXT lists): one they would take from there before the PATH's.
 bool takenFromFolder(const std::wstring& dir, const std::wstring& name);
 // What Ctrl+` starts in a folder (5.3): Windows Terminal ("wt -d ."), found as a typed name is but never in
-// qoqdir-tools, or else Windows' own cmd. Finding it reads the PATH, so both run on a worker. Started (yes), not
+// kokodir-tools, or else Windows' own cmd. Finding it reads the PATH, so both run on a worker. Started (yes), not
 // (no), or refused as cmd in a network folder, where a typed cmd is not run either (network).
 struct Terminal {
     std::wstring program, args;
@@ -130,7 +130,7 @@ struct Terminal {
 std::optional<Terminal> terminalProgram();
 Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
 bool copyText(HWND owner, const std::wstring& text);   // the clipboard then holds just this text
-// The full path a typed program name runs (the PATH, App Paths, then the qoqdir-tools folder unless `tools` is false),
+// The full path a typed program name runs (the PATH, App Paths, then the kokodir-tools folder unless `tools` is false),
 // nothing when it is in none of them (so a file of that name in the folder shown is never run, 5.3); a path or a
 // document name comes back unchanged.
 std::optional<std::wstring> commandProgram(const std::wstring& name, bool tools = true);
@@ -154,7 +154,7 @@ std::optional<ShortcutTarget> shortcutTarget(const std::wstring& lnkPath);
 // It waits for another save of that folder, waitMs at most (then it writes nothing).
 bool saveFolderShortcuts(const std::wstring& dir, const std::vector<std::wstring>& folders, bool ask = false,
                          DWORD waitMs = INFINITE);
-// The lock a save of the tabs holds: one per Tabs folder, shared by every window and copy of Qoqdir saving there.
+// The lock a save of the tabs holds: one per Tabs folder, shared by every window and copy of Kokodir saving there.
 std::wstring tabSaveLock(const std::wstring& tabsDir);
 std::vector<std::wstring> savedFolders(const std::wstring& dir);   // the folders they lead to, in order
 // A bookmark: a shortcut to 'folder' in 'dir' (Bookmarks), named after the folder; one that is there already stays.

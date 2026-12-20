@@ -1,5 +1,5 @@
 #pragma once
-// The version, for the exe's Properties (res/qoqdir.rc), the help box and the crash log. Change both lines together.
+// The version, for the exe's Properties (res/kokodir.rc), the help box and the crash log. Change both lines together.
 
-#define QOQDIR_VERSION "0.3.12"
-#define QOQDIR_VERSION_NUMBERS 0, 3, 12, 0
+#define KOKODIR_VERSION "0.3.12"
+#define KOKODIR_VERSION_NUMBERS 0, 3, 12, 0

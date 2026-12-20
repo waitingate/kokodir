@@ -15,11 +15,11 @@
 #define PSAPI_VERSION 2   // K32GetMappedFileNameW from kernel32, not psapi.dll
 #include <psapi.h>
 
-// Spec 4.10: an internal bug stops the program and %TEMP%\qoqdir-crash.log says why. Hooks: CPU faults
+// Spec 4.10: an internal bug stops the program and %TEMP%\kokodir-crash.log says why. Hooks: CPU faults
 // (onCrash), failed _GLIBCXX_ASSERTIONS checks and the standard library's errors (at the bottom: the program is built
 // without exceptions) and abort() (onAbort). Lines are built in stack buffers and written with Win32 calls: the heap
 // may be what broke. Addresses are exe offsets (ASLR);
-// to name one, use the debug copy release.ps1 keeps: addr2line -e qoqdir-<version>-debug.exe 0x140000000+offset
+// to name one, use the debug copy release.ps1 keeps: addr2line -e kokodir-<version>-debug.exe 0x140000000+offset
 
 namespace {
 
@@ -63,7 +63,7 @@ void writeLine(const char* what) {
     SYSTEMTIME t;
     GetLocalTime(&t);
     char line[1200];
-    int n = formatTo(line, sizeof line, "%04u-%02u-%02u %02u:%02u:%02u  v" QOQDIR_VERSION "  %s\r\n", t.wYear,
+    int n = formatTo(line, sizeof line, "%04u-%02u-%02u %02u:%02u:%02u  v" KOKODIR_VERSION "  %s\r\n", t.wYear,
                      t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, what);
     DWORD written = 0;
     if (n > 0) WriteFile(f, line, DWORD(n < int(sizeof line) ? n : int(sizeof line) - 1), &written, nullptr);

@@ -54,7 +54,7 @@ std::wstring parentProcessName();   // the program this one was started from ("p
 // typed into its input starts a fresh line: not a script's question, nor text typed after the prompt.
 bool isPowerShellPrompt(std::wstring_view text);
 
-// The command line: qoqdir [switches] [folders...] (see 5.10 in docs/SPEC.md).
+// The command line: kokodir [switches] [folders...] (see 5.10 in docs/SPEC.md).
 struct CommandLine {
     std::vector<std::wstring> folders;   // -t= / --tab= folders and plain folders, in order, each once
     bool help = false;                   // -h, --help or -?
@@ -62,7 +62,7 @@ struct CommandLine {
     std::wstring error;                  // a mistake to show with the help
 };
 CommandLine parseCommandLine(const std::vector<std::wstring>& args);
-// "--tab=" and the folder, for a Qoqdir started on it (Open in new window, 5.8), quoted so that the command-line rules
+// "--tab=" and the folder, for a Kokodir started on it (Open in new window, 5.8), quoted so that the command-line rules
 // give it back whole.
 std::wstring tabArgument(const std::wstring& folder);
 std::vector<std::wstring> commandLineWords(const std::wstring& line);   // as Windows splits it (CommandLineToArgvW)
@@ -191,7 +191,7 @@ struct Listing {
 // file system that lists without end (a loop) would take all the memory there is.
 Listing listFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop = nullptr,
                    size_t most = 4'000'000);
-// The same for a tab's own folder, which may be a file (qoqdir C:\src\main.cpp): then the folder it is in, with `file`
+// The same for a tab's own folder, which may be a file (kokodir C:\src\main.cpp): then the folder it is in, with `file`
 // naming it, as explorer /select shows it (5.10).
 Listing listTabFolder(const std::wstring& path, bool showHidden, const std::function<bool()>& stop = nullptr);
 std::vector<std::wstring> driveRoots();   // "C:\" and so on, for the drive letters in use

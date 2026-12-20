@@ -1,4 +1,4 @@
-# Building Qoqdir
+# Building Kokodir
 
 C++ in `src/`, built on Windows 10 or 11 (x64) with MinGW-w64 GCC. No Visual
 Studio, and nothing installed system-wide.
@@ -12,8 +12,8 @@ powershell -File scripts\build.ps1 -Test    # build and run every check
 
 | File | What it is |
 |---|---|
-| `build\qoqdir.exe` | the program |
-| `build\qoqdir-test.exe` | the same program plus the self-test (`--selftest`) |
+| `build\kokodir.exe` | the program |
+| `build\kokodir-test.exe` | the same program plus the self-test (`--selftest`) |
 | `build\unit_tests.exe` | the unit tests |
 
 ## 1. Tools
@@ -76,9 +76,9 @@ cmake -S . -B build -G Ninja      # once; Release unless told otherwise
 cmake --build build
 ```
 
-`qoqdir.exe` is statically linked, one file of about 420 KB. GCC's runtime
+`kokodir.exe` is statically linked, one file of about 420 KB. GCC's runtime
 checks stay on: a bad index or a signed overflow stops the program and writes
-the reason to `%TEMP%\qoqdir-crash.log`. For a build to step through with
+the reason to `%TEMP%\kokodir-crash.log`. For a build to step through with
 `gdb` (it comes with winlibs):
 `cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug`.
 
@@ -90,12 +90,12 @@ has them. From the repository folder, with the compiler's `bin` on the PATH:
 ```powershell
 $mingw = (Split-Path (Split-Path (Get-Command g++).Source)) -replace '\\', '/'
 $flags = '-std=c++20', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-DNOMINMAX', '-D_WIN32_WINNT=0x0A00', '-DWINVER=0x0A00', '-D_GLIBCXX_ASSERTIONS', '-fsanitize=signed-integer-overflow', '-fsanitize-undefined-trap-on-error', '-fstack-protector-strong', "-ffile-prefix-map=$mingw=mingw64", '-fno-exceptions', '-ffunction-sections', '-fdata-sections'
-windres res\qoqdir.rc -O coff -o qoqdir-res.o
+windres res\kokodir.rc -O coff -o kokodir-res.o
 g++ @flags -O2 -c src\sorting.cpp src\rows.cpp
-g++ @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
-This makes `qoqdir.exe` in under a minute, the same program as the CMake build
+This makes `kokodir.exe` in under a minute, the same program as the CMake build
 (keep the flags in step with `CMakeLists.txt`). `window.cpp` includes the main
 window's other files, and `selftest.cpp` is left out. The first line is for
 `-ffile-prefix-map`, so paths in the exe say `mingw64/...` instead of the
@@ -110,9 +110,9 @@ for %i in (g++.exe) do set "mingw=%~dp$PATH:i"
 set "mingw=%mingw:~0,-5%"
 set "mingw=%mingw:\=/%"
 set flags=-std=c++20 -DNDEBUG -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -D_GLIBCXX_ASSERTIONS -fsanitize=signed-integer-overflow -fsanitize-undefined-trap-on-error -fstack-protector-strong -ffile-prefix-map=%mingw%=mingw64 -fno-exceptions -ffunction-sections -fdata-sections
-windres res\qoqdir.rc -O coff -o qoqdir-res.o
+windres res\kokodir.rc -O coff -o kokodir-res.o
 g++ %flags% -O2 -c src\sorting.cpp src\rows.cpp
-g++ %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o qoqdir-res.o -o qoqdir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 Skip the first line if a compiler is on the PATH already; the next three find
@@ -141,10 +141,10 @@ About six minutes, mostly the self-test.
 - The self-test drives the real program from inside its own process through
   every scenario in SPEC 7.2. Its window never takes the focus and it sends no
   keys to other windows. It works in its own folder in `%TEMP%`, not your
-  `qoqdir.ini` or Bookmarks, but it does replace the clipboard and leaves three
+  `kokodir.ini` or Bookmarks, but it does replace the clipboard and leaves three
   small files and an empty folder in the Recycle Bin. Each step has a timeout;
   a folder load that never ends stops the run after a minute. Results go to
-  `%TEMP%\qoqdir-selftest.log`, one `ok` or `FAIL` line per step. You can't
+  `%TEMP%\kokodir-selftest.log`, one `ok` or `FAIL` line per step. You can't
   run one step alone.
 - `tests\exe-checks.ps1`: the exe is one file under 1 MB, has no path into
   your user folder, and imports no DLL that a file next to it could replace
@@ -162,9 +162,9 @@ By hand:
 
 ```powershell
 build\unit_tests.exe
-powershell -File tests\exe-checks.ps1 -Exe build\qoqdir.exe
-powershell -File tests\cli-checks.ps1 -Exe build\qoqdir.exe
-powershell -File tests\watch-windows.ps1 -Exe build\qoqdir-test.exe
+powershell -File tests\exe-checks.ps1 -Exe build\kokodir.exe
+powershell -File tests\cli-checks.ps1 -Exe build\kokodir.exe
+powershell -File tests\watch-windows.ps1 -Exe build\kokodir-test.exe
 ```
 
 (`ctest --test-dir build --output-on-failure` runs the unit tests and the
@@ -175,7 +175,7 @@ self-test before blaming the code.
 
 ### Speed
 
-`scripts\bench.ps1` compares `build\qoqdir.exe` with the newest release zip in
+`scripts\bench.ps1` compares `build\kokodir.exe` with the newest release zip in
 `release\` (or `-Against` another exe). It times the start until a folder of
 3,000 and one of 30,000 items shows, and records CPU time, memory and handles.
 On the 30,000 it also times a resize, a repaint, a page scroll, a wheel step
@@ -199,7 +199,7 @@ replaces, hence the linker flag:
 cmake -S . -B build-checked -G Ninja "-DCMAKE_CXX_FLAGS=-fsanitize=undefined -fno-sanitize=vptr -fsanitize-undefined-trap-on-error -fstack-protector-strong -D_GLIBCXX_DEBUG" "-DCMAKE_EXE_LINKER_FLAGS=-Wl,--allow-multiple-definition"
 cmake --build build-checked
 build-checked\unit_tests.exe
-powershell -File tests\watch-windows.ps1 -Exe build-checked\qoqdir-test.exe
+powershell -File tests\watch-windows.ps1 -Exe build-checked\kokodir-test.exe
 ```
 
 Expected failures in that build: the unit test that reads past a vector's end
@@ -216,8 +216,8 @@ The last line prints the share of lines run per source file (`main.cpp` and
 cmake -S . -B build-cov -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS=--coverage -Wa,-mbig-obj" "-DCMAKE_EXE_LINKER_FLAGS=--coverage"
 cmake --build build-cov
 build-cov\unit_tests.exe
-powershell -File tests\cli-checks.ps1 -Exe build-cov\qoqdir.exe
-powershell -File tests\watch-windows.ps1 -Exe build-cov\qoqdir-test.exe
+powershell -File tests\cli-checks.ps1 -Exe build-cov\kokodir.exe
+powershell -File tests\watch-windows.ps1 -Exe build-cov\kokodir-test.exe
 Get-ChildItem build-cov -Recurse -Filter *.gcda | ForEach-Object { gcov -n $_.FullName } | Select-String -Context 0,1 "src[\\/]\w+\.cpp'$"
 ```
 
@@ -240,8 +240,8 @@ cmake --build build-asan
 $env:ASAN_OPTIONS = "log_path='$PWD\build-asan\asan'"
 $env:UBSAN_OPTIONS = "print_stacktrace=1:log_path='$PWD\build-asan\ubsan'"
 build-asan\unit_tests.exe
-powershell -File tests\cli-checks.ps1 -Exe build-asan\qoqdir.exe
-powershell -File tests\watch-windows.ps1 -Exe build-asan\qoqdir-test.exe
+powershell -File tests\cli-checks.ps1 -Exe build-asan\kokodir.exe
+powershell -File tests\watch-windows.ps1 -Exe build-asan\kokodir-test.exe
 Get-ChildItem build-asan -Filter *san.*
 ```
 
@@ -266,18 +266,18 @@ Leak run: the self-test plus an hour of folders, tabs and filtering after
 scenario 68's leak check, logging what the process holds once a minute:
 
 ```powershell
-$env:QOQDIR_SOAK_MINUTES = 60
-powershell -File tests\watch-windows.ps1 -Exe build\qoqdir-test.exe -Minutes 80
-Remove-Item Env:QOQDIR_SOAK_MINUTES
+$env:KOKODIR_SOAK_MINUTES = 60
+powershell -File tests\watch-windows.ps1 -Exe build\kokodir-test.exe -Minutes 80
+Remove-Item Env:KOKODIR_SOAK_MINUTES
 ```
 
 The self-test must also pass at 100% scaling. On a screen scaled higher, run
-a copy of `qoqdir-test.exe` with Properties, Compatibility, "Change high DPI
+a copy of `kokodir-test.exe` with Properties, Compatibility, "Change high DPI
 settings", "Override high DPI scaling behavior" ticked, scaled by System.
 
 ## 4. The icon
 
-`res\qoqdir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder with a
+`res\kokodir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder with a
 red bookmark ribbon and a white Q on it, every shape from numbers in the
 script, one picture per size Windows uses at 100 to 200% (the Q set by hand at
 24 and 32 px). Run `powershell -File scripts\make-icon.ps1` after changing it;
@@ -289,8 +289,8 @@ Raise the version in `src\version.h` (both lines), commit and push, then tag
 that commit and push the tag:
 
 ```powershell
-git tag v0.3.10
-git push origin v0.3.10
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The release workflow (`.github\workflows\release.yml`) runs
@@ -298,24 +298,24 @@ The release workflow (`.github\workflows\release.yml`) runs
 (a signed record that this workflow built it from that tag). The run's
 `release` artifact has:
 
-- `qoqdir-<version>.zip` to publish: a `qoqdir` folder with the exe, README,
+- `kokodir-<version>.zip` to publish: a `kokodir` folder with the exe, README,
   `docs\COMMANDS.md` (the README links to it), LICENSE, third-party notices;
-- `qoqdir-<version>.zip.sha256` to publish next to it and put in the release
+- `kokodir-<version>.zip.sha256` to publish next to it and put in the release
   notes;
-- `qoqdir-<version>-debug.exe` to keep: the same exe with symbols, for
+- `kokodir-<version>-debug.exe` to keep: the same exe with symbols, for
   turning crash-log offsets into source lines
-  (`addr2line -e qoqdir-<version>-debug.exe 0x140000000+offset`).
+  (`addr2line -e kokodir-<version>-debug.exe 0x140000000+offset`).
 
 Publish that zip, not one built locally: only it matches the attestation. Scan
 it with Defender first (no admin rights needed; it should end with "found no
 threats" and exit code 0):
 
 ```powershell
-& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\qoqdir-0.3.10.zip" -DisableRemediation
+& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\kokodir-0.4.0.zip" -DisableRemediation
 ```
 
 To check a download: `Get-FileHash` should match the release notes, and
-`gh attestation verify qoqdir-0.3.10.zip --repo waitingate/qoqdir` shows where
+`gh attestation verify kokodir-0.4.0.zip --repo waitingate/kokodir` shows where
 it was built.
 
 `powershell -File scripts\release.ps1` also works locally, to try a release.
@@ -324,7 +324,7 @@ disagree, the version is already in `release\` or tagged on another commit, a
 build variable like `CXXFLAGS` is set, or the repository path has a space.
 Otherwise it builds the last commit in a clean copy, runs the unit tests, exe
 checks and command-line checks on the exe that ships and the self-test on
-`qoqdir-test.exe`, and leaves the three files in `release\` (about seven
+`kokodir-test.exe`, and leaves the three files in `release\` (about seven
 minutes). Delete them to build the same version again.
 
 ### Not done yet: signing, and VirusTotal
@@ -363,7 +363,7 @@ Each job keeps the exe and the logs.
 - Explorer still shows an old icon: Windows caches icons; it catches up after a
   while.
 - The program stopped on a bug or a failed runtime check: the last line of
-  `%TEMP%\qoqdir-crash.log` says why.
+  `%TEMP%\kokodir-crash.log` says why.
 
 The sources also cross-build on Linux with MinGW-w64, and Wine can run the
 tests, but only as a quick check.

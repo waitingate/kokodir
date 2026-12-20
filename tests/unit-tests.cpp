@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
     CHECK_EQ(normalizePath(L"   "), L"");
     std::wstring cwd(GetCurrentDirectoryW(0, nullptr), L'\0');   // as long as it is, past MAX_PATH too
     cwd.resize(GetCurrentDirectoryW(DWORD(cwd.size()), cwd.data()));
-    CHECK_EQ(resolveArgument(L"."), normalizePath(cwd));   // "qoqdir ." from a terminal
+    CHECK_EQ(resolveArgument(L"."), normalizePath(cwd));   // "kokodir ." from a terminal
     CHECK_EQ(resolveArgument(L"C:\\Windows\\"), L"C:\\Windows");
     CHECK_EQ(resolveArgument(L"C:"), L"C:\\");   // a drive alone is its root, as in Explorer
     CHECK_EQ(resolveArgument(L"C:Windows"), L"C:\\Windows");   // and so is it before a name
@@ -257,8 +257,8 @@ int main(int argc, char** argv) {
     }
     // A folder may really be named "%TEMP%": only typed text has its variables expanded (5.3).
     CHECK_EQ(normalizePath(L"C:\\a\\%TEMP%\\.\\sub"), L"C:\\a\\%TEMP%\\sub");
-    CHECK_EQ(resolveArgument(L"C:\\a\\%TEMP%"), L"C:\\a\\%TEMP%");   // "qoqdir ." in such a folder
-    // and a relative name ("qoqdir x\%TEMP%"), which goes through the current folder
+    CHECK_EQ(resolveArgument(L"C:\\a\\%TEMP%"), L"C:\\a\\%TEMP%");   // "kokodir ." in such a folder
+    // and a relative name ("kokodir x\%TEMP%"), which goes through the current folder
     CHECK_EQ(resolveArgument(L"x\\%TEMP%"), joinPath(cwd, L"x\\%TEMP%"));
 
     // childToward: selects the folder you came from after going up
@@ -325,7 +325,7 @@ int main(int argc, char** argv) {
         // check, not the run.
         auto first = [](const CommandLine& line) { return line.folders.empty() ? std::wstring() : line.folders[0]; };
         CHECK_EQ(first(parseCommandLine({L"--tab=\\\\nas\\share\\"})), L"\\\\nas\\share");
-        // cmd turns `qoqdir "C:\"` into the argument C:" (trailing quote): cleaned to the drive root, not C:'s cwd.
+        // cmd turns `kokodir "C:\"` into the argument C:" (trailing quote): cleaned to the drive root, not C:'s cwd.
         CHECK_EQ(first(parseCommandLine({L"C:\""})), L"C:\\");
         CommandLine dash = parseCommandLine({L"--tab=-h"});
         CHECK(dash.error.empty() && !dash.help && dash.folders.size() == 1 && dash.folders[0].ends_with(L"\\-h"));
@@ -345,7 +345,7 @@ int main(int argc, char** argv) {
     // closing backslash and a name that looks like an option or a variable included.
     for (const wchar_t* folder : {L"C:\\My Files", L"D:\\", L"\\\\nas\\share", L"C:\\-h", L"C:\\x\\%TEMP%",
                                   L"C:\\\u5831\u544A\\new folder"}) {
-        std::vector<std::wstring> words = commandLineWords(L"qoqdir.exe " + tabArgument(folder));
+        std::vector<std::wstring> words = commandLineWords(L"kokodir.exe " + tabArgument(folder));
         CHECK(words.size() == 2);
         CommandLine c = parseCommandLine(std::vector<std::wstring>(words.begin() + 1, words.end()));
         CHECK(c.error.empty() && c.folders.size() == 1);
@@ -467,8 +467,8 @@ int main(int argc, char** argv) {
         CHECK_EQ(names(v), L"z.cfg,x.zip,y.bat");
     }
 
-    // qoqdir.ini's [Window] section, read in one go: keys in lower case, the first of one there twice, no spaces, tabs,
-    // carriage returns or quotes round them, and a line that is no key left out
+    // kokodir.ini's [Window] section, read in one go: keys in lower case, the first of one there twice, no spaces,
+    // tabs, carriage returns or quotes round them, and a line that is no key left out
     {
         const wchar_t text[] = L"X=10\0 Width = 300 \0x=99\0Quoted=\"5\"\0junk\0\tTab\r=\t7\r\0";
         std::map<std::wstring, std::wstring> v = parseIniSection(std::wstring_view(text, std::size(text) - 1));
@@ -479,7 +479,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(v[L"tab"], L"7");
     }
 
-    // iniText: qoqdir.ini saved by hand as UTF-8 with its mark is read as UTF-8, the mark dropped, so the first
+    // iniText: kokodir.ini saved by hand as UTF-8 with its mark is read as UTF-8, the mark dropped, so the first
     // section keeps its name when the file is turned into UTF-16 for Home (5.11); a plain ASCII one stays as it is.
     CHECK_EQ(iniText("\xEF\xBB\xBF[Window]\r\nHome=C:\\caf\xC3\xA9\r\n"), L"[Window]\r\nHome=C:\\café\r\n");
     CHECK_EQ(iniText("[Window]\r\nX=1\r\n"), L"[Window]\r\nX=1\r\n");
@@ -1092,9 +1092,9 @@ int main(int argc, char** argv) {
     {
         wchar_t temp[MAX_PATH] = {};
         GetTempPathW(MAX_PATH, temp);
-        std::wstring dir = joinPath(temp, L"qoqdir-unit-tests");
+        std::wstring dir = joinPath(temp, L"kokodir-unit-tests");
         CreateDirectoryW(dir.c_str(), nullptr);
-        std::wstring log = joinPath(dir, L"qoqdir-crash.log");
+        std::wstring log = joinPath(dir, L"kokodir-crash.log");
         DeleteFileW(log.c_str());
         CHECK(runSelf(L"--throw", dir) == 3);
         std::string line = readFile(log);
@@ -1200,7 +1200,7 @@ int main(int argc, char** argv) {
         std::wstring split;
         for (int round = 0; round < 1000 && split.empty(); ++round) {
             std::wstring folder = L"C:\\" + any({L"a", L" ", L"\\", L"報", L"\t"}, 8);
-            if (commandLineWords(L"qoqdir.exe " + tabArgument(folder)) != std::vector<std::wstring>{L"qoqdir.exe", L"--tab=" + folder})
+            if (commandLineWords(L"kokodir.exe " + tabArgument(folder)) != std::vector<std::wstring>{L"kokodir.exe", L"--tab=" + folder})
                 split = folder;
             std::wstring path = rng() % 4 ? L"C:" + any({L"\\a", L"\\b c", L"\\報", L"\\x1"}, 4) : L"C:\\";
             std::wstring name = L"n" + any({L"a", L"1", L"_", L"-", L"."}, 5);

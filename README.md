@@ -1,13 +1,13 @@
-# Qoqdir
+# Kokodir
 
 A small file explorer for Windows 10 and 11, with tabs, a folder tree and a
 detail list. It's one portable exe of about 420 KB, written in C++ and plain
 Win32. No installer, and no network code.
 
-Get `qoqdir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't
+Get `kokodir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't
 signed, so Windows may warn you the first time; see [Download](#download).
 
-![The Qoqdir window: tabs, a folder tree with bookmarks and the notes under it, and the file list with two files selected](docs/screenshot.png)
+![The Kokodir window: tabs, a folder tree with bookmarks and the notes under it, and the file list with two files selected](docs/screenshot.png)
 
 ## Why
 
@@ -16,7 +16,7 @@ Explorer freezes. Open a folder on a server that's off and it hangs for 20 to
 program's icon handler can hang it too. And typing in its list only jumps to a
 name.
 
-Qoqdir reads folders, icons and file types on worker threads, so the window
+Kokodir reads folders, icons and file types on worker threads, so the window
 never waits for a disk or a server. Copy, move, delete, rename, the right-click
 menus, Properties and undo are still Windows' own, so they work just as they
 do in Explorer.
@@ -67,7 +67,7 @@ The layout (tabs, tree, a fast detail list) is borrowed from CubicExplorer.
 
   ![The notes made taller, the note titled Commands shown with two 7zr lines, an ffmpeg line and a folder, two files selected in the list](docs/notes.png)
 
-- `qoqdir .` in a terminal opens the folder you're in, and Ctrl+` opens a
+- `kokodir .` in a terminal opens the folder you're in, and Ctrl+` opens a
   terminal in the folder shown. The address bar runs commands like Win+R.
 - The Home button (Alt+Home) takes you to the folder you use most.
   Right-click it to choose which one.
@@ -87,21 +87,26 @@ list: the menu has Open in Explorer and Search in Explorer.
 
 ## Download
 
-Get `qoqdir-<version>.zip` from [Releases](../../releases) and unzip it
+Get `kokodir-<version>.zip` from [Releases](../../releases) and unzip it
 somewhere you can write to. Not Program Files: the settings and notes are
-saved next to the exe. Then run `qoqdir.exe` from the `qoqdir` folder the zip
+saved next to the exe. Then run `kokodir.exe` from the `kokodir` folder the zip
 makes. It needs Windows 10 or 11, x64.
 
 The exe isn't signed, so the first time Windows may say "Windows protected
 your PC". Click More info, then Run anyway. Each release lists the zip's
 SHA-256, so you can check your download.
 
+Until version 0.3.12 the program was called Qoqdir. To keep what you had
+there, rename `qoqdir.ini`, `qoqdir-notes.txt` and the `qoqdir-tools` folder
+next to the exe to `kokodir.ini`, `kokodir-notes.txt` and `kokodir-tools`. The
+`Bookmarks` folder keeps its name.
+
 ## Command line
 
 ```
-qoqdir [options] [folder ...]
+kokodir [options] [folder ...]
 
-  {folder}           open the folder in a tab (qoqdir . works too)
+  {folder}           open the folder in a tab (kokodir . works too)
   {file}             open its folder, with the file selected
   --tab="{folder}"   the same: --tab="D:\logs"
   -t="{folder}"      short for --tab=: -t="D:\logs" -t="C:\My Files"
@@ -110,7 +115,7 @@ qoqdir [options] [folder ...]
 
 With no folder, it opens your Home folder. That's your user folder, unless
 you chose another one by right-clicking the Home button. In PowerShell, put
-the folder after `-t=` in quotes. `qoqdir --help` has the details.
+the folder after `-t=` in quotes. `kokodir --help` has the details.
 
 ## Using it
 
@@ -126,11 +131,11 @@ that name in the folder you're in.
 Folders come before files, and numbers in names sort by value, so `file2`
 comes before `file10`.
 
-Bookmarks are shortcuts in the `Bookmarks` folder next to `qoqdir.exe`. To add
+Bookmarks are shortcuts in the `Bookmarks` folder next to `kokodir.exe`. To add
 one, right-click a tab and choose Bookmark this folder, or Alt+drag a folder
 onto Bookmarks. Subfolders group them. Saved tabs go to `Bookmarks\Tabs`;
 rename that folder to keep a set. When you close a window with four or more
-tabs, Qoqdir asks whether to save them.
+tabs, Kokodir asks whether to save them.
 
 Undo is Windows' own, and Windows keeps one undo list for all programs. So to
 undo a rename, move or delete, click the desktop and press Ctrl+Z.
@@ -145,14 +150,14 @@ Ctrl+Shift+M puts the notes across the bottom of the window, and back under
 the tree.
 
 Ctrl+Enter on a line does the same as typing it in the address bar: a folder
-opens, a command runs. Qoqdir asks before it runs a command or opens a file,
+opens, a command runs. Kokodir asks before it runs a command or opens a file,
 because text in the notes may have been pasted in or written by another
-program. You can tick "Don't ask again", and `AskNotes=1` in `qoqdir.ini`
+program. You can tick "Don't ask again", and `AskNotes=1` in `kokodir.ini`
 brings the question back.
 
-The notes are saved to `qoqdir-notes.txt` two seconds after you stop typing,
+The notes are saved to `kokodir-notes.txt` two seconds after you stop typing,
 with a page break between notes. Several windows can change them, and so can
-two PCs running Qoqdir from the same shared folder. A window shows what
+two PCs running Kokodir from the same shared folder. A window shows what
 another one saved when it comes to the front. If the notes were changed
 somewhere else since this window read them, the key you type is undone and the
 newer notes show up, so nothing is saved over the other window's text.
@@ -174,13 +179,13 @@ For example, `ffmpeg -i %n %b.mp4` converts each selected video, and
 `7zr a %e.7z %N` packs them all into one archive named after the first. The
 placeholders are borrowed from Linux file managers like Thunar and Nemo.
 
-Programs you want to carry along with Qoqdir, like `7zr.exe`, go in a
-`qoqdir-tools` folder next to `qoqdir.exe`. Give Qoqdir a folder of its own
-for that: the tools folder isn't used while `qoqdir.exe` sits directly in
+Programs you want to carry along with Kokodir, like `7zr.exe`, go in a
+`kokodir-tools` folder next to `kokodir.exe`. Give Kokodir a folder of its own
+for that: the tools folder isn't used while `kokodir.exe` sits directly in
 Downloads or on the Desktop.
 
 [Running your own tools](docs/COMMANDS.md) explains it all, with lines to copy
-for 7-Zip, zip files, ffmpeg, ImageMagick and more. Inside Qoqdir, right-click
+for 7-Zip, zip files, ffmpeg, ImageMagick and more. Inside Kokodir, right-click
 the notes and choose Commands and codes for a short version.
 
 ## Keys
@@ -228,14 +233,14 @@ toolbar lists more commands, each with its key.
 
 ## Files and privacy
 
-- Next to `qoqdir.exe` go `qoqdir.ini` (window and view settings; the only
-  path in it is Home), `qoqdir-notes.txt` and the `Bookmarks` folder. Nothing
+- Next to `kokodir.exe` go `kokodir.ini` (window and view settings; the only
+  path in it is Home), `kokodir-notes.txt` and the `Bookmarks` folder. Nothing
   goes into the registry, and the only file of its own that it writes
   anywhere else is the crash log below.
-- No network code. Qoqdir never connects to the internet, checks for updates
+- No network code. Kokodir never connects to the internet, checks for updates
   or sends anything. Network folders are read through Windows, the same way
   Explorer reads them.
-- If it crashes or hangs, it writes `%TEMP%\qoqdir-crash.log`, which stays on
+- If it crashes or hangs, it writes `%TEMP%\kokodir-crash.log`, which stays on
   your PC. The log has the time, the version and where in the code it stopped
   (module names and offsets), and nothing about your files.
 - A notes line asks before it runs a command or opens a file (see
@@ -243,7 +248,7 @@ toolbar lists more commands, each with its key.
 
 ## Bugs
 
-Open an issue with the last line of `%TEMP%\qoqdir-crash.log` (it has the
+Open an issue with the last line of `%TEMP%\kokodir-crash.log` (it has the
 version) and your Windows version. Read the line before you post it.
 
 ## Build
@@ -260,7 +265,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-That gives you `build\qoqdir.exe`. `docs/BUILDING.md` covers the tests, a
+That gives you `build\kokodir.exe`. `docs/BUILDING.md` covers the tests, a
 build with g++ alone, and how releases are made. `docs/DEVELOPING.md` is about
 the code, and `docs/SPEC.md` says what it must do.
 

@@ -1,4 +1,4 @@
-# Developing Qoqdir
+# Developing Kokodir
 
 Notes for working on the code. `SPEC.md` decides what's right: section 4 is
 the behavior, section 7 the tests, and section 6 what not to build.
@@ -11,7 +11,7 @@ the behavior, section 7 the tests, and section 6 what not to build.
 - For a bug, first add a test that fails, then fix it.
 - Tests never touch the desktop (SPEC 2). The self-test calls `App::onKey`
   directly and works in its own folder in `%TEMP%`, never with the real
-  `qoqdir.ini` or Bookmarks. Its network path that never answers is
+  `kokodir.ini` or Bookmarks. Its network path that never answers is
   `\\192.0.2.1\share`.
 - When Windows really has to start something, the self-test starts a copy of
   the test exe under another name. The copy shows no window, reports how it
@@ -83,20 +83,20 @@ the behavior, section 7 the tests, and section 6 what not to build.
 - The main window, class `App` (`app.h`), split by job: `app.cpp` (controls,
   messages, keys, moving between folders), `tabs.cpp` (tabs, their bar, the
   title bar, saved tabs), `notes.cpp`, `commands.cpp` (typed lines and notes
-  lines that run), `settings.cpp` (`qoqdir.ini` and Home), `picked.cpp`. Shared
+  lines that run), `settings.cpp` (`kokodir.ini` and Home), `picked.cpp`. Shared
   bits are in `parts.h`. `window.cpp` includes all six and is what gets
   compiled: compiled separately, each got its own inlining budget and the exe
   grew by 54 KB.
 - `selftest.cpp` is part of `App` so it can reach private state. Only
-  `qoqdir-test.exe` links it, together with the same compiled app code as
-  `qoqdir.exe` (CMake's `app` object library), so the self-test checks the
+  `kokodir-test.exe` links it, together with the same compiled app code as
+  `kokodir.exe` (CMake's `app` object library), so the self-test checks the
   code that ships.
 - `main.cpp`: command line, the two help texts (F1 and `--help`), message
   loop. It makes DLLs loaded by name come from System32 only, turns off
   Windows' "No Disk" box and, after reading the command line, changes the
   working folder to System32 so the start folder can still be renamed or
   ejected.
-- `crashlog.cpp`: writes `%TEMP%\qoqdir-crash.log` on a crash, a failed library
+- `crashlog.cpp`: writes `%TEMP%\kokodir-crash.log` on a crash, a failed library
   check, a library error that would throw or `abort()`, and a line saying where
   the UI thread is when it stops answering.
 - `res/`: the manifest (common controls 6, high DPI, long paths), the version
@@ -193,7 +193,7 @@ Other parts:
   a double-click's time after the current tab changed.
 - The "…" menu (`kMore`, `moreMenu`) has no code of its own: `moreChoice`
   sends the line's key to `onKey`, as typed in the list.
-- The right-click menu is modal, so Qoqdir's own commands in it only act if the
+- The right-click menu is modal, so Kokodir's own commands in it only act if the
   folder and the selection are still what they were when it opened.
 - Tree nodes keep their path and read state in `FolderTree::nodes_`, removed
   in `TVN_DELETEITEM`. A bookmark shortcut is read from the .lnk file. If its
@@ -201,10 +201,10 @@ Other parts:
   the link is tried (`Resolve` without search or UI); a drive that's there is
   never asked. Its own icon comes later from a worker.
 - Every message goes through `App::handleKey` before dispatch, but only for
-  Qoqdir's own windows. `App::onKey` is the one shortcut table. A key counts
+  Kokodir's own windows. `App::onKey` is the one shortcut table. A key counts
   for the window it was typed in, not where the focus is when it's read: an
   input method's word arrives as several characters at once.
-- `qoqdir.ini` is saved on close and at shutdown (Home and `AskNotes` when
+- `kokodir.ini` is saved on close and at shutdown (Home and `AskNotes` when
   chosen). A saved position on a monitor that's gone falls back to the
   default.
 - Open in new window starts the exe again with `--tab=` (`tabArgument`) and
@@ -214,7 +214,7 @@ Other parts:
   worker, since the exe may be on a server.
 - `ShellProcessRef` keeps the process alive after the window closes until
   background copies and Properties windows are done. `OleFlushClipboard` keeps
-  copied files pasteable after Qoqdir exits.
+  copied files pasteable after Kokodir exits.
 
 The notes (5.12):
 
@@ -265,7 +265,7 @@ The notes (5.12):
   letter is taken from a Linux file manager or a spec (SPEC 5.12 says which);
   a new one should be too.
 - `commandProgram` looks in the PATH and App Paths first, then in the
-  `qoqdir-tools` folder, each name as a file there (`setToolsFolder`, called
+  `kokodir-tools` folder, each name as a file there (`setToolsFolder`, called
   from `App::create`; the self-test's is `<test folder>-tools`).
   It doesn't look there for `terminalProgram`, and `toolsFolderFor` gives no
   folder for an exe directly in Downloads or on the Desktop.
@@ -349,7 +349,7 @@ Tabs in the title bar (5.1):
   manifest), because Windows looks for any other imported DLL next to the exe
   first. Load the rest from System32 at run time, as `setTheme` does with
   uxtheme.dll. `tests\exe-checks.ps1` checks every import.
-- "Qoqdir" in titles and messages, lowercase `qoqdir` in file names.
+- "Kokodir" in titles and messages, lowercase `kokodir` in file names.
 - Git stores text files with LF (`.gitattributes`); Git for Windows checks them
   out with CRLF.
 - 4-space indent, lines up to about 120 columns, members end in `_`. Comments

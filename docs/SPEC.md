@@ -1,12 +1,12 @@
-# Qoqdir specification
+# Kokodir specification
 
-What Qoqdir does and how it must behave, in enough detail to rebuild it from an
+What Kokodir does and how it must behave, in enough detail to rebuild it from an
 empty folder. There's no code here and no required design: use the simplest
 one that meets every rule.
 
 A build is judged against sections 4 (behavior) and 7 (tests).
 
-## 1. What Qoqdir is
+## 1. What Kokodir is
 
 A light, fast, reliable file explorer for Windows 10/11, meant to replace
 Explorer for everyday work and to be started from Windows Terminal. The idea
@@ -50,22 +50,22 @@ Priorities, in order:
   runtime to install.
 - Language: C++ (see 3.1). Tools: MinGW-w64 GCC 13 with CMake and Ninja, run
   from its own folder. Nothing installed system-wide, no Visual Studio.
-- Output: one `qoqdir.exe`, statically linked, no DLLs next to it, well under
+- Output: one `kokodir.exe`, statically linked, no DLLs next to it, well under
   1 MB. Its embedded manifest asks for per-monitor DPI awareness (v2), long
   paths and the modern common controls.
 - Portable: everything it writes is next to the exe:
-  - `qoqdir.ini` for settings, created on the first save. In a read-only folder
+  - `kokodir.ini` for settings, created on the first save. In a read-only folder
     nothing is saved, and that is not an error.
   - `Bookmarks\`, created at start if missing.
-  - `qoqdir-notes.txt` for the notes (5.12), created at start if missing.
+  - `kokodir-notes.txt` for the notes (5.12), created at start if missing.
   - Nothing in the registry or AppData. The one exception is the crash log in
     `%TEMP%` (4.10).
 
-  It reads one more folder there, never made by it: `qoqdir-tools\`, programs a
+  It reads one more folder there, never made by it: `kokodir-tools\`, programs a
   command finds by name (5.3); none while the exe is directly in Downloads or
   on the Desktop.
-- Names: "Qoqdir" in window titles and messages, lowercase `qoqdir` in file
-  names (`qoqdir.exe`, `qoqdir.ini`, `qoqdir-*.log`).
+- Names: "Kokodir" in window titles and messages, lowercase `kokodir` in file
+  names (`kokodir.exe`, `kokodir.ini`, `kokodir-*.log`).
 - Unicode everywhere: file names in any language show, sort, rename and open
   correctly. Paths over 260 characters never crash or hang the app; they work as
   far as Windows allows (its long-path setting is off by default, and Explorer
@@ -186,7 +186,7 @@ What the user sees. Each rule must hold in every situation.
 - An unreachable place never brings up a Windows "can't access" window. For
   example, a shortcut to a folder on a server that is off gives the status
   message and is not handed to Windows.
-- Folders always open in Qoqdir, never in an Explorer window. That includes the
+- Folders always open in Kokodir, never in an Explorer window. That includes the
   context menu's Open and Open in new window, shortcuts, and a shortcut's Open
   file location (the target's folder, with the target selected).
 
@@ -259,7 +259,7 @@ fine):
   own question.
 - Renaming to an empty name, or to the same name, does nothing.
 - Files dropped back on the folder they are in do nothing, whatever key is held
-  and wherever the drag comes from (this window, another Qoqdir window,
+  and wherever the drag comes from (this window, another Kokodir window,
   Explorer). So does a folder dropped on itself or on a folder inside it.
   Dropped on a folder in it, files go into that folder (5.8). A drag that can
   only make shortcuts is let through: a shortcut can go anywhere.
@@ -272,21 +272,21 @@ fine):
   list first", "Not run: cmd and WSL can't start in a network folder, nor a
   shell's line with codes, which may start them; open it through a drive
   letter". Where this document quotes one, it gives the reason.
-- Background work started from Qoqdir (copies, Properties windows, saving the
+- Background work started from Kokodir (copies, Properties windows, saving the
   tabs, a delete, a new window, a terminal or command being started) may finish
   after the main window closes. Closing the window doesn't kill it.
 
 ### 4.10 Crashes
 - On an internal bug the program stops at once instead of running on with
   corrupt memory. When it can, it writes the reason to
-  `%TEMP%\qoqdir-crash.log` on one line, after the time and the version: the
+  `%TEMP%\kokodir-crash.log` on one line, after the time and the version: the
   fault's address, the failed check, or the exception a library error would
   have thrown, with its type and message. A fault inside a DLL (another
   program's shell extension, say) stops it and is logged the same way, on any
   thread. A buffer on the stack written past its end stops it as its function
   returns, before the return address it ran over is used (a guard value beside
   each array, as MSVC's /GS puts there).
-- Another program's message is never taken for one of Qoqdir's own replies.
+- Another program's message is never taken for one of Kokodir's own replies.
   Programs broadcast numbers in the range the window uses for its workers'
   replies, with anything in them, so the window only takes the object a reply
   carries when its own worker handed that object over. A reply with no object,
@@ -340,7 +340,7 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
    Home" takes the folder shown (not This PC, nor a tab whose folder is
    unavailable); "Reset Home to user folder" goes back (grayed out when it
    already is). The status bar says what Home is now. The choice is saved in
-   `qoqdir.ini` at once (5.11); other windows open at the time keep their own
+   `kokodir.ini` at once (5.11); other windows open at the time keep their own
    Home until they restart.
 3. The folder tree on the left with the notes under it (5.12), a splitter, and
    the file list on the right. Ctrl+B hides the tree, the notes under it and
@@ -363,7 +363,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   keep theirs: the light blue of a selected row or node, the white of the
   address and filter boxes, the status bar's gray. No dark mode. A
   high-contrast theme's colours replace these, also when the theme is turned
-  on while Qoqdir runs.
+  on while Kokodir runs.
 - A pale line, GitHub's RGB(223, 228, 233), runs under each row of the file
   list so the eye can follow a row across the columns. Horizontal only, and
   none below the last row. A selected or hovered row has none (its own frame
@@ -371,7 +371,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   focus frame (it hides it until a key is pressed). The same line runs under
   the column header as far as its columns go. In a high-contrast theme it uses
   the theme's gray text colour.
-- Qoqdir draws the file list's rows itself, pixel for pixel as Windows draws
+- Kokodir draws the file list's rows itself, pixel for pixel as Windows draws
   them: the theme's look for a selected, hovered or highlighted row, its icons,
   margins, kerning, and "…" where text is cut. Windows' own drawing laid out
   every cell's text again on every paint, most of the cost of a page.
@@ -386,23 +386,23 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   the two names the bullet moves between, and the bar scrolls only as far as
   needed to show that tab whole. No other tab moves or is redrawn, so a fast
   wheel leaves the names readable.
-- Qoqdir draws its two tab bars (folders and notes) itself, in Explorer's style;
-  Windows' plain tabs drew the current one hardly whiter than the others. The
-  bar is a darker gray, RGB(230, 234, 239), and continues behind "+". The other
-  tabs sit on it with their names in GitHub's muted gray, RGB(89, 99, 110),
-  lighter than the current tab's black and still clear on the bar. The current
-  tab is outlined in GitHub's border gray, RGB(209, 217, 224), and joined to
-  what is below it, in that colour: the toolbar's gray for folder tabs, the
-  notes' white for note tabs. Its name starts with a bullet ("•"), the way
-  Windows' menus mark the chosen option. A high-contrast theme's colours replace
-  these. While files are dragged over another tab, that tab shows as current, to
-  show where they'll go.
+- Kokodir draws its two tab bars (folders and notes) itself, in Explorer's
+  style; Windows' plain tabs drew the current one hardly whiter than the others.
+  The bar is a darker gray, RGB(230, 234, 239), and continues behind "+". The
+  other tabs sit on it with their names in GitHub's muted gray, RGB(89, 99,
+  110), lighter than the current tab's black and still clear on the bar. The
+  current tab is outlined in GitHub's border gray, RGB(209, 217, 224), and
+  joined to what is below it, in that colour: the toolbar's gray for folder
+  tabs, the notes' white for note tabs. Its name starts with a bullet ("•"), the
+  way Windows' menus mark the chosen option. A high-contrast theme's colours
+  replace these. While files are dragged over another tab, that tab shows as
+  current, to show where they'll go.
 - Tab captions are folder names, left-aligned; long ones are cut with "…".
 - The list and tree use Explorer's visual style and the system font at the
   current DPI. Everything scales correctly when the window moves to a monitor
   with a different DPI (fonts, row heights, column widths). The list's column
   header is Windows' own on GitHub's light gray, RGB(246, 248, 250): Windows
-  paints it white, and Qoqdir turns that white gray, leaving the black names
+  paints it white, and Kokodir turns that white gray, leaving the black names
   and the sort arrow above them. As in GitHub's file list, Date, Type and Size
   are written in gray, RGB(89, 99, 110), and the names in black, so the names
   stand out. In a high-contrast theme, the theme's colours.
@@ -436,7 +436,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     `%VARIABLES%` expanded. On This PC, or while the tab's folder isn't shown,
     it runs in the home folder (Windows would give it System32). If it can't
     run: `Can't find "<text>": check its name, or put the program in
-    qoqdir-tools` (5.3 has the message while there is no qoqdir-tools) and a
+    kokodir-tools` (5.3 has the message while there is no kokodir-tools) and a
     beep; if Windows doesn't start a program or document
     found (a no to its question, a file it can't run, a kind no program
     opens): `Couldn't start "<text>":` and Windows' reason. A line whose
@@ -493,22 +493,22 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     Text that starts with a full path is a path: `"C:\Tools\app.exe" file.txt`
     doesn't run (the path alone does). A program named without a folder (`cmd`,
     `code`) is the one on the PATH, found the way the Run box finds it, else
-    the one in the `qoqdir-tools` folder next to the exe; never a file of that
+    the one in the `kokodir-tools` folder next to the exe; never a file of that
     name in the current folder, where Windows would look first. The
-    `qoqdir-tools` folder holds only what the user put there (`7zr.exe`), so a
-    notes line can use it wherever Qoqdir runs, on any PC and from any drive
-    letter; Qoqdir never makes the folder. It comes last, as the user's folders
+    `kokodir-tools` folder holds only what the user put there (`7zr.exe`), so a
+    notes line can use it wherever Kokodir runs, on any PC and from any drive
+    letter; Kokodir never makes the folder. It comes last, as the user's folders
     come after the system's on Windows' own PATH: a program put there can add
     one the PC doesn't have, but never stand in for one it has (`cmd`, `git`),
-    and Ctrl+` never takes its terminal from there. It is named after Qoqdir,
+    and Ctrl+` never takes its terminal from there. It is named after Kokodir,
     as its other files are, so that no folder an unpacked download brings
     (`tools`) passes for it. An exe directly in Downloads or on the Desktop
     (the user's or the shared ones; their paths as the registry has them, no
     server asked) has none, as an archive unpacked next to it could bring one,
     or a DLL into it that a tool there would load; a line that can't run then
-    says `Can't find "<text>": check its name (qoqdir-tools is off while Qoqdir
+    says `Can't find "<text>": check its name (kokodir-tools is off while Kokodir
     is directly in Downloads or on the Desktop)`. Whatever else can write next
-    to the exe can still change what Qoqdir runs, so the exe belongs in a
+    to the exe can still change what Kokodir runs, so the exe belongs in a
     folder of its own. A
     document's name (`notes.txt`) still opens the folder's own file. Extensions
     are read as Windows reads them: there's none if a blank follows the period
@@ -545,7 +545,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   replaces what was there: its first line, selected and focused, ready for
   Enter. The drop runs nothing and is a copy.
 - Ctrl+` opens a terminal in the folder shown: Windows Terminal if installed,
-  otherwise Windows' own cmd (System32's), never one in `qoqdir-tools`. During
+  otherwise Windows' own cmd (System32's), never one in `kokodir-tools`. During
   a tab switch's read it opens in that tab's folder; on This PC or an
   unavailable folder, in the home folder. It is found and started on a worker
   (4.1). In a network folder (`\\server\share`) cmd is not started, as a typed
@@ -652,7 +652,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   arrow, 5.6). A node whose subfolders are unchanged stays as it is; one whose
   subfolders changed shows them fresh, closing what was open below it.
 - The tree follows the folder shown: when its subfolders (for Bookmarks, its
-  shortcuts) change, through Qoqdir or another program, its node is re-read.
+  shortcuts) change, through Kokodir or another program, its node is re-read.
   The Bookmarks node is followed whatever is shown, so a shortcut dropped on it
   or made there shows at once. After a command from a node's menu, its parent
   is re-read, so a deleted folder leaves the tree; that Delete works like the
@@ -687,7 +687,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 
 ### 5.6 Bookmarks
 - Bookmarks are ordinary files: `.lnk` shortcuts, `.url` links, and plain
-  subfolders for grouping, in the `Bookmarks` folder next to `qoqdir.exe`. No
+  subfolders for grouping, in the `Bookmarks` folder next to `kokodir.exe`. No
   database or special format: they're added, renamed and deleted like any
   file. Alt+drag a folder into Bookmarks, or choose "Bookmark this folder" on
   its tab's menu, which writes the shortcut and shows it in the tree. The
@@ -706,7 +706,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   menu (5.5). Middle-click (or Open in new tab) opens a folder in a new
   background tab; on any other bookmark it does nothing, as on a file in the
   list.
-- A bookmark to a program (.exe), opened on its own, is started by Qoqdir as
+- A bookmark to a program (.exe), opened on its own, is started by Kokodir as
   Windows starts it: in the shortcut's Start in folder (the shortcut's own
   folder when it names none), with its arguments and their %VARS%, its window
   state, hotkey and the window's monitor, and the shortcut's path, where a
@@ -807,11 +807,12 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   renames it (4.6). If it can't, the status bar says why.
 - Context menus: on items, Windows' full menu for the selection (with Shift,
   the extended one). On empty space: Paste and Paste shortcut (grayed out with
-  no files copied; Paste is Ctrl+V), Open in new window (a second Qoqdir window,
-  one title bar down and right, the same size, maximized if this one is, and at
-  the screen's top left if it would go off screen), Open in Explorer and Search
-  in Explorer (for what Qoqdir leaves to Explorer, 6), then Windows' folder menu
-  (New, Properties...), which lacks the Paste items Explorer adds itself.
+  no files copied; Paste is Ctrl+V), Open in new window (a second Kokodir
+  window, one title bar down and right, the same size, maximized if this one
+  is, and at the screen's top left if it would go off screen), Open in Explorer
+  and Search in Explorer (for what Kokodir leaves to Explorer, 6), then Windows'
+  folder menu (New, Properties...), which lacks the Paste items Explorer adds
+  itself.
   Ctrl+C marks files "copy or link" as Explorer does, otherwise Windows refuses
   Paste shortcut. The Menu key or Shift+F10 opens the focused item's menu.
   Owner-drawn and cascading menus (Send to, New, Open with, other programs'
@@ -826,7 +827,7 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 - Drag and drop: files dragged from the list to any program or folder (copy,
   move, link; a This PC drive only copy and link), and dropped from anywhere on
   the list (the folder shown), a tab, or a tree folder (5.5). A right-drag, and
-  a plain drop into Qoqdir that could move files, give Windows' drop menu (Copy
+  a plain drop into Kokodir that could move files, give Windows' drop menu (Copy
   here, Move here, Create shortcuts here, Cancel), so nothing moves by accident;
   while the menu is up, the drop target stays highlighted. With Ctrl, Shift or
   Alt a drop copies, moves or links at once; one that can only copy (a zip
@@ -844,9 +845,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 - When a drop would ask, the drag tip says "Copy or move to" the folder, with
   no icon (none of Windows' icons means "a menu will come"); with Ctrl, Shift
   or Alt it's Windows' own tip.
-- Undo is Windows': Ctrl+Z on the desktop or in Explorer undoes Qoqdir's last
+- Undo is Windows': Ctrl+Z on the desktop or in Explorer undoes Kokodir's last
   rename, move, copy or delete (one undo list per session). Other programs
-  can't trigger it, so Qoqdir has no undo of its own.
+  can't trigger it, so Kokodir has no undo of its own.
 
 ### 5.9 Keys and mouse
 Anywhere in the window:
@@ -889,13 +890,13 @@ In the file list:
 | Esc | clear the filter |
 | any character | start filtering |
 
-Keys are handled only for Qoqdir's own window. Dialogs opened from it
+Keys are handled only for Kokodir's own window. Dialogs opened from it
 (Properties, copy progress) keep their own keys.
 
 A held Enter repeats. Enter (also with Ctrl or Alt) acts once, on the first
 press; the repeats must not reach anything that gets the focus after it, such
 as the list after a folder opened from the address bar or the notes, or a
-question Qoqdir asks right then: before a notes line runs (5.12), or before
+question Kokodir asks right then: before a notes line runs (5.12), or before
 more than 15 files open (5.4). In the notes, Enter alone still types new lines.
 
 ### 5.10 Command line
@@ -903,9 +904,9 @@ Options start with `-`; the folder options take their folder after `=`. No
 console window appears.
 
 ```
-qoqdir [options] [folder ...]
+kokodir [options] [folder ...]
 
-  {folder}           open the folder in a tab (relative paths work: qoqdir .)
+  {folder}           open the folder in a tab (relative paths work: kokodir .)
   {file}             open the file's folder in a tab, with the file selected
   --tab="{folder}"   the same: --tab="D:\logs"
   -t="{folder}"      short for --tab=: -t="D:\logs"  -t="C:\My Files"
@@ -926,8 +927,8 @@ qoqdir [options] [folder ...]
 - A file opens its folder with the file selected (`explorer /select,`). It's
   found to be a file when its tab loads, so a server that is off never holds up
   the start (4.1); a folder opened in that tab before then is shown instead.
-- `qoqdir .` opens the terminal's folder; `D:` is `D:\`, `D:work` is
-  `D:\work`; `qoqdir "This PC"` opens This PC, as the address bar does.
+- `kokodir .` opens the terminal's folder; `D:` is `D:\`, `D:work` is
+  `D:\work`; `kokodir "This PC"` opens This PC, as the address bar does.
 - A folder that can't be opened still gets its tab, "not available" (4.3),
   because network drives may connect later.
 - `-h`, `--help`, `-?` print the help and exit with 0; an unknown option prints
@@ -950,13 +951,13 @@ qoqdir [options] [folder ...]
   tab stops. Then the codes of a command (5.12) in a few lines, with one
   example, where a user's own tools go and where more is (the notes' Commands
   and codes). It ends with the command line by
-  example and "More detail: type qoqdir --help in a terminal".
+  example and "More detail: type kokodir --help in a terminal".
 - When the first folder shows, the status bar says "F1 shows the keys", unless
   it has something else to say; a folder that fails to open says why instead.
-- `--selftest` runs the self-test (7.2) in `qoqdir-test.exe`; the exe users get
+- `--selftest` runs the self-test (7.2) in `kokodir-test.exe`; the exe users get
   treats it as unknown. It isn't in the help.
 
-### 5.11 Settings (`qoqdir.ini`)
+### 5.11 Settings (`kokodir.ini`)
 Saved when the window closes or Windows shuts down, and loaded at start:
 - window position and size (the normal, restored size, in screen coordinates,
   so a taskbar at the top or left doesn't move it at every start) and whether it
@@ -1046,7 +1047,7 @@ is on a monitor.
   background tab). A line of only blanks and quotes does nothing. The line is
   never left in the address bar, however it ends, because Enter there would run
   it without asking.
-- Before such a line runs a command or opens a file, Qoqdir asks ("Run this
+- Before such a line runs a command or opens a file, Kokodir asks ("Run this
   line from the notes?", "Open this file from the notes?"), showing the whole
   line in rows of 80 characters (keeping an emoji's two halves together),
   because any program can write the notes file and text comes in by drag and
@@ -1114,7 +1115,7 @@ is on a monitor.
   itself. The others: a `%` and a letter that is no code stays as typed (the
   Desktop Entry specification refuses the line, but a Windows variable looks
   the same, and so does cmd's `for %i`); and a code may be inside quotes, as
-  Qoqdir quotes each value itself. Outside the braces `%d` is the folder
+  Kokodir quotes each value itself. Outside the braces `%d` is the folder
   shown, not the day. A name that starts a word with anything but a letter, a
   digit, `.` or `_` gets `.\` in front, so no program takes it for an option
   or a command (`-x`; `+!cmd`, which nvim runs; `@file`, whose lines gcc reads
@@ -1147,7 +1148,7 @@ is on a monitor.
     name, as wsldl names their launchers), ssh, plink, mintty, Git's git-bash,
     MSYS2's launchers and conhost, which hand their arguments joined to a
     shell. cmd and `.bat`
-    and `.cmd` files take blanks too, in the quotes Qoqdir puts round such a
+    and `.cmd` files take blanks too, in the quotes Kokodir puts round such a
     value, unless another word of the line names a shell or a launcher, which
     would split the value there again (`cmd /c powershell ...`, `cmd /c
     cd&&powershell ...`, `sudo cmd ...`; every word, split at blanks, quotes
@@ -1162,7 +1163,7 @@ is on a monitor.
     path, rename the file or its folder, or start the program directly, not
     through a shell"), checked once the program is found, after any question.
   - cmd takes the quotes off a first word after its `/c` or `/k` that is no
-    program's name (`cmd /k "a b.txt"` would run `a`), so a value Qoqdir
+    program's name (`cmd /k "a b.txt"` would run `a`), so a value Kokodir
     quotes there gets one more pair, which cmd takes off instead. Quotes typed
     there are cmd's to take off, as in a terminal (`cmd /c "dir /b" >
     %p.txt`): its values take no blank then ("(quotes in the line)"). A
@@ -1172,7 +1173,7 @@ is on a monitor.
     (`certutil -hashfile a.txt SHA256.bat`): "cmd could take a command in
     quotes for a file's name: take the quotes off". Without them it is the
     same command. cmd reads its own options joined (`/d/c`), with the command
-    right after (`/cdir`) and in quotes (`"/c"`) too, where Qoqdir would not
+    right after (`/cdir`) and in quotes (`"/c"`) too, where Kokodir would not
     find its `/c` (`cmd /d/c "a b.txt"` would run `a`). So up to the `/c`,
     `/k` or `/r` each is a word of its own, for a cmd started later in the
     line too, or nothing runs: "In a line with codes, cmd's /c and /k stand
@@ -1233,7 +1234,7 @@ is on a monitor.
     follows the question's rules too: over 500 characters it isn't run ("Too
     long to show in the question: not run"), nor with a character that doesn't
     show ("A character in it does not show: not run").
-- The text is kept in `qoqdir-notes.txt` next to the exe, as UTF-8, with a page
+- The text is kept in `kokodir-notes.txt` next to the exe, as UTF-8, with a page
   break (U+000C) between notes, so another editor shows them one after another.
   A page break typed into a note is saved as a blank. A byte order mark at the
   start is not part of the notes. A CR, an LF or both end a line, and CR CR LF
@@ -1270,7 +1271,7 @@ is on a monitor.
   changed again once it is. In a folder it can't write to, a window without a
   notes file has no notes ("No notes here: this folder can't be written to").
 - Any window can change the notes, and so can a window on another PC that runs
-  Qoqdir from the same shared folder. A window holds their file only from a
+  Kokodir from the same shared folder. A window holds their file only from a
   change until it is saved, two seconds later (other programs can still read
   it), so no other window writes it meanwhile, and then lets it go. A window
   reads the file again when it comes to the front, once more 2.5 s later, when
@@ -1456,10 +1457,10 @@ At least these, with concrete examples:
   CommandLineToArgvW; two spellings being one name in lower case exactly when
   Windows' comparison says so (not past U+FFFF: U+10400 and U+10428 are two).
 
-### 7.2 Self-test (`qoqdir-test --selftest`)
-`qoqdir-test.exe` is the same compiled app as `qoqdir.exe` plus the self-test,
+### 7.2 Self-test (`kokodir-test --selftest`)
+`kokodir-test.exe` is the same compiled app as `kokodir.exe` plus the self-test,
 which users don't get. It runs the real app on a fresh test folder in `%TEMP%`
-(for example `%TEMP%\qoqdir-selftest`) and drives it from inside the process,
+(for example `%TEMP%\kokodir-selftest`) and drives it from inside the process,
 through the app's own key handling and controls, never global input. It writes
 one line per step (`ok` or `FAIL`, with timings) to a log next to that folder,
 then the lines from its crash log (each 5 s hang, with where the window thread
@@ -1468,7 +1469,7 @@ code 0 only if every step passed. It must:
 - never take the focus (the window opens without activating), never beep,
   never show a window that waits for an answer, and never open an Explorer
   window (Windows' copy progress may flash up during copy steps);
-- leave the real `qoqdir.ini` and Bookmarks alone (it uses a Bookmarks folder
+- leave the real `kokodir.ini` and Bookmarks alone (it uses a Bookmarks folder
   in the test folder);
 - use the documentation address `192.0.2.1` for an unreachable network (nothing
   ever answers there), and start the steps that cancel such a load while it is
@@ -1564,7 +1565,7 @@ expected result:
     cut (Delete leaves both), and the status bar says why; the same for `CON` and
     `com1` (Delete alone or with `report`, a new name, Ctrl+X, Enter all hand
     Windows nothing), named as device names. The shell refuses an item by its
-    path for exactly the names Qoqdir treats as device names.
+    path for exactly the names Kokodir treats as device names.
 15. `\\192.0.2.1\share` typed with Enter returns within 100 ms; another folder
     opened right after cancels it and is shown.
 16. `sub` typed opens it in this tab, `..` goes back up; no Explorer window. So
@@ -1626,7 +1627,7 @@ expected result:
     Open file location shows the target's folder in this tab with the target
     selected, from the list and from a bookmark. With This PC copied (an item
     with no file path), the empty space offers Paste. A tab made on a file
-    (`qoqdir <file>`) shows its folder with the file selected, in one read,
+    (`kokodir <file>`) shows its folder with the file selected, in one read,
     also when a failed move overtakes that read. A refresh that finds a file in
     its folder's place shows that file's folder with the file selected and no
     filter. Open on a program's menu starts it in its own folder, like Enter. A
@@ -1709,7 +1710,7 @@ expected result:
     was minimized. Ctrl+Shift+3 shows the icons, drawn by Windows
     from its large icon list, the focused file still focused and the button
     showing a list; scrolled, a refresh keeps the place. The button goes to
-    details, drawn by Qoqdir again, and back; Ctrl+Shift+6 shows details and the
+    details, drawn by Kokodir again, and back; Ctrl+Shift+6 shows details and the
     button a grid.
 44. With three tabs, a press on the first tab that slips just into the next
     moves nothing; pressing `sub` makes it current at once, and dragging it to
@@ -1901,7 +1902,7 @@ expected result:
     of a date's is darker than its gray. With focus frames hidden, the focused
     row keeps its line. Its rows are 5 pixels (at 100%) taller than Windows
     makes them, and the tree's nodes too (rounded down to an even height). Its
-    rows drawn by Qoqdir and by Windows (a switch makes Windows draw them, given
+    rows drawn by Kokodir and by Windows (a switch makes Windows draw them, given
     its icons and so its own row height) are identical pixel for pixel: plain,
     selected, list unfocused, hovered, hovered and selected, framed, highlighted
     by a drag, and cut with "…" in columns 40 to 85 pixels wide; the same in a
@@ -1950,10 +1951,10 @@ expected result:
     folder, and starts no cmd in a network folder, saying why. Two shortcuts
     to it in `sub`, one with arguments (a %VAR% among
     them), a hotkey and Run minimized, one with a Start in of `%SystemRoot%`
-    and an odd window state, start from Qoqdir with the folder, command line,
+    and an odd window state, start from Kokodir with the folder, command line,
     window state, hotkey, monitor, error mode, environment and shortcut Windows
     gives them. With the shortcut or the program marked as downloaded, or the
-    shortcut set to run as administrator, Qoqdir leaves it to Windows.
+    shortcut set to run as administrator, Kokodir leaves it to Windows.
     Its name typed in quotes, or with a space or period after it, starts nothing
     from the folder shown; a two-word shortcut to it, typed with a space after,
     in quotes with blanks around, named `v1.2 probe.lnk` (also next to a folder
@@ -1981,7 +1982,7 @@ expected result:
     starting and says so; a close while a second run of 1.5 s is to start
     leaves the window open, once, saying why, and the line then ends as it
     would; not counted as one, it isn't told; cmd.exe and a .cmd file are
-    console programs, Explorer and Qoqdir are not; Ctrl+`'s terminal is
+    console programs, Explorer and Kokodir are not; Ctrl+`'s terminal is
     Windows Terminal or System32's cmd, never a wt.exe or cmd.exe put in the
     tools folder, and a lookup that leaves the folder out doesn't find the copy
     there. A line for
@@ -2005,9 +2006,9 @@ expected result:
     typed with U+202E it isn't run, and the status bar doesn't mention the
     notes; with nothing selected, `%b` runs nothing and says why, and a notes
     line with `%{%Y-%m-%d}` runs once with the day, shown in its question;
-    cmd isn't given the name with the `&`; `cmd /c qoqdir-planted %n` runs
-    nothing while a `qoqdir-planted.bat` is in the folder shown, and says
-    which; a copy whose name has a blank, typed in quotes (`"qoqdir probe"
+    cmd isn't given the name with the `&`; `cmd /c kokodir-planted %n` runs
+    nothing while a `kokodir-planted.bat` is in the folder shown, and says
+    which; a copy whose name has a blank, typed in quotes (`"kokodir probe"
     %n`), runs. Run this line on the notes' menu goes to the folder on the
     caret's line.
     A copy that faults inside a DLL, in its window procedure, logs exception
@@ -2098,7 +2099,7 @@ is ended and fails, as does one that exits with a code other than 0 or logs a
 crash or hang (in the checks' own temp folder, never the user's crash log):
 - `--tab=C:\Users\Public -t="c:\users\public"` opens one window, "Public", with
   one tab. Started without focus (`SW_SHOWNOACTIVATE`, as the checks start
-  every window), it doesn't take any. After closing, `qoqdir.ini` holds no
+  every window), it doesn't take any. After closing, `kokodir.ini` holds no
   tabs or paths, and `Bookmarks` exists next to the exe.
 - No arguments: the home folder. A file opens its folder: `"%WINDIR%\win.ini"`
   gives "Windows".
@@ -2106,10 +2107,10 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   columns), exit code 0; `-x` writes the error then the help, exit code 1. With
   no terminal (as from a shortcut), `-x` shows both in a box titled with the
   version, exit code 1. F1 (a key posted to the list) shows the keys help,
-  pointing to `qoqdir --help`. Printing in a terminal is checked by hand.
+  pointing to `kokodir --help`. Printing in a terminal is checked by hand.
 - The window shows within 2 s of starting, twice 4.7's 1 s (not on the copy's
   first start, which a virus scanner reads first).
-- A damaged `qoqdir.ini` (a position far off any screen, a column width below
+- A damaged `kokodir.ini` (a position far off any screen, a column width below
   zero or of zero) gives the defaults for those; a width far wider than any
   screen, at a position only that width reaches a screen from, still opens on a
   monitor.
@@ -2130,7 +2131,7 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   the file says (position, tree, notes and how wide, view, rows, sort arrow,
   column widths)
   and saves every value again on close, give or take a pixel of rounding.
-- With no `qoqdir.ini` or an empty one, and no notes file or an empty one, it
+- With no `kokodir.ini` or an empty one, and no notes file or an empty one, it
   starts with the defaults: details, the tree, the notes empty and writable,
   with their strip. An empty folder shows "0 items", `"This PC"` shows This PC.
   With Home on a server that never answers, it shows at once and answers, with
@@ -2152,7 +2153,7 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
 
 ### 7.4 Watching for popups
 While the self-test runs, a script lists every new visible window from any
-program, not just Qoqdir, so a Windows error window caused by the app gets
+program, not just Kokodir, so a Windows error window caused by the app gets
 noticed. Only the test's own main window (and Windows' copy progress from the
 test's process) is expected. The script only reports: it never closes or
 touches another program's window, because other programs keep running and
@@ -2161,7 +2162,7 @@ appears, and a run still going after 30 minutes (a step waiting on such a box
 never ends) is ended and fails, so the report still comes.
 
 ### 7.5 Deeper checks
-On every push, GitHub builds Qoqdir and runs 7.1 to 7.4 on its newest Windows,
+On every push, GitHub builds Kokodir and runs 7.1 to 7.4 on its newest Windows,
 on Windows Server 2022 (Windows 10's line) and on Windows 11 on ARM (the x64
 exe), with the GCC that builds the releases and with MSYS2's current GCC
 (`docs/BUILDING.md`, section 6).
@@ -2181,7 +2182,7 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   the analyzer's 14 findings were all library code it misreads.
 - Repeated runs: every check 20 times in a row, the last five with half the
   cores kept busy. 2026-12-20: all 20 passed.
-- Leak run: the self-test with `QOQDIR_SOAK_MINUTES=60` adds an hour of
+- Leak run: the self-test with `KOKODIR_SOAK_MINUTES=60` adds an hour of
   scenario 68's rounds (with the filter typed and cleared, every tenth round
   through System32), logging what the process holds each minute. From the fifth
   minute on, handles may grow by at most 50, GDI and USER objects by 20,
@@ -2192,8 +2193,8 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   grows the same (Windows 11, build 26300).
   2026-12-20: handles and objects level; private memory 19 to 37 MB in 126,862
   moves, 8.7 KB for each read of System32. In a run that counted every new and
-  delete, Qoqdir's own heap stayed level and the process gained one heap for
-  each of those reads. 2026-12-03: 14 to 21 MB in some 55,000 moves, Qoqdir's
+  delete, Kokodir's own heap stayed level and the process gained one heap for
+  each of those reads. 2026-12-03: 14 to 21 MB in some 55,000 moves, Kokodir's
   heap level.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
@@ -2224,7 +2225,7 @@ Write down what goes wrong, with the step:
    the filter box, the tree, the notes and the list, each saying what it is;
    the buttons and the filter box are read with their keys ("Back
    (Alt+Left)"); in the list, the focused item's name.
-3. High contrast (Left Alt+Left Shift+Print Screen), turned on while Qoqdir
+3. High contrast (Left Alt+Left Shift+Print Screen), turned on while Kokodir
    runs: its colours replace the gray at once, and the selected row, the focus,
    the toolbar icons, the tab bars and their current tabs, and the lines all
    show. On Windows 11 the tabs leave the title bar, and come back when it's
@@ -2240,19 +2241,19 @@ Write down what goes wrong, with the step:
    empty-space menu has Move, Copy and Clear picked items only while some are
    picked.
 7. Focus coming back: with the focus in the filter box, click another window,
-   then Qoqdir's; the focus is in the filter box again (4.6).
+   then Kokodir's; the focus is in the filter box again (4.6).
 8. 10,000 files: with all selected, the right-click menu, a drag and Delete
    each come within a few seconds (4.7). Shift+Delete on a few asks with
    Windows' box first (4.8).
-9. Undo: a file renamed, copied and deleted in Qoqdir; Ctrl+Z in Explorer
+9. Undo: a file renamed, copied and deleted in Kokodir; Ctrl+Z in Explorer
    undoes each, the last first (5.8).
 10. A file dragged onto the notes with the right button leaves its path and
     opens no menu (5.12).
 11. A file another program holds (a document open in Word): Delete and a new
-    name bring Windows' "File In Use"; Cancel leaves it, and Qoqdir answers the
+    name bring Windows' "File In Use"; Cancel leaves it, and Kokodir answers the
     whole time (4.1, 4.8).
 12. A file no program is set up for (`README`): Enter brings Windows' "How do
-    you want to open this?"; Qoqdir answers while it's up (4.1).
+    you want to open this?"; Kokodir answers while it's up (4.1).
 13. A deleted junction (`mklink /J`) goes to the Recycle Bin alone: its target
     keeps all its files (4.8).
 14. The selection box (5.4): pressed below the last row, or on a row's date,
@@ -2269,7 +2270,7 @@ Write down what goes wrong, with the step:
 15. Home (5.1): its menu has "Make this folder Home", grayed out on This PC,
     and "Reset Home to user folder", grayed out until another is chosen. A
     folder with a Chinese name made Home opens at the next start, and
-    `qoqdir.ini`, now UTF-16, keeps its other values; with that folder renamed,
+    `kokodir.ini`, now UTF-16, keeps its other values; with that folder renamed,
     the next start opens the user folder and says why.
 16. The notes' menu (5.12): Run this line, grayed out only on an empty note,
     does what Ctrl+Enter does. Sort A to Z and Sort Z to A are grayed out on an

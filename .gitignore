@@ -13,7 +13,7 @@
 
 # What the program writes next to its exe when run from here, and logs
 *.ini
-qoqdir-notes.txt
+kokodir-notes.txt
 Bookmarks/
 *.lnk
 *.url

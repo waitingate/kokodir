@@ -5,7 +5,7 @@
 # which must still start: Windows then used its own. Needs MinGW's objdump on the PATH. Used by scripts\build.ps1
 # -Test, scripts\release.ps1 and the build on GitHub, so the rules live here once.
 #
-#   powershell -File tests\exe-checks.ps1 -Exe build\qoqdir.exe
+#   powershell -File tests\exe-checks.ps1 -Exe build\kokodir.exe
 param([Parameter(Mandatory)][string]$Exe)
 # A missing exe or an unreadable one must fail the check, not let the size and user-path checks pass on a null.
 $ErrorActionPreference = 'Stop'
@@ -22,7 +22,7 @@ $others = @($imports | Where-Object { $_ -notmatch $protected } | Sort-Object -U
 Add-Type -Namespace ExeChecks -Name Errors -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
 [void][ExeChecks.Errors]::SetErrorMode(0x8003)   # a copy that can't start says so in its exit code, not in a box
 function StartsWithStandIn([string]$dll) {
-  $dir = Join-Path $env:TEMP 'qoqdir-exe-checks'
+  $dir = Join-Path $env:TEMP 'kokodir-exe-checks'
   if (Test-Path $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
   New-Item -ItemType Directory $dir | Out-Null
   $copy = Join-Path $dir (Split-Path $Exe -Leaf)

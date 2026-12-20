@@ -3,24 +3,24 @@
 #include <winver.h>
 #include "../src/version.h"
 
-CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "qoqdir.manifest"
-1 ICON "qoqdir.ico"   // the window's, the taskbar's and Explorer's icon for the exe (drawn by make-icon.ps1)
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "kokodir.manifest"
+1 ICON "kokodir.ico"   // the window's, the taskbar's and Explorer's icon for the exe (drawn by make-icon.ps1)
 
 // What the exe's Properties show (Details tab), and Task Manager's name for the process.
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION QOQDIR_VERSION_NUMBERS
-PRODUCTVERSION QOQDIR_VERSION_NUMBERS
+FILEVERSION KOKODIR_VERSION_NUMBERS
+PRODUCTVERSION KOKODIR_VERSION_NUMBERS
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Qoqdir"
-            VALUE "FileVersion", QOQDIR_VERSION
+            VALUE "FileDescription", "Kokodir"
+            VALUE "FileVersion", KOKODIR_VERSION
             VALUE "LegalCopyright", "Copyright (c) 2026 waitingate. MIT License."
-            VALUE "OriginalFilename", "qoqdir.exe"
-            VALUE "ProductName", "Qoqdir"
-            VALUE "ProductVersion", QOQDIR_VERSION
+            VALUE "OriginalFilename", "kokodir.exe"
+            VALUE "ProductName", "Kokodir"
+            VALUE "ProductVersion", KOKODIR_VERSION
         END
     END
     BLOCK "VarFileInfo"

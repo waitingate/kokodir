@@ -1,6 +1,6 @@
-# Running your own tools from Qoqdir
+# Running your own tools from Kokodir
 
-Qoqdir can run a command on the files you select. You write the command once,
+Kokodir can run a command on the files you select. You write the command once,
 with a few placeholders in it, and run it whenever you need it. That's handy
 for the jobs you do again and again, like packing files into an archive,
 converting videos or shrinking pictures.
@@ -8,7 +8,7 @@ converting videos or shrinking pictures.
 ## A first example
 
 1. Download `7zr.exe` from [7-zip.org](https://www.7-zip.org/download.html)
-   and put it in a folder called `qoqdir-tools` next to `qoqdir.exe`. Qoqdir
+   and put it in a folder called `kokodir-tools` next to `kokodir.exe`. Kokodir
    should be in a folder of its own for that, not directly in Downloads or on
    the Desktop (see [Where to put your tools](#where-to-put-your-tools)).
 2. Write this line in the notes:
@@ -18,7 +18,7 @@ converting videos or shrinking pictures.
 3. Select a few files in the list, click on that line in the notes and press
    Ctrl+Enter.
 
-Qoqdir shows you the command it's about to run and asks first. Say yes, and
+Kokodir shows you the command it's about to run and asks first. Say yes, and
 the files you selected go into one archive named after the first of them, so
 `a-1.txt`, `a-2.txt` and `a-3.txt` end up in `a-1.7z`.
 
@@ -27,7 +27,7 @@ It runs in the folder you're looking at.
 
 ## The placeholders
 
-`%e` and `%N` in that line are placeholders. Before the command runs, Qoqdir
+`%e` and `%N` in that line are placeholders. Before the command runs, Kokodir
 puts in the names of the files you selected:
 
 | Write | You get | Runs |
@@ -73,27 +73,27 @@ aren't allowed, because a file name can't have them. One thing to watch:
 
 ## Where to put your tools
 
-Make a folder called `qoqdir-tools` next to `qoqdir.exe` and put your programs
-in it. When a command names a program, Qoqdir first looks where Windows
-usually looks, then in that folder. The folder travels with Qoqdir, so your
-notes keep working when you run Qoqdir from a USB stick, a network share or
+Make a folder called `kokodir-tools` next to `kokodir.exe` and put your programs
+in it. When a command names a program, Kokodir first looks where Windows
+usually looks, then in that folder. The folder travels with Kokodir, so your
+notes keep working when you run Kokodir from a USB stick, a network share or
 another PC.
 
 Programs you've installed (ffmpeg, Python, VS Code) work as well, as long as
 Windows can find them by name. If one of them has the same name as a program
-in `qoqdir-tools`, the installed one runs, so give yours another name. This
-way a file someone slips into `qoqdir-tools` can add a program, but it can
+in `kokodir-tools`, the installed one runs, so give yours another name. This
+way a file someone slips into `kokodir-tools` can add a program, but it can
 never take the place of one you already have, like `cmd` or `git`.
 
-Keep `qoqdir.exe` in a folder of its own, because anything that can write next
-to it can change what Qoqdir runs. That's why Qoqdir ignores `qoqdir-tools`
-while `qoqdir.exe` sits directly in Downloads or on the Desktop, where
+Keep `kokodir.exe` in a folder of its own, because anything that can write next
+to it can change what Kokodir runs. That's why Kokodir ignores `kokodir-tools`
+while `kokodir.exe` sits directly in Downloads or on the Desktop, where
 archives get unpacked. The status bar tells you when a program isn't found
-because of that. A folder like `%LOCALAPPDATA%\Programs\Qoqdir` is fine, and
+because of that. A folder like `%LOCALAPPDATA%\Programs\Kokodir` is fine, and
 so is a USB stick, or a folder of its own inside Downloads (Windows' Extract
 All makes one).
 
-Qoqdir never runs a program from the folder you're looking at, so a file
+Kokodir never runs a program from the folder you're looking at, so a file
 someone left in your Downloads folder can't pretend to be one of your tools.
 A shell like `cmd` is different: it looks in the folder you're in first. So
 when a line with placeholders goes through cmd, or through a launcher like
@@ -103,7 +103,7 @@ one of the line's words (a `certutil.bat` or `certutil.exe` for
 mean that one, write `.\certutil`.
 
 cmd only looks on the PATH and in the folder you're in, not in
-`qoqdir-tools`. A batch file that a command starts (an npm tool like
+`kokodir-tools`. A batch file that a command starts (an npm tool like
 `prettier.cmd`, or one of your own) finds the programs it calls the same way,
 in the folder you're in first.
 
@@ -198,7 +198,7 @@ same for every file, not the file's own date.
 
 ## Good to know
 
-You don't need quotes. Qoqdir adds them around names with spaces, or with
+You don't need quotes. Kokodir adds them around names with spaces, or with
 `'`, `[` or `{`, which Git's and other Unix-style programs read in their own
 way. Don't put your own quotes around a placeholder in the middle of a word;
 quotes around a whole word are fine.
@@ -216,7 +216,7 @@ open until you close it.
 
 To stop, press Ctrl+C in the program's window, or close it. The files it
 hasn't got to yet are skipped. A `cmd /k` window is the exception: you close it
-once you've read it, and then the next file goes on. If you close Qoqdir in
+once you've read it, and then the next file goes on. If you close Kokodir in
 the middle, it warns you first; close it again and the rest is skipped.
 
 Shells need some care, because they read characters like `&` in a name as
@@ -266,6 +266,6 @@ would quietly work in a different folder. Nor does any shell's line with
 placeholders, since it might start cmd. Open the share through a drive letter
 instead.
 
-Qoqdir always asks before a line that would run more than 15 times, or that
+Kokodir always asks before a line that would run more than 15 times, or that
 would work on a whole drive or your home folder, even if you told it not to
 ask.

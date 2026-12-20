@@ -313,7 +313,7 @@ bool App::saveTabsAt(const std::wstring& tabsDir) {
     // Each tab is written as a shortcut, and one to a folder on a server that stopped answering would hold the
     // window for Windows' timeout. Those servers are asked first, 3 s at most (a window is called not responding
     // after 5): one that is late keeps the window, as a failed save does (4.1).
-    // The Tabs folder is asked too: Qoqdir run from a share keeps its Bookmarks there. And a save still writing there
+    // The Tabs folder is asked too: Kokodir run from a share keeps its Bookmarks there. And a save still writing there
     // (a Ctrl+S of this window or another, on a server that stopped meanwhile) is waited for 3 s at most.
     std::vector<std::wstring> folders = tabFolders(), asked = folders;
     asked.push_back(tabsDir);

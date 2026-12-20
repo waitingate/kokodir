@@ -1,4 +1,4 @@
-// The settings in qoqdir.ini (5.11), read at the start and written as the window closes, and Home (5.1), kept there too.
+// The settings in kokodir.ini (5.11), read at the start and written as the window closes, and Home (5.1), kept there too.
 #include "parts.h"
 
 #include "shell.h"
@@ -17,7 +17,7 @@ Placement placementOf(HWND wnd) {
     return p;
 }
 
-// qoqdir.ini's [Window] section in one read: each GetPrivateProfileStringW opens and reads the whole file again, and
+// kokodir.ini's [Window] section in one read: each GetPrivateProfileStringW opens and reads the whole file again, and
 // each WritePrivateProfileStringW writes it all again, which on a USB stick or a share adds up.
 std::map<std::wstring, std::wstring> readIniSection(const std::wstring& ini) {
     for (DWORD size = 1024;; size = std::min<DWORD>(size * 4, 32767)) {
@@ -27,7 +27,7 @@ std::map<std::wstring, std::wstring> readIniSection(const std::wstring& ini) {
     }
 }
 
-// qoqdir.ini as UTF-16, which Windows then keeps: written into a file in the system's code page, a folder name with
+// kokodir.ini as UTF-16, which Windows then keeps: written into a file in the system's code page, a folder name with
 // letters outside that page would come back as question marks (Home, 5.11). A file in the code page is turned, all its
 // keys kept, by way of a new file beside it that then takes its place; only none yet starts as an empty UTF-16 one.
 bool unicodeIni(const std::wstring& ini) {
@@ -85,7 +85,7 @@ void App::homeChoice(int cmd, const std::wstring& here) {
 }
 
 // Missing, not a number, or far off any screen (a damaged file: a value stays within +/-100000, so sums like x + w
-// don't overflow): the fallback. The window numbers in qoqdir.ini.
+// don't overflow): the fallback. The window numbers in kokodir.ini.
 int App::iniNumber(const std::wstring& key, int fallback) const {
     auto found = iniValues_.find(toLower(key));
     if (found == iniValues_.end()) return fallback;

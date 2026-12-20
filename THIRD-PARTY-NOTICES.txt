@@ -1,6 +1,6 @@
-Third-party notices for qoqdir.exe
+Third-party notices for kokodir.exe
 
-qoqdir.exe is built with MinGW-w64 GCC (winlibs gcc-13.2.0-mingw-w64ucrt-11.0.1-r8)
+kokodir.exe is built with MinGW-w64 GCC (winlibs gcc-13.2.0-mingw-w64ucrt-11.0.1-r8)
 and contains parts of MinGW-w64's runtime libraries, whose licenses follow.
 
 It also contains parts of GCC's own runtime libraries (libstdc++, libgcc). The GCC
