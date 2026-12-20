@@ -540,6 +540,7 @@ void App::showIcons(bool icons) {
     list_.showIcons(icons);
     for (Tab& t : tabs_) t.view.top = -1;
     for (auto& [at, t] : closed_) t.view.top = -1;   // and those Ctrl+Shift+T brings back
+    pending_.view.top = kept_.view.top = queued_.view.top = -1;   // and a folder still being read, or to be read again
     SetWindowTextW(view_, icons ? L"\uE8FD" : L"\uE8A9");   // a list, or a grid
 }
 

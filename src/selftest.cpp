@@ -2759,6 +2759,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             closed_.pop_back();
         },
         [=] { return *closedTop == -1; });
+    // So does a folder being read (a tab switched to, its read still out when the view changes) or about to be again.
+    auto readTops = std::make_shared<std::vector<int>>();
+    add(L"...and that of a folder still being read, or waiting to be read again (5.4)",
+        [=, this] {
+            std::vector<int> was{pending_.view.top, kept_.view.top, queued_.view.top};
+            pending_.view.top = kept_.view.top = queued_.view.top = 7;
+            showIcons(!list_.icons());
+            *readTops = {pending_.view.top, kept_.view.top, queued_.view.top};
+            showIcons(!list_.icons());
+            pending_.view.top = was[0], kept_.view.top = was[1], queued_.view.top = was[2];
+        },
+        [=] { return *readTops == std::vector<int>{-1, -1, -1}; });
     add(L"(back to the test folder)", [=, this] { open(dir, Nav::New); }, oneTabHome);
     add(L"Ctrl+W on the last tab keeps it (the last tab cannot be closed)", [=, this] { selfTestKey('W', true); },
         oneTabHome);

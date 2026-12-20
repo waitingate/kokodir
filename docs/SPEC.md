@@ -1719,7 +1719,8 @@ expected result:
     tab back. A press on the × whose mouse another window takes closes
     nothing when the button comes up there later. Drawn while a drag is over
     another tab, no tab has a ×. Switching between icons and details forgets
-    the scroll place of closed tabs too. The second click of a double-click
+    the scroll place of closed tabs too, and that of a folder still being
+    read. The second click of a double-click
     on the last tab's ×, on the bar where that tab was, opens no tab.
 46. Ctrl+T from the first tab adds the new tab at the end. A worker reply
     number broadcast with a stray pointer, or with an object no worker handed
