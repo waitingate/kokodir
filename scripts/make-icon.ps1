@@ -1,9 +1,9 @@
 # Draws res\kokodir.ico: a yellow folder filling its square, like Windows' own, shaded a little lighter at the top,
 # with a red bookmark ribbon hanging over its front from above the top edge, and Kokodir's mark on the ribbon: a white
-# Q, a rounded square whose tail starts inside it. Every shape is drawn here from numbers on a 256 grid, nothing is
+# K, a stem with two arms from its middle. Every shape is drawn here from numbers on a 256 grid, nothing is
 # taken from another icon. There is a picture for every size Windows asks for at 100 to 200% scaling. The sizes up to
 # 64 are drawn eight times larger and shrunk, each straight edge first moved onto a whole pixel so that it comes out
-# solid; the Q is a letter from 40 up, is set pixel by pixel at 32 and 24, and is left out at 20 and 16, where the
+# solid; the K is a letter from 40 up, is set pixel by pixel at 32 and 24, and is left out at 20 and 16, where the
 # ribbon alone marks the folder. 16 to 32 are stored as plain bitmaps (the title bar and Explorer's lists use them
 # most), 40 to 256 PNG-compressed, which Windows reads: about 23 KB in all.
 Add-Type -AssemblyName System.Drawing
@@ -58,16 +58,21 @@ function Draw($size) {
     $g.FillPath((Shade 84 152 '#FFD75A' '#FFBE2E'), (RoundRect 8 84 240 152 14))       # the front
     if ($size -ge 48) { $g.DrawLine((Pen (Color '#FFFFFF' 110) 5), 22, (S 84) + 2.5, 234, (S 84) + 2.5) }   # the light along its top edge
     $x0, $x1 = Ribbon $g 150 36 $(if ($size -eq 16) { 64 } else { 70 }) 166   # four pixels wide at 16: five would be a third of the folder
-    if ($size -gt 32) { $pen = Pen (Color '#FFFFFF') 13; $g.DrawPath($pen, (RoundRect 166 90 38 38 8)); $g.DrawLine($pen, 190, 114, 214, 138) }   # the Q
+    if ($size -gt 32) {   # the K: a stem, and two arms from its middle to the right corners
+        $kx = S 170; $top = S 90; $bottom = S 128; $mid = ($top + $bottom) / 2; $pen = Pen (Color '#FFFFFF') 13
+        $g.DrawLine($pen, [float]$kx, [float]$top, [float]$kx, [float]$bottom)
+        $g.DrawLine($pen, [float]$kx, [float]$mid, [float](S 201), [float]$top)
+        $g.DrawLine($pen, [float]$kx, [float]$mid, [float](S 201), [float]$bottom)
+    }
     $g.Dispose()
     if ($ss -eq 1) { return $big }
     $bmp = New-Object System.Drawing.Bitmap $size, $size
     $g = [System.Drawing.Graphics]::FromImage($bmp); $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'HighQuality'; $g.CompositingMode = 'SourceCopy'
     $g.DrawImage($big, 0, 0, $size, $size); $g.Dispose()
-    if ($size -eq 32 -or $size -eq 24) {   # the Q pixel by pixel: a square ring of five in the middle of the ribbon, its tail from inside
+    if ($size -eq 32 -or $size -eq 24) {   # the K pixel by pixel, five by five in the middle of the ribbon
         $x = [Math]::Floor(($x0 + $x1) / $script:unit / 2 - 2); $y = [Math]::Floor(92 / $script:unit + 0.5); $w = [System.Drawing.Color]::White
-        for ($i = 0; $i -lt 5; $i++) { $bmp.SetPixel($x + $i, $y, $w); $bmp.SetPixel($x + $i, $y + 4, $w); $bmp.SetPixel($x, $y + $i, $w); $bmp.SetPixel($x + 4, $y + $i, $w) }
-        $bmp.SetPixel($x + 3, $y + 3, $w); $bmp.SetPixel($x + 5, $y + 5, $w)
+        for ($i = 0; $i -lt 5; $i++) { $bmp.SetPixel($x, $y + $i, $w) }
+        foreach ($p in @(4, 0), @(3, 1), @(1, 2), @(2, 2), @(3, 3), @(4, 4)) { $bmp.SetPixel($x + $p[0], $y + $p[1], $w) }
     }
     return $bmp
 }

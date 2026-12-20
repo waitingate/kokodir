@@ -278,8 +278,8 @@ settings", "Override high DPI scaling behavior" ticked, scaled by System.
 ## 4. The icon
 
 `res\kokodir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder with a
-red bookmark ribbon and a white Q on it, every shape from numbers in the
-script, one picture per size Windows uses at 100 to 200% (the Q set by hand at
+red bookmark ribbon and a white K on it, every shape from numbers in the
+script, one picture per size Windows uses at 100 to 200% (the K set by hand at
 24 and 32 px). Run `powershell -File scripts\make-icon.ps1` after changing it;
 the next build picks it up.
 
