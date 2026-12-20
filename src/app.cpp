@@ -405,7 +405,9 @@ void App::applyColors(bool highContrast) {
 }
 
 void App::layout() {
-    if (!status_) return;   // still creating the child windows
+    // Not while the child windows are still being made, nor while minimized, when the window has no size: a list with
+    // no height loses its scroll position in a refresh (4.5). Shown again, it is laid out (WM_SIZE).
+    if (!status_ || IsIconic(wnd_)) return;
     RECT rc;
     GetClientRect(wnd_, &rc);
     int w = rc.right, h = rc.bottom;
@@ -563,8 +565,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     switch (msg) {
-    case WM_SIZE:   // not while minimized: a list with no height loses its scroll position in a refresh (4.5)
-        if (wp != SIZE_MINIMIZED) layout();
+    case WM_SIZE:
+        layout();
         if (wp == SIZE_MAXIMIZED) keepMaximized_ = false;   // from now on its own state is saved (saveSettings)
         return 0;
     case WM_GETMINMAXINFO: {

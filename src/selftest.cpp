@@ -6633,6 +6633,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"(remove that file)", [=, this] { DeleteFileW(path(L"big\\zz minimized.dat").c_str()); refresh(); },
         [=, this] { return idle() && !listed(L"zz minimized.dat"); });
+    // A Move or Copy of picked items that ends then says so in the status bar, which lays the window out: not while it
+    // is minimized, or the list has no height for the refresh that follows. The worker's reply is the test's.
+    add(L"(minimized again, a copy of picked items ends, and another program adds a file)",
+        [=, this] {
+            list_.scrollToRow(5000);
+            top = list_.topRow();
+            selfTest_->minimizedHere = true;
+            ShowWindow(wnd_, SW_SHOWMINNOACTIVE);
+            post(wnd_, WM_APP_PUT, 1, std::make_unique<PutDone>());
+            writeFile(path(L"big\\zz minimized.dat"));
+        },
+        [=, this] { return idle() && listed(L"zz minimized.dat"); }, kNoticeMs);
+    add(L"a copy of picked items that ended while the window was minimized leaves the list its scroll position (4.5)",
+        [=, this] {
+            ShowWindow(wnd_, SW_SHOWNOACTIVATE);
+            selfTest_->minimizedHere = false;
+        },
+        [=, this] {
+            selfTest_->note = L"top row " + std::to_wstring(list_.topRow()) + L", was " + std::to_wstring(top);
+            return list_.topRow() == top;
+        });
+    add(L"(remove that file)", [=, this] { DeleteFileW(path(L"big\\zz minimized.dat").c_str()); refresh(); },
+        [=, this] { return idle() && !listed(L"zz minimized.dat"); });
     // Minimized by someone at the PC (Win+D), the window is shown again before the next step, without the focus, and
     // the run goes on (selfTestTick).
     auto frontBefore = std::make_shared<HWND>();

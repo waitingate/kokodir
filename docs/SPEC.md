@@ -1699,7 +1699,8 @@ expected result:
 43. In the 10,000-file folder, a 5-row scroll asked for by the program (a tab's
     saved place) takes under 25 ms, not the glide's 50. Scrolled down: a file
     added while the window is minimized is listed, and after restoring, the list
-    is scrolled where it was. Ctrl+Shift+3 shows the icons, drawn by Windows
+    is scrolled where it was, also when a copy of picked items ended while it
+    was minimized. Ctrl+Shift+3 shows the icons, drawn by Windows
     from its large icon list, the focused file still focused and the button
     showing a list; scrolled, a refresh keeps the place. The button goes to
     details, drawn by Qoqdir again, and back; Ctrl+Shift+6 shows details and the
