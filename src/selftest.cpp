@@ -9859,8 +9859,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             open(path(L"locked"), Nav::New);
         },
         [=, this] {
-            int stall = noteWaited();
-            return at(path(L"locked")) && sizesShown(*lockedSize) && list_.ownIconKnown(L"tool.exe") && stall < 100;
+            // The note says what is still missing: the step ran out of time once in an hour's leak run, and the
+            // window's wait alone did not say why.
+            bool there = at(path(L"locked")), sized = there && sizesShown(*lockedSize);
+            bool icon = list_.ownIconKnown(L"tool.exe");
+            const wchar_t* missing = !there   ? L"; the folder is not shown"
+                                     : !sized ? L"; the sizes are not shown"
+                                     : icon   ? L""
+                                     : list_.ownIconAsked(L"tool.exe")
+                                         ? (list_.readingIcons() ? L"; the icon's read is still out"
+                                                                 : L"; the icon's read gave none")
+                                     : GetUpdateRect(list_.hwnd(), nullptr, FALSE)
+                                         ? L"; no row asked for the icon: the list waits to be drawn"
+                                         : L"; no row asked for the icon, and nothing waits to be drawn";
+            int stall = noteWaited(missing);
+            return sized && icon && stall < 100;
         });
     auto readsThen = std::make_shared<int>(0);
     add(L"...and F5 reads them again, the window answering (4.1)",

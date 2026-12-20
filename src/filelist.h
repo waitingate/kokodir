@@ -84,6 +84,10 @@ public:
     // The own icons read so far for the folder shown (the self-test).
     size_t ownIconCount() const { return ownIcons_.size(); }
     bool ownIconKnown(const std::wstring& name) const { return ownIcons_.count(name) > 0; }
+    // What a missing own icon waits for (the self-test): whether a row has asked for it since the listing came, and
+    // whether a read of own icons is still out.
+    bool ownIconAsked(const std::wstring& name) const { return asked_.count(name) > 0; }
+    bool readingIcons() const { return readingFor_.has_value(); }
     // The row at a screen point, or -1: none over the column header, which Windows' hit test gives to the first row or
     // to one scrolled behind it, and none below the last row.
     int rowAt(POINT screenPt) const;
