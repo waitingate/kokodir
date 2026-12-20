@@ -2185,9 +2185,16 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   scenario 68's rounds (with the filter typed and cleared, every tenth round
   through System32), logging what the process holds each minute. From the fifth
   minute on, handles may grow by at most 50, GDI and USER objects by 20,
-  private memory by 16 MB. 2026-12-03: handles and objects level; private
-  memory 14 to 21 MB, all of it Windows' own work for System32, Qoqdir's heap
-  level.
+  private memory by 256 bytes for each move of those rounds. Windows itself
+  keeps about 150 of them: its icon handler for `.msc` files leaves a heap of
+  some 9 KB behind on every new thread that asks it for an icon, as each read
+  of System32 does, one move in 60. A program that only starts such threads
+  grows the same (Windows 11, build 26300).
+  2026-12-20: handles and objects level; private memory 19 to 37 MB in 126,862
+  moves, 8.7 KB for each read of System32. In a run that counted every new and
+  delete, Qoqdir's own heap stayed level and the process gained one heap for
+  each of those reads. 2026-12-03: 14 to 21 MB in some 55,000 moves, Qoqdir's
+  heap level.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.

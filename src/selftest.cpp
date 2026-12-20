@@ -8783,21 +8783,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // The leak run (SPEC 7.5), with QOQDIR_SOAK_MINUTES set: the rounds above go on for that many minutes, with the
     // filter typed and cleared, and every tenth round through System32 (thousands of icons and types). What the process
     // holds is logged each minute. From the fifth minute on nothing may keep growing: a leak of one handle or object a
-    // round would be over a thousand.
+    // round would be over a thousand. Memory is counted by the move: Windows keeps a heap of 9 KB for each read of
+    // System32 (its icon handler for .msc files, on every new thread that asks it), so a faster PC grows more in
+    // its hour.
     wchar_t soakText[8] = {};
     DWORD soakLength = GetEnvironmentVariableW(L"QOQDIR_SOAK_MINUTES", soakText, 8);
     if (int minutes = soakLength > 0 && soakLength < 8 ? _wtoi(soakText) : 0; minutes > 5) {
         struct Soak {
             ULONGLONG start = 0, sampleAt = 0;
             int step = 0;
-            std::vector<std::array<DWORD, 4>> held;   // a minute's handles, GDI and USER objects, private MB
+            std::vector<std::array<DWORD, 5>> held;   // a minute's handles, GDI and USER objects, private KB, moves
         };
         auto soak = std::make_shared<Soak>();
         auto holds = [=] {
             std::array<DWORD, 3> u = usage();
             PROCESS_MEMORY_COUNTERS_EX m{};
             GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m), sizeof m);
-            return std::array<DWORD, 4>{u[0], u[1], u[2], DWORD(m.PrivateUsage >> 20)};
+            return std::array<DWORD, 5>{u[0], u[1], u[2], DWORD(m.PrivateUsage >> 10), DWORD(soak->step)};
         };
         wchar_t sys[MAX_PATH];
         GetSystemDirectoryW(sys, MAX_PATH);
@@ -8807,12 +8809,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             [=, this] {
                 ULONGLONG now = GetTickCount64();
                 if (now >= soak->sampleAt && idle()) {
-                    std::array<DWORD, 4> h = holds();
+                    std::array<DWORD, 5> h = holds();
                     soak->held.push_back(h);
                     selfTestLog(L"      leak run, minute " + std::to_wstring(soak->held.size() - 1) + L": handles " +
                                 std::to_wstring(h[0]) + L", GDI " + std::to_wstring(h[1]) + L", USER " +
-                                std::to_wstring(h[2]) + L", private " + std::to_wstring(h[3]) + L" MB, moves " +
-                                std::to_wstring(soak->step) + L"\n");
+                                std::to_wstring(h[2]) + L", private " + std::to_wstring(h[3] >> 10) + L" MB, moves " +
+                                std::to_wstring(h[4]) + L"\n");
                     soak->sampleAt += 60000;
                 }
                 size_t tabsNow = soak->step % 6 == 4 ? 2 : 1;   // after the newest move
@@ -8839,13 +8841,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                     selfTest_->note = std::to_wstring(soak->held.size()) + L" minute(s) sampled";
                     return false;
                 }
-                const std::array<DWORD, 4>& from = soak->held[5];
-                const std::array<DWORD, 4>& to = soak->held.back();
+                const std::array<DWORD, 5>& from = soak->held[5];
+                const std::array<DWORD, 5>& to = soak->held.back();
+                DWORD moved = to[4] - from[4];
                 selfTest_->note = L"handles " + std::to_wstring(from[0]) + L" -> " + std::to_wstring(to[0]) + L", GDI " +
                                   std::to_wstring(from[1]) + L" -> " + std::to_wstring(to[1]) + L", USER " +
                                   std::to_wstring(from[2]) + L" -> " + std::to_wstring(to[2]) + L", private " +
-                                  std::to_wstring(from[3]) + L" -> " + std::to_wstring(to[3]) + L" MB";
-                return to[0] <= from[0] + 50 && to[1] <= from[1] + 20 && to[2] <= from[2] + 20 && to[3] <= from[3] + 16;
+                                  std::to_wstring(from[3]) + L" -> " + std::to_wstring(to[3]) + L" KB in " +
+                                  std::to_wstring(moved) + L" moves";
+                // 256 bytes a move: a KB for every four.
+                return to[0] <= from[0] + 50 && to[1] <= from[1] + 20 && to[2] <= from[2] + 20 &&
+                       to[3] <= from[3] + moved / 4;
             });
     }
     // The notes changed in another window, on this PC or on another that runs Qoqdir from the same folder (5.12). That
