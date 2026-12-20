@@ -1,7 +1,7 @@
 # Kokodir
 
 A small file explorer for Windows 10 and 11, with tabs, a folder tree and a
-detail list. It's one portable exe of about 420 KB, written in C++ and plain
+detail list. It's one portable exe of about 440 KB, written in C++ and plain
 Win32. No installer, and no network code.
 
 Get `kokodir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't

@@ -76,7 +76,7 @@ cmake -S . -B build -G Ninja      # once; Release unless told otherwise
 cmake --build build
 ```
 
-`kokodir.exe` is statically linked, one file of about 420 KB. GCC's runtime
+`kokodir.exe` is statically linked, one file of about 440 KB. GCC's runtime
 checks stay on: a bad index or a signed overflow stops the program and writes
 the reason to `%TEMP%\kokodir-crash.log`. For a build to step through with
 `gdb` (it comes with winlibs):
@@ -277,11 +277,12 @@ settings", "Override high DPI scaling behavior" ticked, scaled by System.
 
 ## 4. The icon
 
-`res\kokodir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder with a
-red bookmark ribbon and a white K on it, every shape from numbers in the
-script, one picture per size Windows uses at 100 to 200% (the K set by hand at
-24 and 32 px). Run `powershell -File scripts\make-icon.ps1` after changing it;
-the next build picks it up.
+`res\kokodir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder standing
+open with two sheets of paper in it, a red bookmark ribbon over its front and a
+white K on the ribbon, every shape from numbers in the script, one picture per
+size Windows uses at 100 to 200% (the K set by hand at 24 and 32 px, the finer
+shading left to the larger sizes). Run `powershell -File scripts\make-icon.ps1`
+after changing it; the next build picks it up.
 
 ## 5. Release
 
