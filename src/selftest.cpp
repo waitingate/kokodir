@@ -9388,8 +9388,24 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return IsWindow(wnd_) && dropped && exists(path(L"file1.txt")) &&
                    message() == L"Can't save the notes: closing again loses what was typed in them";
         });
+    // A note's title being typed then is kept, and its box goes: the notes get the focus it had, as when Enter ends it.
+    // Left to Windows it went to the box's parent, the strip, where no key shows anything.
+    add(L"...and with a note's title being typed then, the title is kept and the notes get the focus, not their strip "
+        L"(4.6, 5.12)",
+        [=, this] {
+            lossTold_ = false;   // as at a first close
+            openTitleBox();
+            SetWindowTextW(titleBox_, L"Held");
+            SendMessageW(wnd_, WM_CLOSE, 0, 0);
+        },
+        [=, this] {
+            selfTest_->note = GetFocus() == notesBar_ ? L"the focus is on the strip" : L"";
+            return IsWindow(wnd_) && !titleBox_ && label(0) == L"Held" && GetFocus() == notes_ &&
+                   message() == L"Can't save the notes: closing again loses what was typed in them";
+        });
     add(L"(their file back, and the notes empty)",
         [=, this] {
+            notePages_[size_t(notePage_)].title.clear();
             CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
             CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
             SetFocus(list_.hwnd());

@@ -2047,7 +2047,8 @@ expected result:
     over what was written there meanwhile, which stays and
     the status bar says so; held elsewhere too, so it can't be opened, a close
     leaves the window open and says the notes can't be saved, and a rename box
-    open then closes without its name.
+    open then closes without its name; a note's title being typed then is
+    kept, and the notes get the focus.
 70. A day's work, checked on disk: a file of 70,000 bytes and one named in
     other scripts (with an emoji), each with its own time. Ctrl+C and Ctrl+V in a
     second tab copies both with bytes and times, leaving the originals; Ctrl+X
