@@ -113,6 +113,8 @@ What to know before you rely on it:
   folder, in a backup, in a copy that was synced somewhere. It doesn't
   protect against someone who can change the files next to `kokodir.exe`, or
   against a program running under your account.
+- A longer password makes a longer run of letters, so whoever reads the file
+  can tell how long each password is, though not what it is.
 - The program gets the password on its command line, as if you had typed it
   there. While it runs, other programs on your PC can see that line, and so
   can monitoring software on a company PC. `net use`, 7zr and curl take a

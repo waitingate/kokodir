@@ -1300,7 +1300,9 @@ is on a monitor.
     number, 1; a start value, 16 bytes; the text's own number, 8; the locked
     text; its check value, 16. Capital and small letters differ. A note is
     read by people too, so the letters are kept few: with `%{lock:` and `}`,
-    `Sunflower88` takes 78 characters and a text of one character 64. The key
+    `Sunflower88` takes 78 characters and a text of one character 64. Their
+    number shows how long a text is to whoever reads the file: nothing is
+    added to hide it. The key
     is 64 bytes, made by Argon2id (version 1.3; 19,456 KiB, 2 passes, 1 lane:
     OWASP's minimum, and never read from the file) from the master password's
     UTF-8 bytes and the start value. Its first 32 bytes lock the text's UTF-8
