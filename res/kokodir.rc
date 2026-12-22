@@ -67,6 +67,7 @@ BEGIN
     LTEXT "&Master password:", -1, 8, 10, 62, 9
     EDITTEXT BOX_PASS, 72, 8, 156, 13, ES_PASSWORD | ES_AUTOHSCROLL
     AUTOCHECKBOX "&Keep it until Kokodir closes (else 10 minutes)", BOX_KEEP, 8, 28, 220, 10
+    LTEXT "", BOX_SAYS, 8, 47, 112, 9
     DEFPUSHBUTTON "OK", IDOK, 124, 44, 50, 14
     PUSHBUTTON "Cancel", IDCANCEL, 178, 44, 50, 14
 END

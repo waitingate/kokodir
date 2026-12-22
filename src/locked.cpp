@@ -38,7 +38,7 @@ bool keyOf(uint8_t key[LOCK_KEY], const std::wstring& pass, const uint8_t salt[L
 // What one of the lock's boxes is asked, and what it gives.
 struct App::LockBox {
     int box;             // BOX_LOCK_TEXT, BOX_LOCK_NEW or BOX_LOCK_OPEN
-    std::wstring text;   // what the text's field starts with; then what was typed, without the blanks at its ends
+    std::wstring text;   // what the text's field starts with; then what was typed, a text without the blanks at its ends
     bool keep;           // "Keep it until Kokodir closes", ticked
     bool shown = true;   // not a test's
     bool done = false;   // OK, on a text the box takes
@@ -48,16 +48,16 @@ INT_PTR CALLBACK App::lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INITDIALOG) SetWindowLongPtrW(box, DWLP_USER, lp);
     auto* b = reinterpret_cast<LockBox*>(GetWindowLongPtrW(box, DWLP_USER));
     if (!b) return FALSE;
-    // A field's text without the blanks at its ends, which are left out always (5.12).
-    auto typed = [box](int field) {
-        std::wstring all = windowText(GetDlgItem(box, field));
+    // The text to lock, without the blanks at its ends, which are left out always (5.12).
+    auto typed = [box] {
+        std::wstring all = windowText(GetDlgItem(box, BOX_TEXT));
         std::wstring text(unblanked(all));
         wipe(all);
         return text;
     };
     // The text's box says how long the text is that it would lock, and its OK is gray until that is 1 to 128.
     auto count = [&] {
-        std::wstring text = typed(BOX_TEXT);
+        std::wstring text = typed();
         size_t n = text.size();
         wipe(text);
         std::wstring says = digits(n) + (n == 1 ? L" character. " : L" characters. ") +
@@ -78,13 +78,20 @@ INT_PTR CALLBACK App::lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp) {
     if (LOWORD(wp) == BOX_TEXT && HIWORD(wp) == EN_CHANGE) count();
     if (LOWORD(wp) != IDOK && LOWORD(wp) != IDCANCEL) return FALSE;
     if (LOWORD(wp) == IDOK) {
-        std::wstring text = typed(b->box == BOX_LOCK_TEXT ? BOX_TEXT : BOX_PASS), again = typed(BOX_AGAIN);
-        // A master password to lock with has 8 characters or more, typed the same twice: the box says which is wrong,
-        // in that field. The other two boxes have nothing to say: a text's count says it, and none opens nothing.
+        // A master password is what was typed: none begins or ends with a blank, which its dots would not show. One
+        // to lock with has 8 characters or more, typed the same twice. The box says what is wrong, in that field; a
+        // text's count has said it already, and no master password opens nothing.
+        bool pass = b->box != BOX_LOCK_TEXT;
+        std::wstring text = pass ? windowText(GetDlgItem(box, BOX_PASS)) : typed();
+        std::wstring again = windowText(GetDlgItem(box, BOX_AGAIN));
+        auto blank = [&](size_t at) { return pass && !text.empty() && unblanked(text.substr(at, 1)).empty(); };
+        bool first = blank(0), last = blank(text.size() - 1);
         bool brief = b->box == BOX_LOCK_NEW && text.size() < 8, differ = b->box == BOX_LOCK_NEW && text != again;
-        if (brief || differ) {
-            SetDlgItemTextW(box, BOX_SAYS, brief ? L"At least 8 characters" : L"The two differ");
-            if (b->shown) SendMessageW(box, WM_NEXTDLGCTL, WPARAM(GetDlgItem(box, brief ? BOX_PASS : BOX_AGAIN)), TRUE);
+        if (first || last || brief || differ) {
+            SetDlgItemTextW(box, BOX_SAYS, first ? L"No blank at the beginning" : last ? L"No blank at the end" :
+                                           brief ? L"At least 8 characters" : L"The two differ");
+            bool second = differ && !first && !last && !brief;
+            if (b->shown) SendMessageW(box, WM_NEXTDLGCTL, WPARAM(GetDlgItem(box, second ? BOX_AGAIN : BOX_PASS)), TRUE);
         } else if (!text.empty() && text.size() <= kLockMost) {
             b->keep = IsDlgButtonChecked(box, BOX_KEEP) == BST_CHECKED;
             b->text = std::move(text);

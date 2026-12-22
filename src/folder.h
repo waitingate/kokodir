@@ -141,8 +141,9 @@ std::wstring takeTitle(std::wstring& note);
 std::wstring titled(std::wstring title, const std::wstring& text);
 // The text without the blanks round it (a CR too: a line of the notes, as their box gives them, ends in one).
 std::wstring_view trimmed(std::wstring_view s, const wchar_t* blanks = L" \t\r");
-// A text to lock, or a master password, without the blanks at its ends (5.12): a space, a tab, U+3000. A double-click
-// selects the one after a word and a paste brings one along; locked with it, a password would be wrong unseen.
+// A text to lock without the blanks at its ends (5.12): a space, a tab, U+3000. A double-click selects the one after
+// a word and a paste brings one along; locked with it, a password would be wrong unseen. No master password begins
+// or ends with one of them.
 inline std::wstring_view unblanked(std::wstring_view s) { return trimmed(s, L" \t\u3000"); }
 // The locked text (5.12) that the places `from` to `to` of a text are inside, from "%{lock:" to its "}" on that line:
 // where it starts and how long it is; 0 long for none. A place just before it or after it is inside.

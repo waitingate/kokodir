@@ -10182,14 +10182,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     emptyNotes(L"(the notes emptied)");
     add(L"Lock a text on the notes' menu, on a word selected with the blank after it, fills its box in with the word "
-        L"alone and says how long it is; the master password is asked for twice, 8 characters at least and the same "
-        L"both times, the blanks at its ends left out; the locked text takes the word's place, the blank stays (5.12)",
+        L"alone and says how long it is; the master password is asked for twice, 8 characters at least, the same "
+        L"both times and with no blank at either end, which the box says before anything else; the locked text takes "
+        L"the word's place, the blank stays (5.12)",
         [=, this] {
             boxes_ = handBoxes;
             SetWindowTextW(notes_, login.c_str());
             SendMessageW(notes_, EM_SETSEL, 15, 27);   // "Sunflower88 ", as a double-click selects it
             *hands = {};
-            hands->tries = {L"short", master + L"|" + master + L"x", L" " + master + L"\t|\u3000" + master};
+            hands->tries = {L"short", master + L"|" + master + L"x", L" " + master, master + L"\u3000", L"\tshort",
+                            master + L"|" + master + L" ", master};
             *lockSeen = lockItem();
             SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
             *lockedNote = windowText(notes_);
@@ -10198,7 +10200,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = hands->saw + L" / " + message() + L" / " + *lockSeen + L" / " + *lockedNote;
             return lockedNote->size() == 95 && lockedNote->starts_with(L"NAS login: kim %{lock:A") &&
                    lockedNote->ends_with(L"} x") && message() == L"Text locked" && *lockSeen == L"lock" &&
-                   hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]" &&
+                   hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]"
+                                     L"[No blank at the beginning][No blank at the end][No blank at the beginning]"
+                                     L"[The two differ]" &&
                    lockPass_ == master && lockTimed();
         });
     add(L"...saved, their file holds the locked text and nowhere the word; Ctrl+Z takes the locked text back in one "
@@ -10232,8 +10236,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *lockSeen == L"copy" && clipboardText() == L"Sunflower88" && marked() &&
                    message() == L"Copied what was locked" && hands->saw.empty();
         });
-    add(L"once the 10 minutes' timer came the master password is asked for again, once: Cancel copies nothing, and "
-        L"neither does another master password, which the status bar says and the window does not hold (5.12)",
+    add(L"once the 10 minutes' timer came the master password is asked for again, once: Cancel copies nothing; one "
+        L"with a blank at an end keeps the box open, which says so; and another master password copies nothing "
+        L"either, which the status bar says and the window does not hold (5.12)",
         [=, this] {
             copyText(wnd_, L"plain");
             SendMessageW(wnd_, WM_TIMER, kLockTimer, 0);
@@ -10243,12 +10248,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen += L", " + message();
             hands->cancel = false;
-            hands->tries = {L"correct horse battery stable"};
+            hands->tries = {L" " + master, master + L"\t", L"correct horse battery stable"};
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
         },
         [=, this] {
             selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message() + L" / " + clipboardText();
-            return *lockSeen == L"forgotten, Not copied" && hands->saw == L"[open][open]" &&
+            return *lockSeen == L"forgotten, Not copied" &&
+                   hands->saw == L"[open][open][No blank at the beginning][No blank at the end]" &&
                    message() == L"The master password does not open this locked text" && lockPass_.empty() &&
                    clipboardText() == L"plain";
         });

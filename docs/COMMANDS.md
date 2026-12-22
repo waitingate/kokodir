@@ -79,8 +79,9 @@ Some commands need a password:
 
 Written like that, anyone who can read your notes file can read the password.
 So lock it: select `Sunflower88` in the note, right-click, choose Lock a text,
-and type a master password that only you know. The note now has a run of
-letters in its place, 78 characters for this password (shortened here):
+and type a master password that only you know: 8 characters or more, with no
+space at its beginning or end. The note now has a run of letters in its
+place, 78 characters for this password (shortened here):
 
     net use S: \\nas\docs %{lock:AXk9c2...} /user:kim
 

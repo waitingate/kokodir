@@ -1271,9 +1271,12 @@ is on a monitor.
     history (Win+V) nor its sync to other devices keeps it.
   - The master password is typed in a box of its own: twice for locking ("The
     two differ"), where it has at least 8 characters ("At least 8
-    characters"), once for opening; 128 at most. Blanks at its ends are left
-    out too, so one typed after it by accident never makes it the wrong one.
-    Windows turns input methods off in such a field, as at its own sign-in.
+    characters"), once for opening; 128 at most. None begins or ends with a
+    blank, and none is left out for the user: behind the field's dots a blank
+    is not seen, and what is typed is the master password. With one at an
+    end, either box stays open and says where ("No blank at the beginning",
+    "No blank at the end"), before it says anything else. Windows turns input
+    methods off in such a field, as at its own sign-in.
     Kokodir asks for it only when the user locks, copies or runs, never by
     itself; not while the window holds one that opens the locked text at
     hand; and not for what is no locked text (below). One that doesn't open
@@ -1569,9 +1572,9 @@ At least these, with concrete examples:
   texts of 9 and 10 bytes, with other spare bits, giving the letters another
   program's base64 gives; texts of 1 and of 384 bytes locked, none of 0 or
   385. A key is made a handful of times in all: these add 2 s at most.
-- Blanks at the ends of a text to lock and of a master password (a space, a
-  tab, U+3000; not one inside); where a line has locked texts, and which one
-  a place in it is inside.
+- Blanks at the ends of a text to lock (a space, a tab, U+3000; not one
+  inside); where a line has locked texts, and which one a place in it is
+  inside.
 - A locked text as a code: a line's locked texts in its order; what was
   locked as a value in its word, quoted as a name's is, with no `.\` in
   front, in each run of the line; `***` in what is shown; a shell's line
@@ -2222,14 +2225,16 @@ expected result:
 78. Locked texts (5.12), their boxes made but never shown, filled in and
     pressed by the test. Lock a text on a selected word with the blank after
     it fills the box in with the word alone and its length; a master password
-    of 5 characters, and one typed differently the second time, are refused
-    in the box's line; the locked text takes the word's place and leaves the
-    blank. Saved, the file holds the locked text and nowhere the word; Ctrl+Z
-    takes it back in one step. Copy this locked text, on the menu with the
+    of 5 characters, one typed differently the second time, and one with a
+    blank at its beginning or its end are refused in the box's line; the
+    locked text takes the word's place and leaves the blank. Saved, the file
+    holds the locked text and nowhere the word; Ctrl+Z takes it back in one
+    step. Copy this locked text, on the menu with the
     caret inside one, puts the word on the clipboard with the three marks
     that keep it out of the history, asking nothing. After the 10 minutes'
-    timer the master password is asked for again: Cancel copies nothing, and
-    neither does another master password, which the status bar says and the
+    timer the master password is asked for again: Cancel copies nothing; one
+    with a blank at an end keeps the box open, which says so; and another
+    master password copies nothing either, which the status bar says and the
     window does not hold. With Keep it ticked no timer runs, and the next
     copy asks nothing. A locked text with a letter missing is none, and
     nothing is asked; with one changed it is refused as another master
@@ -2366,7 +2371,8 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   not use (41 KB otherwise: the linker keeps every function its unwind data
   names), and with that switch (4 KB less; a key takes as long either way).
   With its boxes and menu items the exe went from 453,120 to 474,624 bytes,
-  and to 477,696 with locked texts in the lines that run.
+  to 477,696 with locked texts in the lines that run, and to 478,720 with
+  both master password boxes saying where a blank is.
   And the form's worked example made again without Monocypher
   (`tests\lock-example.py`: Argon2id, ChaCha20 and Poly1305 by OpenSSL,
   BLAKE2b by Python). 2026-12-22, OpenSSL 4.1.0 and Python 3.12: the same
