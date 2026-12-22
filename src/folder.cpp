@@ -879,16 +879,17 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                                        (word.back() == L':' && word[token] == L'-');
                         // What a locked text holds goes in as it was locked, with nothing in front: so PowerShell,
                         // which reads a word as a number or an option where it can, gets only one that starts with a
-                        // letter. Not yet opened, *** stands for it.
+                        // letter. Not yet opened, *** stands for it; opened, it is read where its holder wipes it, as a
+                        // copy of it here would stay behind.
                         bool locked = code == L'{' && pattern.starts_with(L"lock:");
                         bool held = locked && opened && lock < opened->size();
-                        std::wstring v = held           ? (*opened)[lock]
-                                         : locked       ? L"***"
-                                         : code == L'{' ? dateOf(pattern, moment)
-                                                        : value(code, i, atStart);
+                        std::wstring made = locked         ? L"***"
+                                            : code == L'{' ? dateOf(pattern, moment)
+                                                           : value(code, i, atStart);
+                        if (code != L'{' && atStart && number(made)) made = L".\\" + made;
+                        const std::wstring& v = held ? (*opened)[lock] : made;
                         lock += locked;
                         secret = secret || locked;
-                        if (code != L'{' && atStart && number(v)) v = L".\\" + v;
                         check(v, locked);
                         if (held && toPowerShell && f.error.empty() && (v.empty() || !IsCharAlphaW(v[0])))
                             f.error = L"PowerShell gets a locked text only if it starts with a letter: start the "
