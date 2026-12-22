@@ -10146,8 +10146,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     const std::wstring master = L"correct horse battery staple", login = L"NAS login: kim Sunflower88 x";
     // The form's worked example (5.12): Sunflower88, locked with that master password.
-    const std::wstring example = L"%{lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef"
-                                 L"1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b}";
+    const std::wstring example = L"%{lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMAtYnP4onf6NGvXdyXcpP3jp4rTiWyKg}";
     const std::wstring counted = L" characters. Blanks at the beginning and the end are left out.";
     auto lockedNote = std::make_shared<std::wstring>();   // the note once its word is locked
     auto lockSeen = std::make_shared<std::wstring>();     // what a step saw before its last act
@@ -10197,7 +10196,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = hands->saw + L" / " + message() + L" / " + *lockSeen + L" / " + *lockedNote;
-            return lockedNote->size() == 161 && lockedNote->starts_with(L"NAS login: kim %{lock:01") &&
+            return lockedNote->size() == 95 && lockedNote->starts_with(L"NAS login: kim %{lock:A") &&
                    lockedNote->ends_with(L"} x") && message() == L"Text locked" && *lockSeen == L"lock" &&
                    hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]" &&
                    lockPass_ == master && lockTimed();
@@ -10273,13 +10272,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *lockSeen == L"Sunflower88 kept Sunflower88" && hands->saw == L"[open][open kept]" && !lockKeep_ &&
                    lockTimed() && lockPass_ == master;
         });
-    add(L"a locked text with a hex digit missing is none: the status bar says so and nothing is asked; with one "
+    add(L"a locked text with a letter missing is none: the status bar says so and nothing is asked; with one "
         L"changed it is refused as another master password is, and the one held stays (5.12)",
         [=, this] {
             copyText(wnd_, L"plain");
             *hands = {};
             hands->tries = {master};
-            SendMessageW(notes_, EM_SETSEL, 60, 61);
+            SendMessageW(notes_, EM_SETSEL, 60, 61);   // of its 70 letters: 69 stand for no whole bytes
             SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(L""));
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen = message() + L" " + hands->saw;
@@ -10333,8 +10332,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                 L"[129 characters. 128 at most. (gray)][3" + counted +
                                     L"][1 character. Blanks at the beginning and the end are left out.] Not locked "
                                     L"one two" &&
-                   hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 136 &&
-                   note.starts_with(L"o%{lock:01") && note.ends_with(L"}ne\r\ntwo") && message() == L"Text locked";
+                   hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 75 &&
+                   note.starts_with(L"o%{lock:A") && note.ends_with(L"}ne\r\ntwo") && message() == L"Text locked";
         });
     add(L"notes that changed while a box was open take nothing in, and the status bar says so (5.12)",
         [=, this] {
@@ -10416,10 +10415,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    fileText(said).ends_with(toUtf8(L" \"two words\""));
         }, 20000);
     add(L"a locked text with a quote in it runs nothing, nor do five in a line; a no to the line's question, and a "
-        L"locked text with a hex digit missing, ask for no master password; through cmd one with & in it runs "
+        L"locked text with a letter missing, ask for no master password; through cmd one with & in it runs "
         L"nothing: no message shows what was locked (5.12)",
         [=, this] {
-            std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"a&b");
+            // Of 5 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
+            std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"ab&cd");
             auto ended = [=, this] { return message() + (turnedAway() ? L"" : L" (ran)") + hands->saw; };
             notesHold(L"", 0);
             goTo(probe + L" " + quote);
@@ -10441,7 +10441,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                 L"asked" &&
                    askedOf(runIt, L"cmd /c echo ***") && hands->saw == L"[open]" && fileText(said).empty() &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)") &&
-                   message().find(L"a&b") == std::wstring::npos;
+                   message().find(L"ab&cd") == std::wstring::npos;
         }, 20000);
     removeListed(L"(remove what that program said)", std::wstring(kProbe) + L".said");
     removeListed(L"(and the program)", kProbe);

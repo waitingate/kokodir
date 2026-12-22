@@ -79,10 +79,10 @@ Some commands need a password:
 
 Written like that, anyone who can read your notes file can read the password.
 So lock it: select `Sunflower88` in the note, right-click, choose Lock a text,
-and type a master password that only you know. The note now has a long run of
-letters in its place (shortened here):
+and type a master password that only you know. The note now has a run of
+letters in its place, 78 characters for this password (shortened here):
 
-    net use S: \\nas\docs %{lock:01a3f9c2...} /user:kim
+    net use S: \\nas\docs %{lock:AXk9c2...} /user:kim
 
 Run the line as usual. Kokodir asks for the master password and gives the
 program the real password. The question before the line runs shows `***`
@@ -97,7 +97,9 @@ where the password goes.
 To see a locked password again, click in its letters, right-click and choose
 Copy this locked text, then paste it where you need it. When a password
 changes, lock the new one and delete the old letters. To take a lock off,
-copy the password and paste it over the letters.
+copy the password and paste it over the letters. The letters are the locked
+password itself: move or copy them whole, and keep capital and small letters
+as they are.
 
 Kokodir remembers the master password for 10 minutes after you last used it,
 or until you close the window if you tick "Keep it until Kokodir closes". It

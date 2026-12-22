@@ -1,11 +1,12 @@
-// A text locked with a master password and written as letters: "lock:" and hex digits (docs/SPEC.md 5.12). Plain C
+// A text locked with a master password and written as letters: "lock:" and base64 (docs/SPEC.md 5.12). Plain C
 // with no system call, no library call and no memory of its own, so it is the same on Windows and on Linux: another
 // program takes lock.h, lock.c and Monocypher's two files as they are.
 //
-// The letters stand for these bytes: the form's number (1), the start value (16), the text's own number (24), the
+// The letters stand for these bytes: the form's number (1), the start value (16), the text's own number (8), the
 // locked text, and its check value (16). The key comes from the master password and the start value by Argon2id
-// (19 MiB, 2 passes, 1 lane, 64 bytes): its first half locks the text (XChaCha20-Poly1305, with the form's number and
-// the start value checked along), its second half makes the text's own number from the text (BLAKE2b, 24 bytes).
+// (19 MiB, 2 passes, 1 lane, 64 bytes): its first half locks the text (XChaCha20-Poly1305, its nonce the text's own
+// number and zeros, with the form's number and the start value checked along), its second half makes the text's own
+// number from the text (BLAKE2b, 8 bytes).
 #ifndef LOCK_H
 #define LOCK_H
 
@@ -21,7 +22,7 @@ enum {
     LOCK_KEY = 64,               // bytes of a key
     LOCK_TEXT = 384,             // the most bytes of a text
     LOCK_WORK = 19456 * 1024,    // bytes of memory lock_key works in
-    LOCK_CODE = 5 + 2 * (1 + 16 + 24 + LOCK_TEXT + 16)   // the most letters of a locked text
+    LOCK_CODE = 5 + (4 * (1 + 16 + 8 + LOCK_TEXT + 16) + 2) / 3   // the most letters of a locked text
 };
 
 // The key of a master password and a start value: slow on purpose. `work`: LOCK_WORK bytes, placed as 64-bit numbers

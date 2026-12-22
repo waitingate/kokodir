@@ -1242,8 +1242,9 @@ is on a monitor.
     long to show in the question: not run"), nor with a character that doesn't
     show ("A character in it does not show: not run").
 - Locked texts. A password in a note need not be readable in the notes' file.
-  A text locked with a master password is written `%{lock:`, hex digits and
-  `}`, a code like those above, and only the master password gives it back.
+  A text locked with a master password is written `%{lock:`, a run of letters
+  and `}`, a code like those above, and only the master password gives it
+  back.
   To the notes it is text like any other: saved, sorted, copied, dragged and
   deleted as text, and nothing else in 5.12 changes. It keeps the text from
   whoever can read the file (others on a share, a backup, a scan of the
@@ -1286,33 +1287,41 @@ is on a monitor.
     out; the tick is remembered (`LockKeep`, 5.11). Keys and opened texts are
     wiped once used, where Kokodir holds them; not the line a program was
     started with, which that program holds too.
-  - The form, which another program can make and read. After `lock:` come two
-    hex digits for each byte (small letters written, capitals read too) of:
-    the form's number, 1; a start value, 16 bytes; the text's own number, 24;
-    the locked text; its check value, 16. The key is 64 bytes, made by
-    Argon2id (version 1.3; 19,456 KiB, 2 passes, 1 lane: OWASP's minimum, and
-    never read from the file) from the master password's UTF-8 bytes and the
-    start value. Its first 32 bytes lock the text's UTF-8 bytes with
-    XChaCha20-Poly1305 (as libsodium's `crypto_aead_xchacha20poly1305_ietf`),
-    the form's number and the start value checked along as associated data.
-    Its last 32, as BLAKE2b's key, make the text's own number from the text
-    (24 bytes of output), so that one number never meets two texts under a
-    key. The start value only has to differ from one locked text to the next
-    and is no secret: BLAKE2b of the clock, a count and an address (16 bytes
-    of output); Windows' random numbers are not used. Each locked text stands
-    alone and can be moved to another file. With the master password `correct
-    horse battery staple`, the start value 00 01 … 0f and the text
-    `Sunflower88`, in one piece:
-    `lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef`
-    `1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b`.
+  - The form, which another program can make and read. After `lock:` come
+    these bytes in base64 with `-` and `_` (RFC 4648, section 5), four
+    letters for three bytes, without `=` at the end and with the last
+    letter's spare bits 0, so that the bytes have one spelling: the form's
+    number, 1; a start value, 16 bytes; the text's own number, 8; the locked
+    text; its check value, 16. Capital and small letters differ. A note is
+    read by people too, so the letters are kept few: with `%{lock:` and `}`,
+    `Sunflower88` takes 78 characters and a text of one character 64. The key
+    is 64 bytes, made by Argon2id (version 1.3; 19,456 KiB, 2 passes, 1 lane:
+    OWASP's minimum, and never read from the file) from the master password's
+    UTF-8 bytes and the start value. Its first 32 bytes lock the text's UTF-8
+    bytes with XChaCha20-Poly1305 (as libsodium's
+    `crypto_aead_xchacha20poly1305_ietf`), its nonce the text's own number
+    and 16 zero bytes, the form's number and the start value checked along as
+    associated data. Its last 32, as BLAKE2b's key, make the text's own
+    number from the text (8 bytes of output): two texts under one key get the
+    same number by a chance of 1 in 2^64 only, and two get one key only where
+    a start value comes twice. The start value only has to differ from one
+    locked text to the next and is no secret: BLAKE2b of the clock, a count
+    and an address (16 bytes of output); Windows' random numbers are not
+    used. Each locked text stands alone and can be moved to another file.
+    With the master password `correct horse battery staple`, the start value
+    00 01 … 0f and the text `Sunflower88`, in one piece:
+    `lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMA`
+    `tYnP4onf6NGvXdyXcpP3jp4rTiWyKg`.
     A locked text is opened again before it goes into the note, and must give
     its text. Making a key takes about 35 ms of the window thread (4.1) and 19
     MiB for that long ("Not enough memory to lock or open a text").
-  - No locked text: one with a hex digit missing or one too many, a character
-    that is none, another form's number, or more bytes than 128 characters
-    have. Nothing is asked ("Not a whole locked text: a part of it is missing
-    or changed"). One changed in any bit is refused by its check value, as a
-    wrong master password is.
+  - No locked text: one with a character that is no such letter, with letters
+    that stand for no whole bytes (most with a letter missing or one too
+    many), with another form's number, or with fewer bytes than a text of one
+    byte needs or more than 128 characters can have. Nothing is asked ("Not a
+    whole locked text: a part of it is missing or changed"). One changed in
+    any other way, in any bit, is refused by its check value, as a wrong
+    master password is.
   - In a line that runs, a locked text is a code: the program gets what was
     locked in its place, as a value like a name's, in the same quotes and
     under the same limits (a shell gets only a plain one; none with a quote in
@@ -1554,10 +1563,12 @@ At least these, with concrete examples:
   letter, which other programs make the same (7.5); the same text and key
   giving the same letters, another text another number of its own; another
   master password refused; every single bit of a locked text changed refused;
-  what is no locked text (a hex digit less or more, a character that is none,
-  another form's number, too long, nothing) told before a key is made;
-  capitals read; texts of 1 and of 384 bytes locked, none of 0 or 385. A key
-  is made a handful of times in all: these add 2 s at most.
+  what is no locked text (a letter less, spare bits that are not 0, a
+  character that is none, another form's number, too short, too long,
+  nothing) told before a key is made; a capital for a small letter refused;
+  texts of 9 and 10 bytes, with other spare bits, giving the letters another
+  program's base64 gives; texts of 1 and of 384 bytes locked, none of 0 or
+  385. A key is made a handful of times in all: these add 2 s at most.
 - Blanks at the ends of a text to lock and of a master password (a space, a
   tab, U+3000; not one inside); where a line has locked texts, and which one
   a place in it is inside.
@@ -2220,7 +2231,7 @@ expected result:
     timer the master password is asked for again: Cancel copies nothing, and
     neither does another master password, which the status bar says and the
     window does not hold. With Keep it ticked no timer runs, and the next
-    copy asks nothing. A locked text with a hex digit missing is none, and
+    copy asks nothing. A locked text with a letter missing is none, and
     nothing is asked; with one changed it is refused as another master
     password is. The form's worked example opens with its master password, in
     the exe's own build of the lock. The text's box counts without the blanks
@@ -2236,7 +2247,7 @@ expected result:
     gets it in quotes; Cancel there runs nothing. Through cmd, one with `&`
     in it runs nothing, and the message shows none of it. Neither does one
     with a quote in it, or five in a line. A no to the line's question, and
-    a locked text with a hex digit missing, ask for no master password.
+    a locked text with a letter missing, ask for no master password.
 80. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
