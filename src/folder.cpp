@@ -894,7 +894,9 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                             f.error = L"PowerShell gets a locked text only if it starts with a letter: start the "
                                       L"program directly, not through PowerShell";
                         starts.push_back(word.size());
-                        quote = quote || v.find_first_of(kQuoteFor) != v.npos;
+                        // An opened text can hold what no name can: its word is in quotes unless it is plain, as a * or
+                        // a ? in it, a ~ or an @ at its start would be read by a Cygwin program as kQuoteFor's are.
+                        quote = quote || (held ? plainness(v) < 2 : v.find_first_of(kQuoteFor) != v.npos);
                         word += v;
                         root = !locked && v.ends_with(L'\\');   // after a locked text, what is typed stays whole
                     }

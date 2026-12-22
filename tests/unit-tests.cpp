@@ -1105,6 +1105,11 @@ int main(int argc, char** argv) {
         // for its own (%d\x in E:\).
         CHECK_EQ(locked(L"tool " + lockA + L"\\x \"" + lockB + L"\\\\y z\"", {L"dom\\", L"a b\\"}),
                  L"tool dom\\\\x \"a b\\\\\\y z\"");
+        // Its word is in quotes unless it holds letters, digits, . _ - : and "\" alone. A * or a ?, which no name can
+        // hold, is a pattern of names to a program built with Cygwin or MSYS2 (Git's) in a word without quotes, a ~
+        // at its start the home folder, an @ there a file of arguments.
+        CHECK_EQ(locked(L"tool " + lockA + L" -p" + lockB + L" " + lockA + L" " + lockB, {L"Re*", L"a?b", L"~x", L"@x"}),
+                 L"tool \"Re*\" \"-pa?b\" \"~x\" \"@x\"");
         // A shell gets only a plain one, as of names (shellOf); PowerShell, which would hand 0123 on as the number
         // 123 and -x as an option, only one that starts with a letter.
         auto plain = [&](const std::wstring& text) {
@@ -1125,7 +1130,7 @@ int main(int argc, char** argv) {
                  L"error: A quote in the locked text would end the word it is in");
         CHECK_EQ(locked(L"tool " + lockA, {L"a\uFF02b"}, {}, 1252),
                  L"error: An older program would get a character of the locked text as another");
-        CHECK_EQ(locked(L"tool " + lockA, {L"a\uFF02b"}, {}, CP_UTF8), L"tool a\uFF02b");
+        CHECK_EQ(locked(L"tool " + lockA, {L"a\uFF02b"}, {}, CP_UTF8), L"tool \"a\uFF02b\"");
         // Four in a line at most, each opened with a key that takes a while to make.
         const std::wstring four = L"tool " + lockA + lockB + L" " + lockA + L" \"x " + lockB + L"\"";
         CHECK(fillCodes(four, L"", {}, home).locks.size() == 4 && fillCodes(four, L"", {}, home).error.empty());

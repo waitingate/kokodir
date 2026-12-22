@@ -1331,10 +1331,15 @@ is on a monitor.
     any other way, in any bit, is refused by its check value, as a wrong
     master password is.
   - In a line that runs, a locked text is a code: the program gets what was
-    locked in its place, as a value like a name's, in the same quotes and
+    locked in its place, as a value like a name's,
     under the same limits (a shell gets only a plain one; none with a quote in
     it, nor with a character an older program would get as another), but
-    exactly as it was locked, with no `.\` in front. So PowerShell gets only
+    exactly as it was locked, with no `.\` in front. Its word gets quotes
+    unless what was locked holds letters, digits, `.` `_` `-` `:` and `\`
+    alone: it can hold what no name can, and a program built with Cygwin or
+    MSYS2 takes `*` and `?` in a word without quotes for a pattern of names
+    too, `~` at its start for the home folder and `@` there for a file of
+    arguments. So PowerShell gets only
     one that starts with a letter: `0123` it would hand on as the number 123,
     `-x` as an option ("PowerShell gets a locked text only if it starts with
     a letter: start the program directly, not through PowerShell"). What is
@@ -1586,7 +1591,8 @@ At least these, with concrete examples:
   inside); where a line has locked texts, and which one a place in it is
   inside.
 - A locked text as a code: a line's locked texts in its order; what was
-  locked as a value in its word, quoted as a name's is, with no `.\` in
+  locked as a value in its word, in quotes unless it is plain (`Re*`,
+  `a?b`, `~x`, `@x`), with no `.\` in
   front and a `\` typed after it kept, in each run of the line; `***` in
   what is shown; a shell's line
   taking only a plain one, PowerShell's only one that starts with a letter; a
