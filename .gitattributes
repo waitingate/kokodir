@@ -2,5 +2,7 @@
 * text=auto
 *.ico binary
 *.png binary
+# Monocypher's two files stay as released, byte for byte, on any PC (docs/BUILDING.md).
+src/monocypher.* -text
 # GitHub's language list counts the headers as C++ (it took version.h, only #define lines, for C).
 *.h linguist-language=C++
