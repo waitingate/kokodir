@@ -869,14 +869,18 @@ bool copyText(HWND owner, const std::wstring& text, bool secret) {
     if (!h) return false;
     bool ok = OpenClipboard(owner);   // another program can hold it for a moment: then it fails, as Ctrl+C would
     if (ok) {
-        ok = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, h);
-        // Each mark is a format of its own: the first by being there, the other two by the 0 they hold.
+        ok = EmptyClipboard();
+        // A secret's marks go in before it, and without one of them it does not go in at all: the history would keep
+        // it. Each mark is a format of its own: the first by being there, the other two by the 0 they hold.
         const DWORD no = 0;
-        if (ok && secret)
+        if (secret)
             for (const wchar_t* mark : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory",
-                                        L"CanUploadToCloudClipboard"})
-                if (HGLOBAL m = globalCopy(&no, sizeof no); m && !SetClipboardData(RegisterClipboardFormatW(mark), m))
-                    GlobalFree(m);
+                                        L"CanUploadToCloudClipboard"}) {
+                HGLOBAL m = ok ? globalCopy(&no, sizeof no) : nullptr;
+                ok = m && SetClipboardData(RegisterClipboardFormatW(mark), m);
+                if (m && !ok) GlobalFree(m);
+            }
+        ok = ok && SetClipboardData(CF_UNICODETEXT, h);
         CloseClipboard();
     }
     if (!ok) {   // once set, the clipboard owns it; a secret it did not take is gone from the memory given back

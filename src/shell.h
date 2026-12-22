@@ -130,7 +130,7 @@ struct Terminal {
 std::optional<Terminal> terminalProgram();
 Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
 // The clipboard then holds just this text. `secret`: marked as Windows asks a password to be, so that neither the
-// clipboard's history (Win+V) nor its sync to other devices keeps it.
+// clipboard's history (Win+V) nor its sync to other devices keeps it; not copied where a mark can't be set.
 bool copyText(HWND owner, const std::wstring& text, bool secret = false);
 // The full path a typed program name runs (the PATH, App Paths, then the kokodir-tools folder unless `tools` is false),
 // nothing when it is in none of them (so a file of that name in the folder shown is never run, 5.3); a path or a

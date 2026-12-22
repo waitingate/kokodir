@@ -1268,7 +1268,8 @@ is on a monitor.
     this locked text in that item's place, also where the notes can only be
     read. What was locked goes to the clipboard ("Copied what was locked"),
     marked as Windows asks a password to be, so that neither the clipboard's
-    history (Win+V) nor its sync to other devices keeps it.
+    history (Win+V) nor its sync to other devices keeps it. Where a mark
+    can't be set, nothing is copied ("Not copied").
   - The master password is typed in a box of its own: twice for locking ("The
     two differ"), where it has at least 8 characters ("At least 8
     characters"), once for opening; 128 at most. None begins or ends with a
