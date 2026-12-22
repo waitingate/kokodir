@@ -10472,8 +10472,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    fileText(said).ends_with(toUtf8(L" \"two words\""));
         }, 20000);
     add(L"a locked text with a quote in it runs nothing, nor do five in a line; a no to the line's question, and a "
-        L"locked text with a letter missing, ask for no master password; through cmd one with & in it runs "
-        L"nothing: no message shows what was locked (5.12)",
+        L"locked text with a letter missing, also after a whole one, ask for no master password; through cmd one "
+        L"with & in it runs nothing: no message shows what was locked (5.12)",
         [=, this] {
             // Of 5 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
             std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"ab&cd");
@@ -10488,6 +10488,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *lockSeen += L" / " + ended();
             noteLine(probe + L" " + amp.substr(0, 30) + amp.substr(31), 1);
             *lockSeen += L" / " + ended() + (askedOf(runIt, probe + L" ***") ? L" / asked" : L"");
+            noteLine(probe + L" " + amp + L" " + amp.substr(0, 30) + amp.substr(31), 1);
+            *lockSeen += L" / " + ended();
             hands->tries = {master};
             noteLine(L"cmd /c echo " + amp, 1);
         },
@@ -10495,7 +10497,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
             return *lockSeen == L"A quote in the locked text would end the word it is in / A line takes at most 4 locked "
                                 L"texts / 0 / Not run / Not a whole locked text: a part of it is missing or changed / "
-                                L"asked" &&
+                                L"asked / Not a whole locked text: a part of it is missing or changed" &&
                    askedOf(runIt, L"cmd /c echo ***") && hands->saw == L"[open]" && fileText(said).empty() &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)") &&
                    message().find(L"ab&cd") == std::wstring::npos;

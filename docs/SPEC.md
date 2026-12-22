@@ -1327,7 +1327,8 @@ is on a monitor.
     that stand for no whole bytes (most with a letter missing or one too
     many), with another form's number, or with fewer bytes than a text of one
     byte needs or more than 128 characters can have. Nothing is asked ("Not a
-    whole locked text: a part of it is missing or changed"). One changed in
+    whole locked text: a part of it is missing or changed"), nor for another
+    locked text of the same line. One changed in
     any other way, in any bit, is refused by its check value, as a wrong
     master password is. One that opens to bytes that are no UTF-8 text, or
     have a 0 among them, as another program can lock them, is given out as
@@ -2279,7 +2280,8 @@ expected result:
     gets it in quotes; Cancel there runs nothing. Through cmd, one with `&`
     in it runs nothing, and the message shows none of it. Neither does one
     with a quote in it, or five in a line. A no to the line's question, and
-    a locked text with a letter missing, ask for no master password.
+    a locked text with a letter missing, also after a whole one in its line,
+    ask for no master password.
 80. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.

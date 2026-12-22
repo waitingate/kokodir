@@ -86,8 +86,13 @@ void App::goToTyped(bool notes) {
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();
     if (asks && !mayRun(false, fill.runs[0], fill.whole, fill.runs.size(), notes)) return stop();
-    // Its locked texts are opened after the question, which showed *** for each: no message shows what they hold.
+    // Its locked texts are opened after the question, which showed *** for each: no message shows what they hold. All
+    // are looked at first: no master password is asked for while one of them is no locked text.
     if (!fill.locks.empty()) {
+        if (std::ranges::any_of(fill.locks, [](const std::wstring& code) { return lettersOf(code).empty(); })) {
+            warn(kNotLocked);
+            return stop();
+        }
         std::vector<std::wstring> opened;
         for (size_t i = 0; i < fill.locks.size() && opened.size() == i; ++i)
             if (std::optional<std::wstring> held = unlock(fill.locks[i], L"Not run"))

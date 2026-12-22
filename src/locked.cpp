@@ -33,6 +33,14 @@ bool keyOf(uint8_t key[LOCK_KEY], const std::wstring& pass, const uint8_t salt[L
     return true;
 }
 
+// A locked text's letters as lock.h takes them; none if they are not a locked text of its form.
+std::string lettersOf(std::wstring_view code) {
+    std::string letters;
+    for (wchar_t c : code) letters += c < 128 ? char(c) : '?';
+    uint8_t salt[LOCK_SALT];
+    return lock_salt(salt, letters.data(), letters.size()) ? letters : std::string();
+}
+
 }  // namespace
 
 // What one of the lock's boxes is asked, and what it gives.
@@ -135,8 +143,7 @@ void App::forgetLock() {
 }
 
 std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* cancelled) {
-    std::string letters;
-    for (wchar_t c : code) letters += c < 128 ? char(c) : '?';
+    std::string letters = lettersOf(code);
     uint8_t salt[LOCK_SALT], key[LOCK_KEY], text[LOCK_TEXT];
     size_t size = 0;
     if (!lock_salt(salt, letters.data(), letters.size())) {   // told before anything is asked
