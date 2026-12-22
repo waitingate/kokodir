@@ -1334,7 +1334,9 @@ is on a monitor.
     exactly as it was locked, with no `.\` in front. So PowerShell gets only
     one that starts with a letter: `0123` it would hand on as the number 123,
     `-x` as an option ("PowerShell gets a locked text only if it starts with
-    a letter: start the program directly, not through PowerShell"). It needs
+    a letter: start the program directly, not through PowerShell"). What is
+    typed after it stays as typed: a `\` too after one that ends in `\`,
+    where `%d\x` gives one up. It needs
     no selection and no folder shown, and makes no word one that names a
     whole drive. A line takes 4 at most ("A line takes at most 4 locked
     texts"). The question before a line runs comes first and shows `***` in
@@ -1579,7 +1581,8 @@ At least these, with concrete examples:
   inside.
 - A locked text as a code: a line's locked texts in its order; what was
   locked as a value in its word, quoted as a name's is, with no `.\` in
-  front, in each run of the line; `***` in what is shown; a shell's line
+  front and a `\` typed after it kept, in each run of the line; `***` in
+  what is shown; a shell's line
   taking only a plain one, PowerShell's only one that starts with a letter; a
   quote in it, and a character an older program gets as another, refused
   without showing it; five in a line; none naming the program, needing a

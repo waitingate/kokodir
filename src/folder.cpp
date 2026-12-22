@@ -853,7 +853,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 }
                 continue;
             } else {
-                bool root = false;   // a value that ends in "\" just went in: "%d\x" in E:\ is E:\x, one backslash
+                bool root = false;   // a folder that ends in "\" just went in: "%d\x" in E:\ is E:\x, one backslash
                 for (size_t k = 0; k < inside.size(); ++k) {
                     wchar_t code = codeAt(inside, k);
                     if (!code) {
@@ -896,7 +896,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                         starts.push_back(word.size());
                         quote = quote || v.find_first_of(kQuoteFor) != v.npos;
                         word += v;
-                        root = v.ends_with(L'\\');
+                        root = !locked && v.ends_with(L'\\');   // after a locked text, what is typed stays whole
                     }
                 }
                 std::wstring older = inCodePage(word, codePage);   // as an older program gets it, and that first

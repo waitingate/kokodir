@@ -1101,6 +1101,10 @@ int main(int argc, char** argv) {
         CHECK_EQ(locked(L"tool " + lockA + L" " + lockB, {L"-x", L"0123"}), L"tool -x 0123");
         CHECK_EQ(locked(L"7zr a -p" + lockA + L" %b.7z %n", {L"-s3cret"}, {L"a.txt", L"-b.txt"}),
                  L"7zr a -p-s3cret a.7z a.txt|7zr a -p-s3cret .\\-b.7z .\\-b.txt");
+        // What is typed after it stays as typed, a "\" too after one that ends in "\": only %d gives up a typed "\"
+        // for its own (%d\x in E:\).
+        CHECK_EQ(locked(L"tool " + lockA + L"\\x \"" + lockB + L"\\\\y z\"", {L"dom\\", L"a b\\"}),
+                 L"tool dom\\\\x \"a b\\\\\\y z\"");
         // A shell gets only a plain one, as of names (shellOf); PowerShell, which would hand 0123 on as the number
         // 123 and -x as an option, only one that starts with a letter.
         auto plain = [&](const std::wstring& text) {
