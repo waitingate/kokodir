@@ -1287,9 +1287,11 @@ is on a monitor.
     in memory only, for locking and opening. It wipes it 10 minutes after its
     last use, by a timer, and when it closes. "Keep it until Kokodir closes
     (else 10 minutes)", a check box where it is typed, leaves the 10 minutes
-    out; the tick is remembered (`LockKeep`, 5.11). Keys and opened texts are
-    wiped once used, where Kokodir holds them; not the line a program was
-    started with, which that program holds too.
+    out; the tick is remembered (`LockKeep`, 5.11), and one the window holds
+    follows a changed tick at once, also where the one typed opens nothing:
+    unticked, its 10 minutes start then. Keys and opened texts are wiped once
+    used, where Kokodir holds them; not the line a program was started with,
+    which that program holds too.
   - The form, which another program can make and read. After `lock:` come
     these bytes in base64 with `-` and `_` (RFC 4648, section 5), four
     letters for three bytes, without `=` at the end and with the last
@@ -2238,13 +2240,15 @@ expected result:
     window does not hold. With Keep it ticked no timer runs, and the next
     copy asks nothing. A locked text with a letter missing is none, and
     nothing is asked; with one changed it is refused as another master
-    password is. The form's worked example opens with its master password, in
-    the exe's own build of the lock. The text's box counts without the blanks
-    at the ends, its OK gray for none and for 129 characters; Cancel locks
-    nothing; with several lines selected it starts empty and the locked text
-    goes in before them, no master password asked for again. Notes changed
-    while the box was open take nothing in. Where the notes can only be read,
-    Lock a text is grayed and does nothing, and the copy works.
+    password is, and the one held, kept until then, gets its timer as Keep it
+    is unticked in that box. The form's worked example opens with its master
+    password, in the exe's own build of the lock. The text's box counts
+    without the blanks at the ends, its OK gray for none and for 129
+    characters; Cancel locks nothing; with several lines selected it starts
+    empty and the locked text goes in before them, no master password asked
+    for again. Notes changed while the box was open take nothing in. Where
+    the notes can only be read, Lock a text is grayed and does nothing, and
+    the copy works.
 79. A locked text in a line run from the notes: the question shows `***` and
     nowhere what was locked, and the program the test starts gets it as its
     argument. Typed in the address bar, a line with one that has a blank asks

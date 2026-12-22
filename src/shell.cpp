@@ -879,7 +879,13 @@ bool copyText(HWND owner, const std::wstring& text, bool secret) {
                     GlobalFree(m);
         CloseClipboard();
     }
-    if (!ok) GlobalFree(h);   // once set, the clipboard owns it
+    if (!ok) {   // once set, the clipboard owns it; a secret it did not take is gone from the memory given back
+        if (void* copy = secret ? GlobalLock(h) : nullptr) {
+            SecureZeroMemory(copy, text.size() * sizeof(wchar_t));
+            GlobalUnlock(h);
+        }
+        GlobalFree(h);
+    }
     return ok;
 }
 

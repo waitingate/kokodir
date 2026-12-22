@@ -84,7 +84,8 @@ INT_PTR CALLBACK App::lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp) {
         bool pass = b->box != BOX_LOCK_TEXT;
         std::wstring text = pass ? windowText(GetDlgItem(box, BOX_PASS)) : typed();
         std::wstring again = windowText(GetDlgItem(box, BOX_AGAIN));
-        auto blank = [&](size_t at) { return pass && !text.empty() && unblanked(text.substr(at, 1)).empty(); };
+        // Looked at where it is: a copy of the character would stay behind.
+        auto blank = [&](size_t at) { return pass && !text.empty() && unblanked({&text[at], 1}).empty(); };
         bool first = blank(0), last = blank(text.size() - 1);
         bool brief = b->box == BOX_LOCK_NEW && text.size() < 8, differ = b->box == BOX_LOCK_NEW && text != again;
         if (first || last || brief || differ) {
@@ -116,7 +117,10 @@ bool App::askLock(LockBox& b) {
         boxes_(box);
         DestroyWindow(box);
     }
-    if (b.done && b.box != BOX_LOCK_TEXT) lockKeep_ = b.keep;
+    if (b.done && b.box != BOX_LOCK_TEXT && lockKeep_ != b.keep) {
+        lockKeep_ = b.keep;
+        if (!lockPass_.empty()) lockUsed();   // one held follows the tick at once, whatever the one typed now opens
+    }
     return b.done;
 }
 
@@ -150,6 +154,7 @@ std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* c
     if (!opened && memory) {
         LockBox pass{BOX_LOCK_OPEN, {}, lockKeep_};
         if (!askLock(pass)) {
+            lock_wipe(key, sizeof key);   // the held one's, which did not open it
             setMessage(cancelled);
             return std::nullopt;
         }
@@ -166,8 +171,9 @@ std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* c
     if (!memory) warn(kNoLockMemory);
     if (!opened) return std::nullopt;
     lockUsed();
-    // Its bytes are UTF-8, as they were locked here; another program's that are not are no text to give out.
-    std::wstring wide(size, L'\0');
+    // Its bytes are UTF-8, as they were locked here; another program's that are not are no text to give out. With room
+    // for the longest, so that a short one is not kept inside the text itself, where a move would leave it behind.
+    std::wstring wide(LOCK_TEXT, L'\0');
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, reinterpret_cast<const char*>(text), int(size),
                                 wide.data(), int(wide.size()));
     lock_wipe(text, sizeof text);
@@ -202,6 +208,7 @@ void App::lockText() {
         lockPass_ = std::move(pass.text);
         wipe(pass.text);
     }
+    lockUsed();   // held from here on, its 10 minutes too, also if nothing gets locked below
     // A start value that differs each time: the clock, a count and an address (lock.h). No secret, and no harm if two
     // are the same: the same text then gets the same letters, another text another number of its own.
     static uint64_t count = 0;
@@ -219,7 +226,6 @@ void App::lockText() {
     wipe(utf8);
     wipe(text.text);
     if (!letters) return warn(memory ? L"Not locked" : kNoLockMemory);
-    lockUsed();
     // Another window may have saved the notes while a box was open, and this one read them as it came back.
     std::wstring after = windowText(notes_);
     std::erase(after, L'\n');

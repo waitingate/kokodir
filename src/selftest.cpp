@@ -10279,7 +10279,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    lockTimed() && lockPass_ == master;
         });
     add(L"a locked text with a letter missing is none: the status bar says so and nothing is asked; with one "
-        L"changed it is refused as another master password is, and the one held stays (5.12)",
+        L"changed it is refused as another master password is, and the one held stays: kept until then, it is wiped "
+        L"after 10 minutes once Keep it is unticked in that box (5.12)",
         [=, this] {
             copyText(wnd_, L"plain");
             *hands = {};
@@ -10292,13 +10293,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             changed[60] = changed[60] == L'0' ? L'1' : L'0';
             SetWindowTextW(notes_, changed.c_str());
             SendMessageW(notes_, EM_SETSEL, 60, 60);
+            lockKeep_ = true;   // as ticked the last time: no timer runs
+            lockUsed();
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
         },
         [=, this] {
             selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
             return *lockSeen == L"Not a whole locked text: a part of it is missing or changed " &&
-                   hands->saw == L"[open]" && message() == L"The master password does not open this locked text" &&
-                   clipboardText() == L"plain" && lockPass_ == master;
+                   hands->saw == L"[open kept]" && message() == L"The master password does not open this locked text" &&
+                   clipboardText() == L"plain" && lockPass_ == master && !lockKeep_ && lockTimed();
         });
     // The exe's lock is built as one piece with Monocypher, the unit tests' is not: a text locked elsewhere must open
     // in this one too.
