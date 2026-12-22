@@ -183,6 +183,7 @@ void showCommands(HWND owner) {
             L"  %e  the first file's name without its extension\n"
             L"  %d  the folder shown, %p its name\n"
             L"  %{%Y-%m-%d}  the date (%H %M %S for the time)\n"
+            L"  %{lock:...}  a password locked with Lock a text, on this menu\n"
             L"  %%  a percent sign\n"
             L"\n"
             L"Examples:\n"

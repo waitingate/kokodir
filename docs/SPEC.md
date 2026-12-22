@@ -1273,18 +1273,19 @@ is on a monitor.
     characters"), once for opening; 128 at most. Blanks at its ends are left
     out too, so one typed after it by accident never makes it the wrong one.
     Windows turns input methods off in such a field, as at its own sign-in.
-    Kokodir asks for it only when the user locks or copies, never by itself;
-    not while the window holds one that opens the locked text at hand; and
-    not for what is no locked text (below). One that doesn't open it changes
-    nothing and is not held, as it may be mistyped ("The master password does
-    not open this locked text"), and neither does Cancel ("Not locked", "Not
-    copied").
+    Kokodir asks for it only when the user locks, copies or runs, never by
+    itself; not while the window holds one that opens the locked text at
+    hand; and not for what is no locked text (below). One that doesn't open
+    it changes nothing and is not held, as it may be mistyped ("The master
+    password does not open this locked text"), and neither does Cancel ("Not
+    locked", "Not copied", "Not run").
   - The window holds the master password that last locked or opened a text,
     in memory only, for locking and opening. It wipes it 10 minutes after its
     last use, by a timer, and when it closes. "Keep it until Kokodir closes
     (else 10 minutes)", a check box where it is typed, leaves the 10 minutes
     out; the tick is remembered (`LockKeep`, 5.11). Keys and opened texts are
-    wiped once used, where Kokodir holds them.
+    wiped once used, where Kokodir holds them; not the line a program was
+    started with, which that program holds too.
   - The form, which another program can make and read. After `lock:` come two
     hex digits for each byte (small letters written, capitals read too) of:
     the form's number, 1; a start value, 16 bytes; the text's own number, 24;
@@ -1312,6 +1313,25 @@ is on a monitor.
     have. Nothing is asked ("Not a whole locked text: a part of it is missing
     or changed"). One changed in any bit is refused by its check value, as a
     wrong master password is.
+  - In a line that runs, a locked text is a code: the program gets what was
+    locked in its place, as a value like a name's, in the same quotes and
+    under the same limits (a shell gets only a plain one; none with a quote in
+    it, nor with a character an older program would get as another), but
+    exactly as it was locked, with no `.\` in front. So PowerShell gets only
+    one that starts with a letter: `0123` it would hand on as the number 123,
+    `-x` as an option ("PowerShell gets a locked text only if it starts with
+    a letter: start the program directly, not through PowerShell"). It needs
+    no selection and no folder shown, and makes no word one that names a
+    whole drive. A line takes 4 at most ("A line takes at most 4 locked
+    texts"). The question before a line runs comes first and shows `***` in
+    its place, as every message does that would show a value ("A quote in the
+    locked text would end the word it is in", "An older program would get a
+    character of the locked text as another"); then the master password is
+    asked for, if the window holds none that opens it ("Not run" after
+    Cancel). The program gets the text in its command line, where the user's
+    other programs and a PC's monitoring can read it, as one typed by hand:
+    `net use`, 7zr and curl take a password no other way. An older Kokodir
+    runs no such line ("… is not a date").
 - The text is kept in `kokodir-notes.txt` next to the exe, as UTF-8, with a page
   break (U+000C) between notes, so another editor shows them one after another.
   A page break typed into a note is saved as a blank. A byte order mark at the
@@ -1541,6 +1561,13 @@ At least these, with concrete examples:
 - Blanks at the ends of a text to lock and of a master password (a space, a
   tab, U+3000; not one inside); where a line has locked texts, and which one
   a place in it is inside.
+- A locked text as a code: a line's locked texts in its order; what was
+  locked as a value in its word, quoted as a name's is, with no `.\` in
+  front, in each run of the line; `***` in what is shown; a shell's line
+  taking only a plain one, PowerShell's only one that starts with a letter; a
+  quote in it, and a character an older program gets as another, refused
+  without showing it; five in a line; none naming the program, needing a
+  selection or a folder, or making its word name a whole drive.
 - Random inputs, thousands per run from a fixed seed, compared with Windows'
   own: the name sort with StrCmpLogicalW; filters with PathMatchSpecW where it
   reads a pattern the same way (it treats a `.` in `*.*`, a run of stars and a
@@ -2202,7 +2229,15 @@ expected result:
     goes in before them, no master password asked for again. Notes changed
     while the box was open take nothing in. Where the notes can only be read,
     Lock a text is grayed and does nothing, and the copy works.
-79. Last, a window thread stuck for 7 s leaves a line in the crash log naming
+79. A locked text in a line run from the notes: the question shows `***` and
+    nowhere what was locked, and the program the test starts gets it as its
+    argument. Typed in the address bar, a line with one that has a blank asks
+    only for the master password, the window holding none, and the program
+    gets it in quotes; Cancel there runs nothing. Through cmd, one with `&`
+    in it runs nothing, and the message shows none of it. Neither does one
+    with a quote in it, or five in a line. A no to the line's question, and
+    a locked text with a hex digit missing, ask for no master password.
+80. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
 
@@ -2319,7 +2354,8 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   piece with Monocypher, so that the compiler leaves out what the lock does
   not use (41 KB otherwise: the linker keeps every function its unwind data
   names), and with that switch (4 KB less; a key takes as long either way).
-  With its boxes and menu items the exe went from 453,120 to 474,624 bytes.
+  With its boxes and menu items the exe went from 453,120 to 474,624 bytes,
+  and to 477,696 with locked texts in the lines that run.
   And the form's worked example made again without Monocypher
   (`tests\lock-example.py`: Argon2id, ChaCha20 and Poly1305 by OpenSSL,
   BLAKE2b by Python). 2026-12-22, OpenSSL 4.1.0 and Python 3.12: the same
@@ -2427,8 +2463,10 @@ Write down what goes wrong, with the step:
     Windows' Caps Lock warning, and a Chinese input method is off there. The
     note then shows `%{lock:…}`, and Notepad shows the same in the file. Copy
     this locked text pastes the password into Notepad, and Win+V does not list
-    it. Ten minutes later the master password is asked for again. On a second
-    PC with the same notes file the same master password opens it.
+    it. A line with the locked text runs with the password in its place, the
+    question showing `***`. Ten minutes later the master password is asked for
+    again. On a second PC with the same notes file the same master password
+    opens it.
 
 ## 8. Build order
 

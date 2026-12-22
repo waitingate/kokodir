@@ -63,7 +63,8 @@ The layout (tabs, tree, a fast detail list) is borrowed from CubicExplorer.
 
 - Notes under the tree, for paths and commands. Keep as many notes as you
   like, each with its own title. Ctrl+Enter runs a line, and placeholders such
-  as `%n` and `%f` fill in the selected files (see [Notes](#notes)).
+  as `%n` and `%f` fill in the selected files. A password in a note can be
+  locked with a master password (see [Notes](#notes)).
 
   ![The notes made taller, the note titled Commands shown with two 7zr lines, an ffmpeg line and a folder, two files selected in the list](docs/notes.png)
 
@@ -162,6 +163,23 @@ another one saved when it comes to the front. If the notes were changed
 somewhere else since this window read them, the key you type is undone and the
 newer notes show up, so nothing is saved over the other window's text.
 
+A password in a note doesn't have to stay readable. Select it, right-click,
+choose Lock a text, and type a master password that only you know. The note
+and the file then hold `%{lock:` and a long run of letters in its place. To
+get the password back, click in those letters, right-click and choose Copy
+this locked text. Kokodir remembers the master password for 10 minutes after
+you last used it, and never writes it to a file. Without it nobody can open
+what you locked, so keep it somewhere safe.
+
+This protects a password from anyone who can read the notes file: on a shared
+folder, in a backup, in a scan of the drive. It doesn't protect against
+someone who can change the files next to `kokodir.exe`, or against a program
+running under your account. The locking is done by
+[Monocypher](https://monocypher.org) (Argon2id and XChaCha20-Poly1305),
+compiled into the exe; Windows' own encryption isn't used. `docs/SPEC.md`
+(5.12) has the exact form with an example, so another program can open a
+locked text too.
+
 A line in the notes can also run a command on the files you select.
 Placeholders in the line stand for those files:
 
@@ -173,6 +191,7 @@ Placeholders in the line stand for those files:
 | `%e` | the first file's name without its extension |
 | `%d` / `%p` | the folder you're in: its full path / its name |
 | `%{%Y-%m-%d}` | today's date (and `%H%M` for the time) |
+| `%{lock:…}` | a password you locked: the program gets the real one |
 | `%%` | a plain `%` sign |
 
 For example, `ffmpeg -i %n %b.mp4` converts each selected video, and
@@ -185,8 +204,9 @@ for that: the tools folder isn't used while `kokodir.exe` sits directly in
 Downloads or on the Desktop.
 
 [Running your own tools](docs/COMMANDS.md) explains it all, with lines to copy
-for 7-Zip, zip files, ffmpeg, ImageMagick and more. Inside Kokodir, right-click
-the notes and choose Commands and codes for a short version.
+for 7-Zip, zip files, ffmpeg, ImageMagick and more, and what to know about
+passwords in a command. Inside Kokodir, right-click the notes and choose
+Commands and codes for a short version.
 
 ## Keys
 
@@ -245,6 +265,10 @@ toolbar lists more commands, each with its key.
   (module names and offsets), and nothing about your files.
 - A notes line asks before it runs a command or opens a file (see
   [Notes](#notes)).
+- The master password of locked texts is kept in memory only, for 10 minutes
+  after its last use or until the window closes, and a password copied from a
+  locked text is marked so that Windows' clipboard history and its sync to
+  other devices leave it out.
 
 ## Bugs
 

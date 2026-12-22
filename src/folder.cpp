@@ -658,7 +658,8 @@ std::wstring dateOf(std::wstring_view pattern, const SYSTEMTIME& t) {
 }  // namespace
 
 Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::vector<std::wstring>& names,
-                 const std::wstring& home, UINT codePage, const SYSTEMTIME* now, const std::vector<bool>& folders) {
+                 const std::wstring& home, UINT codePage, const SYSTEMTIME* now, const std::vector<bool>& folders,
+                 const std::vector<std::wstring>* opened) {
     Filled f{{typed}};
     std::wstring_view line = trimmed(typed);
     SYSTEMTIME moment{};   // one for all the runs of the line
@@ -672,9 +673,10 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
         if (wchar_t code = codeAt(line, at)) {
             any = true;
             size_t size = codeSize(line, at);
-            if (code == L'{' && f.error.empty()) {   // a date needs neither the folder nor the selection
+            if (code == L'{' && f.error.empty()) {   // a date or a locked text: neither the folder nor the selection
                 std::wstring_view pattern = line.substr(at + 2, size - 2);
                 if (at + size == line.size() || line[at + size] != L'}') f.error = L"%{ has no } to end it";
+                else if (pattern.starts_with(L"lock:")) f.locks.emplace_back(pattern);
                 else if (dateOf(pattern, moment).empty())
                     f.error = L"%{" + std::wstring(pattern.substr(0, 60)) +
                               L"} is not a date: it takes %Y %y %m %d %H %M %S %F and - _ .";
@@ -687,6 +689,8 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             each = each || code == L'f' || code == L'n' || code == L'b';
             at += size;   // "%%f" is "%f", a percent sign and a letter
         }
+    // Each locked text is opened with a key that takes a while to make, on the window's thread (4.1).
+    if (f.error.empty() && f.locks.size() > 4) f.error = L"A line takes at most 4 locked texts";
     if (!any || !f.error.empty()) return f;   // as typed, or a date's error
     // The folder shown's name, for %p: a drive's letter for its top folder; none for a volume shown as \\?\Volume{...}\,
     // which a tab holds without its last backslash.
@@ -724,13 +728,14 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     };
     // A value's checks: how plain it is to a shell, and whether an older program would get a character of it as another
     // (a full-width quote as a plain one: the word would end there). A quote itself, which only a server could put in a
-    // name, would end it for every program.
-    auto check = [&](const std::wstring& v) {
+    // name, would end it for every program. What a locked text holds is held to the same, and never shown.
+    auto check = [&](const std::wstring& v, bool locked = false) {
         f.plain = std::min(f.plain, plainness(v));
+        std::wstring shown = locked ? L"the locked text" : v.substr(0, 60), then = locked ? L"" : L": rename it first";
         if (f.error.empty() && v.find(L'"') != v.npos)
-            f.error = L"A quote in " + v.substr(0, 60) + L" would end the word it is in: rename it first";
+            f.error = L"A quote in " + shown + L" would end the word it is in" + then;
         if (f.error.empty() && !std::all_of(v.begin(), v.end(), [&](wchar_t c) { return fitsCodePage(c, codePage); }))
-            f.error = L"An older program would get a character of " + v.substr(0, 60) + L" as another: rename it first";
+            f.error = L"An older program would get a character of " + shown + L" as another" + then;
     };
     // A shell or a launcher as the line's program may start what the line names after it (cmd /c powershell, sudo
     // cmd): another shell there would split a value at a blank again (runFilled). A wt, psexec or runas, there or as
@@ -809,6 +814,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
     f.runs.assign(each ? names.size() : 1, L"");
     for (size_t i = 0; i < f.runs.size() && f.error.empty(); ++i) {
         std::wstring& out = f.runs[i];
+        size_t lock = 0;   // which of the line's locked texts comes next
         // The words as Windows takes them: up to a blank, or all that one pair of quotes holds. Quotes anywhere else
         // are refused: where a word then ends is not the same to every program, and a value could end up outside the
         // quotes it was put in. A backslash before a closing quote is the word's ("D:\"), doubled as it goes out.
@@ -826,6 +832,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             std::wstring word;
             std::vector<size_t> starts{0};   // where a value starts in it: a word may name all of a drive from there
             bool quote = wrapped;            // what is typed stays as it is: only a value puts the word in quotes
+            bool secret = false;             // a locked text is in it: it names what it names, never asked about
             if (out.empty()) {
                 // The program, as typed: never a code's to name.
                 for (size_t k = 0; k < inside.size(); ++k)
@@ -870,9 +877,22 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                         size_t token = word.find_last_of(L" \t(,;={") + 1;   // 0 if none
                         bool atStart = word.empty() || token == word.size() ||
                                        (word.back() == L':' && word[token] == L'-');
-                        std::wstring v = code == L'{' ? dateOf(pattern, moment) : value(code, i, atStart);
+                        // What a locked text holds goes in as it was locked, with nothing in front: so PowerShell,
+                        // which reads a word as a number or an option where it can, gets only one that starts with a
+                        // letter. Not yet opened, *** stands for it.
+                        bool locked = code == L'{' && pattern.starts_with(L"lock:");
+                        bool held = locked && opened && lock < opened->size();
+                        std::wstring v = held           ? (*opened)[lock]
+                                         : locked       ? L"***"
+                                         : code == L'{' ? dateOf(pattern, moment)
+                                                        : value(code, i, atStart);
+                        lock += locked;
+                        secret = secret || locked;
                         if (code != L'{' && atStart && number(v)) v = L".\\" + v;
-                        check(v);
+                        check(v, locked);
+                        if (held && toPowerShell && f.error.empty() && (v.empty() || !IsCharAlphaW(v[0])))
+                            f.error = L"PowerShell gets a locked text only if it starts with a letter: start the "
+                                      L"program directly, not through PowerShell";
                         starts.push_back(word.size());
                         quote = quote || v.find_first_of(kQuoteFor) != v.npos;
                         word += v;
@@ -882,7 +902,8 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 std::wstring older = inCodePage(word, codePage);   // as an older program gets it, and that first
                 for (const std::wstring* w : {&older, &word})
                     for (size_t start : starts)
-                        if (f.whole.empty() && starts.size() > 1) f.whole = wholeOf(w->substr(start), dir, home);
+                        if (f.whole.empty() && starts.size() > 1 && !secret)
+                            f.whole = wholeOf(w->substr(start), dir, home);
             }
             (out += out.empty() ? L"" : L" ") += quote ? quoted(word) : word;
         }

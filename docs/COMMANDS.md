@@ -71,6 +71,61 @@ You can put `-`, `_` or `.` between them. Other characters, like `/` or `:`,
 aren't allowed, because a file name can't have them. One thing to watch:
 `%d` on its own, outside the braces, is the folder, not the day.
 
+## Passwords
+
+Some commands need a password:
+
+    net use S: \\nas\docs Sunflower88 /user:kim
+
+Written like that, anyone who can read your notes file can read the password.
+So lock it: select `Sunflower88` in the note, right-click, choose Lock a text,
+and type a master password that only you know. The note now has a long run of
+letters in its place (shortened here):
+
+    net use S: \\nas\docs %{lock:01a3f9c2...} /user:kim
+
+Run the line as usual. Kokodir asks for the master password and gives the
+program the real password. The question before the line runs shows `***`
+where the password goes.
+
+| Line | What it does |
+|---|---|
+| `net use S: \\nas\docs %{lock:...} /user:kim` | connect a network drive as kim |
+| `7zr a -p%{lock:...} -mhe=on private.7z %N` | pack the selected files into an archive locked with that password |
+| `curl -u kim:%{lock:...} -O https://nas.example/report.pdf` | download a file that needs a login |
+
+To see a locked password again, click in its letters, right-click and choose
+Copy this locked text, then paste it where you need it. When a password
+changes, lock the new one and delete the old letters. To take a lock off,
+copy the password and paste it over the letters.
+
+Kokodir remembers the master password for 10 minutes after you last used it,
+or until you close the window if you tick "Keep it until Kokodir closes". It
+is never written to a file. If you forget it, nobody can open what you
+locked, so write it down and keep it somewhere safe.
+
+What to know before you rely on it:
+
+- It protects a password from someone who reads your notes file: on a shared
+  folder, in a backup, in a copy that was synced somewhere. It doesn't
+  protect against someone who can change the files next to `kokodir.exe`, or
+  against a program running under your account.
+- The program gets the password on its command line, as if you had typed it
+  there. While it runs, other programs on your PC can see that line, and so
+  can monitoring software on a company PC. `net use`, 7zr and curl take a
+  password no other way.
+- A password that was in the note before you locked it may still be in older
+  backups of the notes file.
+- Start the program directly where you can (`net use ...`, not `cmd /c net
+  use ...`). Through cmd or a batch file, a locked password can only have
+  letters, digits, spaces and `\ . _ - :`. PowerShell also takes no spaces,
+  and the password has to start with a letter there, because PowerShell would
+  hand on `0123` as the number 123.
+- A password with a `"` in it can't go into a line, and a line takes at most
+  four locked texts.
+- An older Kokodir doesn't know locked texts. It won't run such a line; it
+  says the text "is not a date".
+
 ## Where to put your tools
 
 Make a folder called `kokodir-tools` next to `kokodir.exe` and put your programs

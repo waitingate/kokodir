@@ -275,6 +275,13 @@ The notes (5.12):
   `runFilled` starts each one, and gives a shell only plain values. Each code
   letter is taken from a Linux file manager or a spec (SPEC 5.12 says which);
   a new one should be too.
+- A locked text in a line (`%{lock:...}`) is filled in twice. `fillCodes`
+  first puts `***` in its place and lists the line's locked texts
+  (`Filled::locks`): that is the line the question shows. After the question
+  `goToTyped` opens each one (`unlock`, which may ask for the master
+  password) and calls `fillCodes` again with what they hold, for the same
+  folder, names and moment. An error message about such a value never shows
+  it. Tests of `fillCodes` pass the values in; no key is made there.
 - `commandProgram` looks in the PATH and App Paths first, then in the
   `kokodir-tools` folder, each name as a file there (`setToolsFolder`, called
   from `App::create`; the self-test's is `<test folder>-tools`).

@@ -72,7 +72,8 @@ std::vector<std::wstring> commandLineWords(const std::wstring& line);   // as Wi
 // A command typed in the address bar or run from the notes has codes for the list's selection filled in (5.12): %f each
 // selected item's path, %F all of them, %n each one's name, %N all names, %b each name without its extension, %e the
 // first one's (one run), %d the folder shown (`dir`), %p its name, %{%Y-%m-%d} the moment it runs in date's own
-// conversions, %% a percent sign: as Linux file managers have them. What that makes of the line:
+// conversions, %{lock:...} what a locked text holds, %% a percent sign: as Linux file managers have them. What that
+// makes of the line:
 struct Filled {
     std::vector<std::wstring> runs;   // the lines to run: one for each selected item with %f, %n or %b; else the one
     std::wstring error{};             // why it can't run, for the status bar
@@ -88,13 +89,15 @@ struct Filled {
     int plain = 3;                    // the least plain of the values: 3 letters, digits and . _ - : alone, 2 with \ too,
                                       // 1 with blanks as well, 0 more
     std::wstring whole{};             // the drive, share or home folder that a word with a value in it names all of
+    std::vector<std::wstring> locks{};   // its locked texts, each from "lock:" up to its "}", in the line's order
 };
 // `names`: the selected items' names in `dir`, and `folders` which of them are folders (none if empty). `codePage`: the
 // one an older program reads its command line in, the system's (fitsCodePage). `now`: the moment a date's pattern
-// gives, local time if none.
+// gives, local time if none. `opened`: what the line's locked texts hold, one for each of Filled::locks; without them
+// *** stands for each, as the question before the line runs shows it.
 Filled fillCodes(const std::wstring& line, const std::wstring& dir, const std::vector<std::wstring>& names,
                  const std::wstring& home, UINT codePage = CP_ACP, const SYSTEMTIME* now = nullptr,
-                 const std::vector<bool>& folders = {});
+                 const std::vector<bool>& folders = {}, const std::vector<std::wstring>* opened = nullptr);
 // How much of a shell a program is, which reads its arguments as commands: 0 none; 1 one that takes a "\" and a blank
 // in quotes as they are (cmd, a .bat or .cmd file), unless its line names another shell (Filled::innerWord); 2 one
 // that splits its words again at a blank (PowerShell, a .ps1 file, Windows Terminal and the launchers, whose cmd

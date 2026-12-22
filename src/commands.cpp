@@ -57,14 +57,20 @@ void App::goToTyped(bool notes) {
         return stop();   // left selected, like a bad path, so it can be corrected (5.3)
     }
     // Its codes filled in with the list's selection (5.12): what is shown is what they take. A folder's name has no
-    // extension for %b and %e to drop.
+    // extension for %b and %e to drop. With one folder and one moment for the line as a question shows it and as it
+    // runs, filled in again once its locked texts are opened.
     std::vector<std::wstring> names;
     std::vector<bool> folders;
     for (const Item& item : list_.selectedItems()) {
         names.push_back(item.name);
         folders.push_back(item.isDir());
     }
-    Filled fill = fillCodes(typed, list_.dir(), names, knownFolder(FOLDERID_Profile), CP_ACP, nullptr, folders);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    auto filled = [&, shown = list_.dir()](const std::vector<std::wstring>* opened) {
+        return fillCodes(typed, shown, names, knownFolder(FOLDERID_Profile), CP_ACP, &now, folders, opened);
+    };
+    Filled fill = filled(nullptr);
     if (!fill.error.empty()) {
         warn(fill.error);
         return stop();
@@ -80,6 +86,18 @@ void App::goToTyped(bool notes) {
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();
     if (asks && !mayRun(false, fill.runs[0], fill.whole, fill.runs.size(), notes)) return stop();
+    // Its locked texts are opened after the question, which showed *** for each: no message shows what they hold.
+    if (!fill.locks.empty()) {
+        std::vector<std::wstring> opened;
+        for (size_t i = 0; i < fill.locks.size() && opened.size() == i; ++i)
+            if (std::optional<std::wstring> held = unlock(fill.locks[i], L"Not run"))
+                opened.push_back(std::move(*held));
+        bool all = opened.size() == fill.locks.size();
+        if (all) fill = filled(&opened);
+        for (std::wstring& held : opened) wipe(held);
+        if (all && !fill.error.empty()) warn(fill.error);
+        if (!all || !fill.error.empty()) return stop();
+    }
     // Finding the program reads every folder on the PATH, and starting it can wait on Windows (a UAC prompt): both on
     // a worker, so a folder on the PATH that doesn't answer can't hold the window (4.1). Its reply says Can't find, or
     // puts the path back and goes to the list (WM_APP_COMMAND). A close meanwhile doesn't stop it (holdProcess, 4.9).

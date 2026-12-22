@@ -7708,12 +7708,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // A program is named without its folder, and found on the PATH: for these steps the test folder is on it.
     const std::wstring probe = kProbe;
     auto pathBefore = std::make_shared<std::wstring>();
-    add(L"(the test folder on the PATH, where a program is found by its name)",
-        [=] {
-            pathBefore->resize(GetEnvironmentVariableW(L"PATH", nullptr, 0));
-            pathBefore->resize(GetEnvironmentVariableW(L"PATH", pathBefore->data(), DWORD(pathBefore->size())));
-            SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
-        },
+    auto onPath = [=] {
+        pathBefore->resize(GetEnvironmentVariableW(L"PATH", nullptr, 0));
+        pathBefore->resize(GetEnvironmentVariableW(L"PATH", pathBefore->data(), DWORD(pathBefore->size())));
+        SetEnvironmentVariableW(L"PATH", (dir + L";" + *pathBefore).c_str());
+    };
+    add(L"(the test folder on the PATH, where a program is found by its name)", onPath,
         [=] { return commandProgram(probe).has_value(); });
     // Programs kept with Kokodir: a kokodir-tools folder next to the exe, the test's beside its folder, looked in last
     // (5.3): one there adds a program the PC doesn't have, and never stands in for one it has. The probe there, under
@@ -10145,6 +10145,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         SendMessageW(box, WM_COMMAND, hands->cancel ? IDCANCEL : IDOK, 0);
     };
     const std::wstring master = L"correct horse battery staple", login = L"NAS login: kim Sunflower88 x";
+    // The form's worked example (5.12): Sunflower88, locked with that master password.
+    const std::wstring example = L"%{lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef"
+                                 L"1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b}";
     const std::wstring counted = L" characters. Blanks at the beginning and the end are left out.";
     auto lockedNote = std::make_shared<std::wstring>();   // the note once its word is locked
     auto lockSeen = std::make_shared<std::wstring>();     // what a step saw before its last act
@@ -10296,8 +10299,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // in this one too.
     add(L"the form's worked example opens here with its master password, the one held (5.12)",
         [=, this] {
-            SetWindowTextW(notes_, L"%{lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef"
-                                   L"1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b}");
+            SetWindowTextW(notes_, example.c_str());
             SendMessageW(notes_, EM_SETSEL, 9, 9);
             copyText(wnd_, L"plain");
             *hands = {};
@@ -10367,10 +10369,88 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *lockSeen == L"lock gray, copy" && hands->saw.empty() && clipboardText() == L"Sunflower88" &&
                    windowText(notes_) == *lockedNote;
         });
+    // A locked text in a line that runs (5.12): the probe says what it was started with (launchProbe), found by its
+    // name with the test folder on the PATH again.
+    auto lockOf = [=, this](const std::wstring& text) {   // locked with the master password held: the notes' new text
+        SetWindowTextW(notes_, L"");
+        *hands = {};
+        hands->texts = {text};
+        SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+        *hands = {};
+        return windowText(notes_);
+    };
+    add(L"(that program to start again, the test folder on the PATH)",
+        [=, this] {
+            CopyFileW(exePath().c_str(), path(kProbe).c_str(), FALSE);
+            onPath();
+            refresh();
+        },
+        [=, this] { return idle() && listed(kProbe) && samePath(commandProgram(probe).value_or(L""), path(kProbe)); });
+    add(L"a notes line with a locked text asks with *** in its place, and the program gets what was locked as its "
+        L"argument; the master password, held, is not asked for (5.12)",
+        [=, this] {
+            *hands = {};
+            noteLine(probe + L" --pw=" + example, 1);
+        },
+        [=, this] {
+            selfTest_->note = (asked->empty() ? L"" : asked->front()) + L" / " + hands->saw + L" / " + message();
+            return askedOf(runIt, probe + L" --pw=***") && hands->saw.empty() &&
+                   fileText(said).ends_with(toUtf8(L" --pw=Sunflower88"));
+        }, 20000);
+    add(L"typed in the address bar, a line with a locked text asks only for the master password, the window holding "
+        L"none: Cancel runs nothing, and with it the program gets the text, in quotes for its blank (5.12)",
+        [=, this] {
+            std::wstring line = probe + L" " + lockOf(L"two words");
+            forgetLock();
+            notesHold(L"", 0);
+            hands->cancel = true;
+            goTo(line);
+            *lockSeen = message() + (turnedAway() ? L"" : L" (ran)");
+            hands->cancel = false;
+            hands->tries = {master};
+            goTo(line);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
+            return *lockSeen == L"Not run" && asked->empty() && hands->saw == L"[open][open]" && lockPass_ == master &&
+                   fileText(said).ends_with(toUtf8(L" \"two words\""));
+        }, 20000);
+    add(L"a locked text with a quote in it runs nothing, nor do five in a line; a no to the line's question, and a "
+        L"locked text with a hex digit missing, ask for no master password; through cmd one with & in it runs "
+        L"nothing: no message shows what was locked (5.12)",
+        [=, this] {
+            std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"a&b");
+            auto ended = [=, this] { return message() + (turnedAway() ? L"" : L" (ran)") + hands->saw; };
+            notesHold(L"", 0);
+            goTo(probe + L" " + quote);
+            *lockSeen = ended();
+            noteLine(probe + L" " + amp + amp + L" " + amp + L" " + amp + L" " + amp, 1);
+            *lockSeen += L" / " + ended() + L" / " + std::to_wstring(asked->size());
+            forgetLock();
+            noteLine(probe + L" " + amp, 0);
+            *lockSeen += L" / " + ended();
+            noteLine(probe + L" " + amp.substr(0, 30) + amp.substr(31), 1);
+            *lockSeen += L" / " + ended() + (askedOf(runIt, probe + L" ***") ? L" / asked" : L"");
+            hands->tries = {master};
+            noteLine(L"cmd /c echo " + amp, 1);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
+            return *lockSeen == L"A quote in the locked text would end the word it is in / A line takes at most 4 locked "
+                                L"texts / 0 / Not run / Not a whole locked text: a part of it is missing or changed / "
+                                L"asked" &&
+                   askedOf(runIt, L"cmd /c echo ***") && hands->saw == L"[open]" && fileText(said).empty() &&
+                   message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)") &&
+                   message().find(L"a&b") == std::wstring::npos;
+        }, 20000);
+    removeListed(L"(remove what that program said)", std::wstring(kProbe) + L".said");
+    removeListed(L"(and the program)", kProbe);
     add(L"(the master password forgotten, the clipboard and the notes emptied)",
         [=, this] {
             forgetLock();
             boxes_ = nullptr;
+            answers_ = nullptr;
+            SetEnvironmentVariableW(L"PATH", pathBefore->c_str());
             copyText(wnd_, L"");
             SetWindowTextW(notes_, L"");
             SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);

@@ -1011,6 +1011,7 @@ int main(int argc, char** argv) {
         CHECK_EQ(dated(L"tool %n_%{%S}", dir, {L"a", L"b"}), L"tool a_04|tool b_04");
         CHECK_EQ(dated(L"tool \"%{%Y} x\" %{%m}x %%{%Y} %{%F}"), L"tool \"2026 x\" 03x %{%Y} 2026-03-07");
         CHECK(fillCodes(L"cmd /c md %{%F}", L"D:\\w", {}, home, CP_ACP, &at).plain == 3);
+        CHECK_EQ(dated(L"powershell -c md %{%Y}"), L"powershell -c md 2026");   // a date is no name to put ".\" before
         // "%%{...}" stays as typed up to its "}": the conversions in it ("%d", "%F") are no codes then.
         CHECK_EQ(dated(L"tool %%{%Y-%m-%d} %%{%F} %%{x"), L"tool %{%Y-%m-%d} %{%F} %{x");
         // Windows' variables of one letter don't reach into a date's pattern ("%Y%" in "%{%Y%m}").
@@ -1060,6 +1061,63 @@ int main(int argc, char** argv) {
         CHECK_EQ(dated(L"tool %{%Y"), L"error: %{ has no } to end it");
         CHECK_EQ(dated(L"tool %{"), L"error: %{ has no } to end it");
         CHECK_EQ(dated(L"%{%Y}.exe x"), L"error: The program can't come from a code: write its name");
+        // A locked text (5.12) is a code too. The line gives its locked texts out in its order, and what they hold
+        // goes in as values once opened; until then *** stands for each, as the question before the line runs shows.
+        const std::wstring lockA = L"%{lock:01ab}", lockB = L"%{lock:02cd}", nas = L"net use S: \\\\nas\\docs /user:kim ";
+        auto locked = [&](const std::wstring& line, const std::vector<std::wstring>& opened,
+                          const std::vector<std::wstring>& names = {}, UINT cp = CP_ACP) {
+            Filled f = fillCodes(line, names.empty() ? L"" : L"D:\\w", names, home, cp, &at, {}, &opened);
+            std::wstring joined;
+            for (const std::wstring& run : f.runs) joined += (joined.empty() ? L"" : L"|") + run;
+            return f.error.empty() ? joined : L"error: " + f.error;
+        };
+        // It needs no folder shown and no selection.
+        Filled shown = fillCodes(nas + lockA + L" --x=" + lockB, L"", {}, home);
+        const std::vector<std::wstring> both{L"lock:01ab", L"lock:02cd"};
+        CHECK(shown.error.empty() && shown.used && !shown.items && shown.locks == both);
+        CHECK_EQ(shown.runs.at(0), nas + L"*** --x=***");
+        CHECK_EQ(locked(nas + lockA + L" --x=" + lockB, {L"Sunflower88", L"Tulip2024"}), nas + L"Sunflower88 --x=Tulip2024");
+        // In quotes for a blank, as a name's value is; as it was locked, with no ".\" in front; in each run of the line.
+        CHECK_EQ(locked(L"tool " + lockA + L" -p" + lockB, {L"two words", L"-x y"}), L"tool \"two words\" \"-p-x y\"");
+        CHECK_EQ(locked(L"tool " + lockA + L" " + lockB, {L"-x", L"0123"}), L"tool -x 0123");
+        CHECK_EQ(locked(L"7zr a -p" + lockA + L" %b.7z %n", {L"-s3cret"}, {L"a.txt", L"-b.txt"}),
+                 L"7zr a -p-s3cret a.7z a.txt|7zr a -p-s3cret .\\-b.7z .\\-b.txt");
+        // A shell gets only a plain one, as of names (shellOf); PowerShell, which would hand 0123 on as the number
+        // 123 and -x as an option, only one that starts with a letter.
+        auto plain = [&](const std::wstring& text) {
+            const std::vector<std::wstring> opened{text};
+            return fillCodes(L"cmd /c tool " + lockA, L"", {}, home, CP_ACP, nullptr, {}, &opened).plain;
+        };
+        CHECK(plain(L"Sunflower88") == 3 && plain(L"a_b-c.d:e") == 3 && plain(L"two words") == 1 && plain(L"a&b") == 0 &&
+              plain(L"100%") == 0);
+        const std::wstring letter = L"error: PowerShell gets a locked text only if it starts with a letter: start the "
+                                    L"program directly, not through PowerShell";
+        CHECK_EQ(locked(L"powershell -c Connect-It -Pin " + lockA, {L"0123"}), letter);
+        CHECK_EQ(locked(L"cmd /c pwsh -c tool " + lockA, {L"-Force"}), letter);
+        CHECK_EQ(locked(L"pwsh -c tool -p=" + lockA, {L".5"}), letter);
+        CHECK_EQ(locked(L"powershell -c tool " + lockA, {L"Sunflower88"}), L"powershell -c tool Sunflower88");
+        // A quote in it would end its word, and an older program would get some characters as others: refused without
+        // showing it.
+        CHECK_EQ(locked(L"tool " + lockA, {L"say \"hi\""}),
+                 L"error: A quote in the locked text would end the word it is in");
+        CHECK_EQ(locked(L"tool " + lockA, {L"a\uFF02b"}, {}, 1252),
+                 L"error: An older program would get a character of the locked text as another");
+        CHECK_EQ(locked(L"tool " + lockA, {L"a\uFF02b"}, {}, CP_UTF8), L"tool a\uFF02b");
+        // Four in a line at most, each opened with a key that takes a while to make.
+        const std::wstring four = L"tool " + lockA + lockB + L" " + lockA + L" \"x " + lockB + L"\"";
+        CHECK(fillCodes(four, L"", {}, home).locks.size() == 4 && fillCodes(four, L"", {}, home).error.empty());
+        CHECK_EQ(fillCodes(four + L" " + lockA, L"", {}, home).error, L"A line takes at most 4 locked texts");
+        // It names no program, and its word no whole drive, whatever it holds.
+        CHECK_EQ(locked(lockA + L" x", {L"tool"}), L"error: The program can't come from a code: write its name");
+        const std::vector<std::wstring> up{L".."};
+        CHECK(fillCodes(L"del %d\\..\\" + lockA, L"E:\\x", {}, home).whole.empty() &&
+              fillCodes(L"del %d\\x\\" + lockA, L"E:\\", {}, home, CP_ACP, nullptr, {}, &up).whole.empty() &&
+              fillCodes(L"del %d " + lockA, L"E:\\", {}, home).whole == L"E:\\");
+        // What is no locked text stays a date's pattern that is none, as it is to an older Kokodir, or as typed.
+        CHECK_EQ(dated(L"tool %{lock}"), L"error: %{lock" + takes);
+        CHECK_EQ(dated(L"tool %{lock:01ab"), L"error: %{ has no } to end it");
+        CHECK(fillCodes(L"tool %%{lock:01ab}", L"", {}, home).runs.at(0) == L"tool %{lock:01ab}" &&
+              fillCodes(L"tool %%{lock:01ab}", L"", {}, home).locks.empty());
         // A word that names a whole drive, share or home folder, from where a value in it starts.
         auto whole = [&](const wchar_t* line, const wchar_t* in, std::vector<std::wstring> names = {}, UINT cp = CP_ACP) {
             return fillCodes(line, in, names, home, cp).whole;
