@@ -171,13 +171,14 @@ std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* c
     if (!memory) warn(kNoLockMemory);
     if (!opened) return std::nullopt;
     lockUsed();
-    // Its bytes are UTF-8, as they were locked here; another program's that are not are no text to give out. With room
-    // for the longest, so that a short one is not kept inside the text itself, where a move would leave it behind.
+    // Its bytes are UTF-8, as they were locked here; another program's that are not are no text to give out, nor are
+    // those with a 0 among them, where a line that runs and the clipboard's text would end. With room for the longest,
+    // so that a short one is not kept inside the text itself, where a move would leave it behind.
     std::wstring wide(LOCK_TEXT, L'\0');
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, reinterpret_cast<const char*>(text), int(size),
                                 wide.data(), int(wide.size()));
     lock_wipe(text, sizeof text);
-    if (n <= 0) {
+    if (n <= 0 || wmemchr(wide.data(), 0, size_t(n))) {
         wipe(wide);
         warn(kNotLocked);
         return std::nullopt;

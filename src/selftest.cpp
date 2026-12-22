@@ -5,6 +5,7 @@
 #include "parts.h"
 
 #include "crashlog.h"
+#include "lock.h"
 #include "lockbox.h"
 
 #include <dbt.h>
@@ -10412,6 +10413,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(notes_, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
             selfTest_->note = *lockSeen + L" / " + std::to_wstring(sel.cpMin) + L"-" + std::to_wstring(sel.cpMax);
             return *lockSeen == L"router pw" && sel.cpMin == 3 && sel.cpMax == 20 && hands->saw.empty();
+        });
+    // Another program's locked text can hold what the box here never takes: a 0 character, where a line that runs
+    // and the clipboard's text would end without a word.
+    add(L"a locked text that holds a 0 character, as another program can make one, is given out as none (5.12)",
+        [=, this] {
+            std::vector<uint64_t> work(LOCK_WORK / sizeof(uint64_t));
+            const uint8_t salt[LOCK_SALT] = {1}, text[] = {'s', 'e', 'c', 0, 'r', 'e', 't'};
+            uint8_t key[LOCK_KEY];
+            char code[LOCK_CODE];
+            std::string pass = toUtf8(master);
+            lock_key(key, work.data(), reinterpret_cast<const uint8_t*>(pass.data()), pass.size(), salt);
+            std::wstring letters(code, code + lock_seal(code, key, salt, text, sizeof text));
+            SetWindowTextW(notes_, (L"%{" + letters + L"}").c_str());
+            SendMessageW(notes_, EM_SETSEL, 9, 9);
+            copyText(wnd_, L"plain");
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + clipboardText() + L" / " + hands->saw;
+            return message() == L"Not a whole locked text: a part of it is missing or changed" &&
+                   clipboardText() == L"plain" && hands->saw.empty();
         });
     add(L"(that program to start again, the test folder on the PATH)",
         [=, this] {

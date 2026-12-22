@@ -1329,7 +1329,10 @@ is on a monitor.
     byte needs or more than 128 characters can have. Nothing is asked ("Not a
     whole locked text: a part of it is missing or changed"). One changed in
     any other way, in any bit, is refused by its check value, as a wrong
-    master password is.
+    master password is. One that opens to bytes that are no UTF-8 text, or
+    have a 0 among them, as another program can lock them, is given out as
+    none, in the same words: a line that runs and the clipboard's text would
+    end at the 0.
   - In a line that runs, a locked text is a code: the program gets what was
     locked in its place, as a value like a name's,
     under the same limits (a shell gets only a plain one; none with a quote in
@@ -2260,7 +2263,9 @@ expected result:
     nothing is asked; with one changed it is refused as another master
     password is, and the one held, kept until then, gets its timer as Keep it
     is unticked in that box. The form's worked example opens with its master
-    password, in the exe's own build of the lock. The text's box counts
+    password, in the exe's own build of the lock. One that holds a 0
+    character, locked by the test as another program would, is given out as
+    none. The text's box counts
     without the blanks at the ends, its OK gray for none and for 129
     characters; Cancel locks nothing; with several lines selected it starts
     empty and the locked text goes in before them, no master password asked
