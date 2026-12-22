@@ -1,6 +1,8 @@
 // Tests for the path and folder rules. Run: build\unit_tests.exe (ctest --test-dir build runs the self-test too).
 #include "crashlog.h"
 #include "folder.h"
+#include "lock.h"
+#include "monocypher.h"
 
 #include <algorithm>
 #include <climits>
@@ -83,6 +85,122 @@ static std::string readFile(const std::wstring& path) {
         fclose(f);
     }
     return text;
+}
+
+// The lock (5.12), as another program would use its plain C files.
+static void testLock() {
+    auto bytes = [](const char* text) { return reinterpret_cast<const uint8_t*>(text); };
+    {   // Monocypher as this compiler builds it: Argon2id's check value from RFC 9106, section 5.3.
+        uint8_t pass[32], salt[16], secret[8], more[12], tag[32];
+        const uint8_t want[32] = {0x0d, 0x64, 0x0d, 0xf5, 0x8d, 0x78, 0x76, 0x6c, 0x08, 0xc0, 0x37,
+                                  0xa3, 0x4a, 0x8b, 0x53, 0xc9, 0xd0, 0x1e, 0xf0, 0x45, 0x2d, 0x75,
+                                  0xb6, 0x5e, 0xb5, 0x25, 0x20, 0xe9, 0x6b, 0x01, 0xe6, 0x59};
+        memset(pass, 1, sizeof pass);
+        memset(salt, 2, sizeof salt);
+        memset(secret, 3, sizeof secret);
+        memset(more, 4, sizeof more);
+        std::vector<uint64_t> work(32 * 1024 / 8);
+        crypto_argon2(tag, sizeof tag, work.data(), {CRYPTO_ARGON2_ID, 32, 3, 4}, {pass, salt, sizeof pass, sizeof salt},
+                      {secret, more, sizeof secret, sizeof more});
+        CHECK(!memcmp(tag, want, sizeof tag));
+    }
+    // The form's worked example (5.12), letter for letter.
+    const std::string pass = "correct horse battery staple", text = "Sunflower88";
+    const std::string example = "lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef"
+                                "1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b";
+    std::vector<uint64_t> work(LOCK_WORK / 8);
+    uint8_t salt[LOCK_SALT], key[LOCK_KEY], other[LOCK_KEY], start[LOCK_SALT], back[LOCK_TEXT];
+    for (size_t i = 0; i < sizeof salt; ++i) salt[i] = uint8_t(i);
+    lock_key(key, work.data(), bytes(pass.c_str()), pass.size(), salt);
+    auto seal = [&](const std::string& what) {
+        char code[LOCK_CODE];
+        return std::string(code, lock_seal(code, key, salt, bytes(what.c_str()), what.size()));
+    };
+    // What the letters open to with a key, in brackets; "refused".
+    auto open = [&](const std::string& code, const uint8_t* with) {
+        size_t size = 0;
+        return lock_open(back, &size, with, code.data(), code.size())
+                   ? "[" + std::string(reinterpret_cast<const char*>(back), size) + "]"
+                   : std::string("refused");
+    };
+    auto shaped = [&](const std::string& code) { return lock_salt(start, code.data(), code.size()) != 0; };
+    std::string code = seal(text);
+    CHECK(code == example);
+    CHECK(shaped(code) && !memcmp(start, salt, sizeof salt));
+    CHECK(open(code, key) == "[Sunflower88]");
+    // The same text and key give the same letters; another text has another number of its own (24 bytes after the
+    // form's number and the start value).
+    CHECK(seal(text) == code);
+    std::string next = seal("Sunflower89");
+    CHECK(next.size() == code.size() && next.compare(0, 39, code, 0, 39) == 0 && next.compare(39, 48, code, 39, 48) != 0);
+    // Another master password's key opens nothing.
+    lock_key(other, work.data(), bytes("correct horse battery stapl3"), pass.size(), salt);
+    CHECK(open(code, other) == "refused");
+    // Neither does the right one, once any single bit of the bytes changed.
+    const std::string hex = "0123456789abcdef";
+    size_t opened = 0, tried = 0;
+    for (size_t at = 5; at < code.size(); ++at)
+        for (size_t bit = 1; bit < 16; bit *= 2, ++tried) {
+            std::string changed = code;
+            changed[at] = hex[hex.find(code[at]) ^ bit];
+            opened += open(changed, key) != "refused";
+        }
+    CHECK(tried == 544 && opened == 0);
+    // No locked text, told before any key is made: a hex digit less or more, a character that is none, another mark,
+    // another form's number, nothing after the form's bytes, too long, nothing at all.
+    CHECK(!shaped(code.substr(0, code.size() - 1)) && !shaped(code + "0"));
+    CHECK(!shaped(std::string(code).replace(20, 1, "g")) && !shaped(std::string(code).replace(20, 1, " ")));
+    CHECK(!shaped(std::string(code).replace(0, 1, "L")) && !shaped(std::string(code).replace(6, 1, "2")));
+    CHECK(!shaped(code.substr(0, 5 + 2 * 57)) && shaped(code.substr(0, 5 + 2 * 58)));
+    CHECK(!shaped("lock:") && !shaped("") && !shaped(std::string("lock:01") + std::string(LOCK_CODE - 5, '0')));
+    // A byte less has the shape of a shorter text's: its check value refuses it.
+    CHECK(shaped(code.substr(0, code.size() - 2)) && open(code.substr(0, code.size() - 2), key) == "refused");
+    // Capitals stand for the same bytes.
+    std::string capitals = code;
+    for (char& c : capitals)
+        if (c >= 'a' && c <= 'f') c = char(c - 32);
+    capitals.replace(0, 5, "lock:");
+    CHECK(capitals != code && open(capitals, key) == "[Sunflower88]");
+    // The longest text and a text of one byte; none of no bytes or of one too many.
+    std::string longest(LOCK_TEXT, 'x');
+    CHECK(seal(longest).size() == LOCK_CODE && open(seal(longest), key) == "[" + longest + "]");
+    CHECK(seal("x").size() == 5 + 2 * 58 && open(seal("x"), key) == "[x]");
+    CHECK(seal("").empty() && seal(longest + "x").empty());
+    // A start value differs with what it is made from, and a secret wiped is gone.
+    uint8_t one[LOCK_SALT], two[LOCK_SALT];
+    lock_mix(one, "a", 1);
+    lock_mix(two, "b", 1);
+    CHECK(memcmp(one, two, sizeof one));
+    lock_wipe(key, sizeof key);
+    CHECK(std::all_of(key, key + sizeof key, [](uint8_t b) { return b == 0; }));
+
+    // A text to lock, or a master password, without the blanks at its ends: a space, a tab, U+3000; one inside stays.
+    CHECK_EQ(unblanked(L" \t\u3000Sun flower\u300088\u3000\t "), L"Sun flower\u300088");
+    CHECK_EQ(unblanked(L"Sunflower88"), L"Sunflower88");
+    CHECK_EQ(unblanked(L" \t\u3000"), L"");
+    // Where a text has a locked text, "%{lock:" to its "}", and which one a place or a selection is inside: where it
+    // starts and how long it is, or 0 for none.
+    auto locked = [](std::wstring_view in, size_t from, size_t to) {
+        auto [at, size] = lockedAt(in, from, to);
+        return size ? std::wstring(in.substr(at, size)) : std::wstring(L"none");
+    };
+    const std::wstring line = L"NAS: kim %{lock:01ab} and %{lock:02cd}!\r%{lock:03ef}";
+    CHECK_EQ(locked(line, 9, 9), L"%{lock:01ab}");     // the caret before its percent sign
+    CHECK_EQ(locked(line, 14, 14), L"%{lock:01ab}");   // inside
+    CHECK_EQ(locked(line, 21, 21), L"%{lock:01ab}");   // after its brace
+    CHECK_EQ(locked(line, 11, 20), L"%{lock:01ab}");   // a selection inside
+    CHECK_EQ(locked(line, 9, 21), L"%{lock:01ab}");    // all of it selected
+    CHECK_EQ(locked(line, 8, 12), L"none");            // from before it
+    CHECK_EQ(locked(line, 12, 22), L"none");           // to past it
+    CHECK_EQ(locked(line, 22, 22), L"none");           // between two
+    CHECK_EQ(locked(line, 30, 30), L"%{lock:02cd}");
+    CHECK_EQ(locked(line, 40, 40), L"%{lock:03ef}");   // the next line's
+    CHECK_EQ(locked(line, 52, 52), L"%{lock:03ef}");   // at the text's end
+    CHECK_EQ(locked(L"%{lock:01ab", 5, 5), L"none");   // no brace
+    CHECK_EQ(locked(L"%{lock:01\rab}", 5, 5), L"none");   // none on its line
+    CHECK_EQ(locked(L"%{lock:01ab}%{lock:02cd}", 12, 12), L"%{lock:02cd}");   // between two that touch: the second
+    CHECK_EQ(locked(L"%{%Y}lock:01}", 7, 7), L"none");
+    CHECK_EQ(locked(L"", 0, 0), L"none");
 }
 
 int main(int argc, char** argv) {
@@ -1224,6 +1342,8 @@ int main(int argc, char** argv) {
         }
         CHECK_EQ(cased, L"");
     }
+
+    testLock();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

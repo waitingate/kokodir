@@ -129,7 +129,9 @@ struct Terminal {
 };
 std::optional<Terminal> terminalProgram();
 Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
-bool copyText(HWND owner, const std::wstring& text);   // the clipboard then holds just this text
+// The clipboard then holds just this text. `secret`: marked as Windows asks a password to be, so that neither the
+// clipboard's history (Win+V) nor its sync to other devices keeps it.
+bool copyText(HWND owner, const std::wstring& text, bool secret = false);
 // The full path a typed program name runs (the PATH, App Paths, then the kokodir-tools folder unless `tools` is false),
 // nothing when it is in none of them (so a file of that name in the folder shown is never run, 5.3); a path or a
 // document name comes back unchanged.
@@ -237,11 +239,15 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
 // that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A and Change note
-// title as these, and Commands and codes, the help for running a line.
-constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203, kNotesHelp = 204;
+// title as these, Commands and codes, the help for running a line, and Lock a text or Copy this locked text.
+constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203, kNotesHelp = 204,
+               kLockText = 205, kCopyLocked = 206;
 void serveNotes(HWND notes);
 // The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
 HMENU notesMenu(HWND notes, bool selected);
+// The locked text the notes' caret or selection is inside (5.12): its letters from "lock:" up to its "}"; empty for
+// none.
+std::wstring lockedIn(HWND notes);
 
 // ---------------------------------------------------------------- shell process
 

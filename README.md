@@ -1,7 +1,7 @@
 # Kokodir
 
 A small file explorer for Windows 10 and 11, with tabs, a folder tree and a
-detail list. It's one portable exe of about 440 KB, written in C++ and plain
+detail list. It's one portable exe of about 465 KB, written in C++ and plain
 Win32. No installer, and no network code.
 
 Get `kokodir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't
@@ -271,5 +271,5 @@ the code, and `docs/SPEC.md` says what it must do.
 
 ## License
 
-MIT, see `LICENSE`. The exe includes parts of the MinGW-w64 runtime; their
-license is in `THIRD-PARTY-NOTICES.txt`.
+MIT, see `LICENSE`. The exe includes parts of the MinGW-w64 runtime and of
+Monocypher; their licenses are in `THIRD-PARTY-NOTICES.txt`.

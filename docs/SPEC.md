@@ -49,7 +49,11 @@ Priorities, in order:
   so it looks like part of Windows). No web view, no UI framework, no .NET, no
   runtime to install.
 - Language: C++ (see 3.1). Tools: MinGW-w64 GCC 13 with CMake and Ninja, run
-  from its own folder. Nothing installed system-wide, no Visual Studio.
+  from its own folder. Nothing installed system-wide, no Visual Studio. One
+  part is plain C, so that another program can take it as it is: the lock of
+  5.12 (`lock.c`, with no system or library call) and, under it, Monocypher
+  4.0.3 (`monocypher.c`), the only code of others compiled in, kept unchanged.
+  No encryption of Windows' is called.
 - Output: one `kokodir.exe`, statically linked, no DLLs next to it, well under
   1 MB. Its embedded manifest asks for per-monitor DPI awareness (v2), long
   paths and the modern common controls.
@@ -127,7 +131,8 @@ What the user sees. Each rule must hold in every situation.
   the loader thread. The notes' file (5.12), next to the exe, is read on the
   window thread when the window comes to the front, when the notes get the
   focus and at the first change after a read or save, and written there at
-  each save.
+  each save. The key of a locked text (5.12) is made there too: about 35 ms
+  for each one locked or opened.
 
 ### 4.2 The newest request wins
 - A new navigation (another folder, Back, another tab) replaces any load still
@@ -985,7 +990,9 @@ Saved when the window closes or Windows shuts down, and loaded at start:
   (`AskNotes`, 5.12). This one is written when "Don't ask again" is chosen, and
   on close only into a file that has none (as `AskNotes=1`). Otherwise a window
   that still asks would undo another's choice as it closes, and one that no
-  longer asks would undo an `AskNotes=1` the user wrote.
+  longer asks would undo an `AskNotes=1` the user wrote;
+- whether a master password is kept until the window closes (`LockKeep`,
+  5.12).
 
 Nothing else: no tabs, and no paths except Home. A saved network path could be
 unavailable at the next start, and a predictable start is better; a Home that
@@ -1234,6 +1241,77 @@ is on a monitor.
     follows the question's rules too: over 500 characters it isn't run ("Too
     long to show in the question: not run"), nor with a character that doesn't
     show ("A character in it does not show: not run").
+- Locked texts. A password in a note need not be readable in the notes' file.
+  A text locked with a master password is written `%{lock:`, hex digits and
+  `}`, a code like those above, and only the master password gives it back.
+  To the notes it is text like any other: saved, sorted, copied, dragged and
+  deleted as text, and nothing else in 5.12 changes. It keeps the text from
+  whoever can read the file (others on a share, a backup, a scan of the
+  drive); not from whoever can change the file or its folder, where the exe
+  is too, nor from a program running as the user.
+  - Lock a text… on the notes' menu, grayed where the notes can only be read,
+    opens a box for the text, filled in with the selection if that is within
+    one line. Blanks (a space, a tab, U+3000) at either end are left out,
+    always: a double-click selects the blank after a word and a paste brings
+    one along, and locked with it a password would be wrong with nothing to
+    show why. The box says so, with the length that will be locked ("11
+    characters. Blanks at the beginning and the end are left out."). OK,
+    grayed until then, needs 1 to 128 characters ("140 characters. 128 at
+    most."). The locked text replaces what was filled in from the selection
+    (the blanks at its ends stay), or goes in at the caret (before a
+    selection of several lines), as one step that Ctrl+Z undoes ("Text
+    locked"). If the note is no longer as it was when the box opened (another
+    window saved meanwhile), nothing goes in ("The notes changed meanwhile:
+    nothing was locked").
+  - With the caret or the selection inside a locked text, the menu has Copy
+    this locked text in that item's place, also where the notes can only be
+    read. What was locked goes to the clipboard ("Copied what was locked"),
+    marked as Windows asks a password to be, so that neither the clipboard's
+    history (Win+V) nor its sync to other devices keeps it.
+  - The master password is typed in a box of its own: twice for locking ("The
+    two differ"), where it has at least 8 characters ("At least 8
+    characters"), once for opening; 128 at most. Blanks at its ends are left
+    out too, so one typed after it by accident never makes it the wrong one.
+    Windows turns input methods off in such a field, as at its own sign-in.
+    Kokodir asks for it only when the user locks or copies, never by itself;
+    not while the window holds one that opens the locked text at hand; and
+    not for what is no locked text (below). One that doesn't open it changes
+    nothing and is not held, as it may be mistyped ("The master password does
+    not open this locked text"), and neither does Cancel ("Not locked", "Not
+    copied").
+  - The window holds the master password that last locked or opened a text,
+    in memory only, for locking and opening. It wipes it 10 minutes after its
+    last use, by a timer, and when it closes. "Keep it until Kokodir closes
+    (else 10 minutes)", a check box where it is typed, leaves the 10 minutes
+    out; the tick is remembered (`LockKeep`, 5.11). Keys and opened texts are
+    wiped once used, where Kokodir holds them.
+  - The form, which another program can make and read. After `lock:` come two
+    hex digits for each byte (small letters written, capitals read too) of:
+    the form's number, 1; a start value, 16 bytes; the text's own number, 24;
+    the locked text; its check value, 16. The key is 64 bytes, made by
+    Argon2id (version 1.3; 19,456 KiB, 2 passes, 1 lane: OWASP's minimum, and
+    never read from the file) from the master password's UTF-8 bytes and the
+    start value. Its first 32 bytes lock the text's UTF-8 bytes with
+    XChaCha20-Poly1305 (as libsodium's `crypto_aead_xchacha20poly1305_ietf`),
+    the form's number and the start value checked along as associated data.
+    Its last 32, as BLAKE2b's key, make the text's own number from the text
+    (24 bytes of output), so that one number never meets two texts under a
+    key. The start value only has to differ from one locked text to the next
+    and is no secret: BLAKE2b of the clock, a count and an address (16 bytes
+    of output); Windows' random numbers are not used. Each locked text stands
+    alone and can be moved to another file. With the master password `correct
+    horse battery staple`, the start value 00 01 … 0f and the text
+    `Sunflower88`, in one piece:
+    `lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef`
+    `1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b`.
+    A locked text is opened again before it goes into the note, and must give
+    its text. Making a key takes about 35 ms of the window thread (4.1) and 19
+    MiB for that long ("Not enough memory to lock or open a text").
+  - No locked text: one with a hex digit missing or one too many, a character
+    that is none, another form's number, or more bytes than 128 characters
+    have. Nothing is asked ("Not a whole locked text: a part of it is missing
+    or changed"). One changed in any bit is refused by its check value, as a
+    wrong master password is.
 - The text is kept in `kokodir-notes.txt` next to the exe, as UTF-8, with a page
   break (U+000C) between notes, so another editor shows them one after another.
   A page break typed into a note is saved as a blank. A byte order mark at the
@@ -1313,19 +1391,21 @@ is on a monitor.
 - In the notes, the keys and the right-click menu are a normal edit box's
   (Undo, Cut, Copy, Paste, Delete, Select All). The menu then has Run this line
   (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to A,
-  grayed out while it's empty or read-only; Change note title; and Commands
-  and codes, a box that says how to run a line, what each code gives, two
-  examples and where one's own tools go, as a user who never saw the guide
-  needs it (the window's only other box of its own is F1's). A sort takes
+  grayed out while it's empty or read-only; Change note title; Lock a text… or
+  Copy this locked text (above); and Commands and codes, a box that says how
+  to run a line, what each code gives, two examples and where one's own tools
+  go, as a user who never saw the guide needs it (the window's other boxes of
+  its own are F1's and the lock's). A sort takes
   the lines the selection touches, whole (not a line it only reaches the start
   of), or all of the note's lines, and orders them as Explorer orders file names
   (`item2` before `item10`, ignoring case); blank lines last either way; equal
   lines keep their order. It's one step that Ctrl+Z undoes, and the lines stay
   selected. Esc goes to the list, Tab moves on (5.9), and the window's keys
   work here, except Ctrl+S.
-- Dragging out of the notes, the menu and the question box are checked by hand
-  (7.6): the self-test moves no mouse, opens no menu or box, and answers the
-  question itself.
+- Dragging out of the notes, the menu, the question box and the lock's boxes
+  are checked by hand (7.6): the self-test moves no mouse, shows no menu or
+  box, and answers the question itself. The lock's boxes it makes without
+  showing them, fills them in and presses their buttons.
 
 ### 5.13 Picked items
 - Files and folders from several folders can be picked, then moved or copied
@@ -1449,6 +1529,18 @@ At least these, with concrete examples:
 - Sorting a note's lines (5.12): like file names (`file 9` before `file 10`),
   ignoring case, blank lines last both ways, equal lines in order, the lines a
   selection touches, whole, not one whose start it only reaches.
+- The lock (5.12), in its plain C files as another program would use them:
+  Argon2id's check value from RFC 9106; the form's worked example, letter for
+  letter, which other programs make the same (7.5); the same text and key
+  giving the same letters, another text another number of its own; another
+  master password refused; every single bit of a locked text changed refused;
+  what is no locked text (a hex digit less or more, a character that is none,
+  another form's number, too long, nothing) told before a key is made;
+  capitals read; texts of 1 and of 384 bytes locked, none of 0 or 385. A key
+  is made a handful of times in all: these add 2 s at most.
+- Blanks at the ends of a text to lock and of a master password (a space, a
+  tab, U+3000; not one inside); where a line has locked texts, and which one
+  a place in it is inside.
 - Random inputs, thousands per run from a fixed seed, compared with Windows'
   own: the name sort with StrCmpLogicalW; filters with PathMatchSpecW where it
   reads a pattern the same way (it treats a `.` in `*.*`, a run of stars and a
@@ -2089,7 +2181,28 @@ expected result:
     all selected keeps them selected, each within 1 s. The folder's own
     creation notice is let through first.
 77. A status text of 70,000 characters reads back whole.
-78. Last, a window thread stuck for 7 s leaves a line in the crash log naming
+78. Locked texts (5.12), their boxes made but never shown, filled in and
+    pressed by the test. Lock a text on a selected word with the blank after
+    it fills the box in with the word alone and its length; a master password
+    of 5 characters, and one typed differently the second time, are refused
+    in the box's line; the locked text takes the word's place and leaves the
+    blank. Saved, the file holds the locked text and nowhere the word; Ctrl+Z
+    takes it back in one step. Copy this locked text, on the menu with the
+    caret inside one, puts the word on the clipboard with the three marks
+    that keep it out of the history, asking nothing. After the 10 minutes'
+    timer the master password is asked for again: Cancel copies nothing, and
+    neither does another master password, which the status bar says and the
+    window does not hold. With Keep it ticked no timer runs, and the next
+    copy asks nothing. A locked text with a hex digit missing is none, and
+    nothing is asked; with one changed it is refused as another master
+    password is. The form's worked example opens with its master password, in
+    the exe's own build of the lock. The text's box counts without the blanks
+    at the ends, its OK gray for none and for 129 characters; Cancel locks
+    nothing; with several lines selected it starts empty and the locked text
+    goes in before them, no master password asked for again. Notes changed
+    while the box was open take nothing in. Where the notes can only be read,
+    Lock a text is grayed and does nothing, and the copy works.
+79. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
 
@@ -2122,14 +2235,15 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   the tree, it saves `NotesBottom=0`. With three notes and
   `NotesPage=2` it starts on the second note and keeps `NotesPage=2`. It saves
   `AskNotes=1` at first and keeps `AskNotes=0`, and writes neither over one
-  written while it was open. With `IconView=1` the list starts with icons, and
-  keeps `IconView=1` and the column widths it was given.
+  written while it was open. It saves `LockKeep=0` at first. With `IconView=1`
+  the list starts with icons, and keeps `IconView=1` and the column widths it
+  was given.
 - Every setting comes back: in four states (details or icons, the tree and the
   notes shown or hidden, the notes under the tree or at the bottom, also with
   the tree hidden, `Maximized=1`, the second of two notes, hidden files
-  shown, a Home chosen in a UTF-16 file, each sort column) the window starts as
-  the file says (position, tree, notes and how wide, view, rows, sort arrow,
-  column widths)
+  shown, a Home chosen in a UTF-16 file, `LockKeep` 0 and 1, each sort
+  column) the window starts as the file says (position, tree, notes and how
+  wide, view, rows, sort arrow, column widths)
   and saves every value again on close, give or take a pixel of rounding.
 - With no `kokodir.ini` or an empty one, and no notes file or an empty one, it
   starts with the defaults: details, the tree, the notes empty and writable,
@@ -2196,6 +2310,20 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   delete, Kokodir's own heap stayed level and the process gained one heap for
   each of those reads. 2026-12-03: 14 to 21 MB in some 55,000 moves, Kokodir's
   heap level.
+- The lock's library: at each new version of Monocypher, its release file
+  against the SHA-512 it publishes and against GitHub's tag, and its own tests
+  (`tests/test.c`) built with this compiler, Kokodir's runtime checks and the
+  switch it is built with here (`BLAKE2_NO_UNROLLING`, Monocypher's own for
+  smaller code). 2026-12-21, 4.0.3: both equal (the tag's file but for its
+  version line), all tests pass. The lock is 11.5 KB of the exe: built as one
+  piece with Monocypher, so that the compiler leaves out what the lock does
+  not use (41 KB otherwise: the linker keeps every function its unwind data
+  names), and with that switch (4 KB less; a key takes as long either way).
+  With its boxes and menu items the exe went from 453,120 to 474,624 bytes.
+  And the form's worked example made again without Monocypher
+  (`tests\lock-example.py`: Argon2id, ChaCha20 and Poly1305 by OpenSSL,
+  BLAKE2b by Python). 2026-12-22, OpenSSL 4.1.0 and Python 3.12: the same
+  letters.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.
@@ -2293,6 +2421,14 @@ Write down what goes wrong, with the step:
     move. At the bottom the mouse shows the up-down arrow over the line above
     them along its whole length, and a drag from under the list sets their
     height.
+20. Locked texts (5.12): Lock a text… on a password selected with a
+    double-click opens the box with it filled in, without the blank after it,
+    and its length. OK asks for the master password twice, shown as dots, with
+    Windows' Caps Lock warning, and a Chinese input method is off there. The
+    note then shows `%{lock:…}`, and Notepad shows the same in the file. Copy
+    this locked text pastes the password into Notepad, and Win+V does not list
+    it. Ten minutes later the master password is asked for again. On a second
+    PC with the same notes file the same master password opens it.
 
 ## 8. Build order
 

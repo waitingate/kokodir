@@ -1,0 +1,86 @@
+// The lock of lock.h, on Monocypher: Argon2id, XChaCha20-Poly1305 and BLAKE2b are its, unchanged.
+#include "lock.h"
+
+#include "monocypher.h"
+
+enum { FORM = 1, HEAD = 1 + LOCK_SALT, NONCE = 24, MAC = 16, OVER = HEAD + NONCE + MAC };
+
+static const char kMark[5] = {'l', 'o', 'c', 'k', ':'};
+
+void lock_wipe(void *secret, size_t size) { crypto_wipe(secret, size); }
+
+void lock_mix(uint8_t salt[LOCK_SALT], const void *seed, size_t seed_size) {
+    crypto_blake2b(salt, LOCK_SALT, (const uint8_t *)seed, seed_size);
+}
+
+void lock_key(uint8_t key[LOCK_KEY], void *work, const uint8_t *pass, size_t pass_size,
+              const uint8_t salt[LOCK_SALT]) {
+    crypto_argon2_config config = {CRYPTO_ARGON2_ID, LOCK_WORK / 1024, 2, 1};
+    crypto_argon2_inputs inputs = {pass, salt, (uint32_t)pass_size, LOCK_SALT};
+    crypto_argon2(key, LOCK_KEY, work, config, inputs, crypto_argon2_no_extras);
+}
+
+// A hex digit's value, small or capital; -1 for any other character.
+static int digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// The bytes the letters stand for, and how many; 0 if they are not a locked text of this form.
+static size_t bytes_of(uint8_t bytes[OVER + LOCK_TEXT], const char *code, size_t code_size) {
+    size_t n = (code_size - sizeof kMark) / 2;
+    if (code_size < sizeof kMark + 2 * (OVER + 1) || code_size > LOCK_CODE || code_size % 2 == 0) return 0;
+    for (size_t i = 0; i < sizeof kMark; ++i)
+        if (code[i] != kMark[i]) return 0;
+    for (size_t i = 0; i < n; ++i) {
+        int high = digit(code[sizeof kMark + 2 * i]), low = digit(code[sizeof kMark + 2 * i + 1]);
+        if (high < 0 || low < 0) return 0;
+        bytes[i] = (uint8_t)(high * 16 + low);
+    }
+    return bytes[0] == FORM ? n : 0;
+}
+
+int lock_salt(uint8_t salt[LOCK_SALT], const char *code, size_t code_size) {
+    uint8_t bytes[OVER + LOCK_TEXT];
+    if (!bytes_of(bytes, code, code_size)) return 0;
+    for (size_t i = 0; i < LOCK_SALT; ++i) salt[i] = bytes[1 + i];
+    return 1;
+}
+
+int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const char *code, size_t code_size) {
+    uint8_t bytes[OVER + LOCK_TEXT];
+    size_t n = bytes_of(bytes, code, code_size);
+    if (!n) return 0;
+    *size = n - OVER;
+    // The check value is the last 16 bytes, after the locked text, as RFC 8439 and libsodium put it.
+    if (crypto_aead_unlock(text, bytes + n - MAC, key, bytes + HEAD, bytes, HEAD, bytes + HEAD + NONCE, *size)) {
+        crypto_wipe(text, *size);
+        return 0;
+    }
+    return 1;
+}
+
+size_t lock_seal(char *code, const uint8_t key[LOCK_KEY], const uint8_t salt[LOCK_SALT], const uint8_t *text,
+                 size_t size) {
+    static const char kHex[] = "0123456789abcdef";
+    uint8_t bytes[OVER + LOCK_TEXT], again[LOCK_TEXT];
+    size_t n = OVER + size, letters = sizeof kMark + 2 * n, opened = 0;
+    if (!size || size > LOCK_TEXT) return 0;
+    bytes[0] = FORM;
+    for (size_t i = 0; i < LOCK_SALT; ++i) bytes[1 + i] = salt[i];
+    // The text's own number comes from the key and the text: the same number can only meet the same text again.
+    crypto_blake2b_keyed(bytes + HEAD, NONCE, key + 32, 32, text, size);
+    crypto_aead_lock(bytes + HEAD + NONCE, bytes + n - MAC, key, bytes + HEAD, bytes, HEAD, text, size);
+    for (size_t i = 0; i < sizeof kMark; ++i) code[i] = kMark[i];
+    for (size_t i = 0; i < n; ++i) {
+        code[sizeof kMark + 2 * i] = kHex[bytes[i] >> 4];
+        code[sizeof kMark + 2 * i + 1] = kHex[bytes[i] & 15];
+    }
+    // Opened again before anyone relies on it: a locked text that does not give its text back is none.
+    int same = lock_open(again, &opened, key, code, letters) && opened == size;
+    for (size_t i = 0; same && i < size; ++i) same = again[i] == text[i];
+    crypto_wipe(again, sizeof again);
+    return same ? letters : 0;
+}

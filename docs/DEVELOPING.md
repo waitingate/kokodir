@@ -82,11 +82,22 @@ the behavior, section 7 the tests, and section 6 what not to build.
     `columnWidths` keeps the details view's.
 - The main window, class `App` (`app.h`), split by job: `app.cpp` (controls,
   messages, keys, moving between folders), `tabs.cpp` (tabs, their bar, the
-  title bar, saved tabs), `notes.cpp`, `commands.cpp` (typed lines and notes
-  lines that run), `settings.cpp` (`kokodir.ini` and Home), `picked.cpp`. Shared
-  bits are in `parts.h`. `window.cpp` includes all six and is what gets
-  compiled: compiled separately, each got its own inlining budget and the exe
-  grew by 54 KB.
+  title bar, saved tabs), `notes.cpp`, `locked.cpp` (the notes' locked texts:
+  two menu items, three boxes, the master password held for a while),
+  `commands.cpp` (typed lines and notes lines that run), `settings.cpp`
+  (`kokodir.ini` and Home), `picked.cpp`. Shared bits are in `parts.h`.
+  `window.cpp` includes all seven and is what gets compiled: compiled
+  separately, each got its own inlining budget and the exe grew by 54 KB.
+- The lock (SPEC 5.12), plain C99 for any system: `lock.h` and `lock.c` turn
+  a text and a master password into the letters after `lock:` and back. They
+  call nothing but Monocypher (`monocypher.c`, `monocypher.h`: release 4.0.3,
+  not a line changed), keep no memory of their own and know nothing of
+  Windows, so another program can take the four files as they are.
+  `lockunit.c` includes the two `.c` files and is what the exe gets: as one
+  piece GCC leaves out what the lock doesn't use, two thirds of Monocypher.
+  The unit tests build `lock.c` and `monocypher.c` apart, `lock.c` under
+  every warning. The boxes' templates are in `res/kokodir.rc`, their numbers
+  in `lockbox.h`.
 - `selftest.cpp` is part of `App` so it can reach private state. Only
   `kokodir-test.exe` links it, together with the same compiled app code as
   `kokodir.exe` (CMake's `app` object library), so the self-test checks the
@@ -100,8 +111,8 @@ the behavior, section 7 the tests, and section 6 what not to build.
   check, a library error that would throw or `abort()`, and a line saying where
   the UI thread is when it stops answering.
 - `res/`: the manifest (common controls 6, high DPI, long paths), the version
-  block and the icon, which `scripts/make-icon.ps1` draws (`BUILDING.md`
-  section 4).
+  block, the lock's boxes and the icon, which `scripts/make-icon.ps1` draws
+  (`BUILDING.md` section 4).
 - `version.h`: the version, for the exe's Properties, the help box and the
   crash log.
 

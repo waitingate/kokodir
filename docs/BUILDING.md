@@ -76,7 +76,7 @@ cmake -S . -B build -G Ninja      # once; Release unless told otherwise
 cmake --build build
 ```
 
-`kokodir.exe` is statically linked, one file of about 440 KB. GCC's runtime
+`kokodir.exe` is statically linked, one file of about 465 KB. GCC's runtime
 checks stay on: a bad index or a signed overflow stops the program and writes
 the reason to `%TEMP%\kokodir-crash.log`. For a build to step through with
 `gdb` (it comes with winlibs):
@@ -89,15 +89,18 @@ has them. From the repository folder, with the compiler's `bin` on the PATH:
 
 ```powershell
 $mingw = (Split-Path (Split-Path (Get-Command g++).Source)) -replace '\\', '/'
-$flags = '-std=c++20', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-DNOMINMAX', '-D_WIN32_WINNT=0x0A00', '-DWINVER=0x0A00', '-D_GLIBCXX_ASSERTIONS', '-fsanitize=signed-integer-overflow', '-fsanitize-undefined-trap-on-error', '-fstack-protector-strong', "-ffile-prefix-map=$mingw=mingw64", '-fno-exceptions', '-ffunction-sections', '-fdata-sections'
+$flags = '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-DNOMINMAX', '-D_WIN32_WINNT=0x0A00', '-DWINVER=0x0A00', '-D_GLIBCXX_ASSERTIONS', '-fsanitize=signed-integer-overflow', '-fsanitize-undefined-trap-on-error', '-fstack-protector-strong', "-ffile-prefix-map=$mingw=mingw64", '-fno-exceptions', '-ffunction-sections', '-fdata-sections'
 windres res\kokodir.rc -O coff -o kokodir-res.o
-g++ @flags -O2 -c src\sorting.cpp src\rows.cpp
-g++ @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+gcc -std=c99 @flags -Os -w -fwhole-program -DBLAKE2_NO_UNROLLING -c src\lockunit.c
+g++ -std=c++20 @flags -O2 -c src\sorting.cpp src\rows.cpp
+g++ -std=c++20 @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 This makes `kokodir.exe` in under a minute, the same program as the CMake build
 (keep the flags in step with `CMakeLists.txt`). `window.cpp` includes the main
-window's other files, and `selftest.cpp` is left out. The first line is for
+window's other files, and `selftest.cpp` is left out. `lockunit.c` is the lock
+of the notes' locked texts and Monocypher as one piece, plain C: `gcc` builds
+it, as `g++` would take a `.c` file for C++. The first line is for
 `-ffile-prefix-map`, so paths in the exe say `mingw64/...` instead of the
 compiler's folder, which may hold your user name. PowerShell needs the quotes
 around `-Wl,--gc-sections`.
@@ -109,10 +112,11 @@ set "PATH=%LOCALAPPDATA%\Programs\mingw64\bin;%PATH%"
 for %i in (g++.exe) do set "mingw=%~dp$PATH:i"
 set "mingw=%mingw:~0,-5%"
 set "mingw=%mingw:\=/%"
-set flags=-std=c++20 -DNDEBUG -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -D_GLIBCXX_ASSERTIONS -fsanitize=signed-integer-overflow -fsanitize-undefined-trap-on-error -fstack-protector-strong -ffile-prefix-map=%mingw%=mingw64 -fno-exceptions -ffunction-sections -fdata-sections
+set flags=-DNDEBUG -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -D_GLIBCXX_ASSERTIONS -fsanitize=signed-integer-overflow -fsanitize-undefined-trap-on-error -fstack-protector-strong -ffile-prefix-map=%mingw%=mingw64 -fno-exceptions -ffunction-sections -fdata-sections
 windres res\kokodir.rc -O coff -o kokodir-res.o
-g++ %flags% -O2 -c src\sorting.cpp src\rows.cpp
-g++ %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+gcc -std=c99 %flags% -Os -w -fwhole-program -DBLAKE2_NO_UNROLLING -c src\lockunit.c
+g++ -std=c++20 %flags% -O2 -c src\sorting.cpp src\rows.cpp
+g++ -std=c++20 %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 Skip the first line if a compiler is on the PATH already; the next three find
@@ -235,7 +239,8 @@ separates options); a file only appears when something is found.
 ```powershell
 $llvm = "$env:LOCALAPPDATA\Programs\llvm-mingw-20261117-ucrt-x86_64"
 $env:PATH = "$llvm\bin;$llvm\x86_64-w64-mingw32\bin;" + $env:PATH + ";$env:LOCALAPPDATA\Programs\mingw64\bin"
-cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_RC_COMPILER=llvm-windres "-DCMAKE_CXX_FLAGS=-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer" "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+$checks = '-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer'
+cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_RC_COMPILER=llvm-windres "-DCMAKE_C_FLAGS=$checks" "-DCMAKE_CXX_FLAGS=$checks" "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
 cmake --build build-asan
 $env:ASAN_OPTIONS = "log_path='$PWD\build-asan\asan'"
 $env:UBSAN_OPTIONS = "print_stacktrace=1:log_path='$PWD\build-asan\ubsan'"
@@ -274,6 +279,32 @@ Remove-Item Env:KOKODIR_SOAK_MINUTES
 The self-test must also pass at 100% scaling. On a screen scaled higher, run
 a copy of `kokodir-test.exe` with Properties, Compatibility, "Change high DPI
 settings", "Override high DPI scaling behavior" ticked, scaled by System.
+
+A new Monocypher (the lock of the notes' locked texts, SPEC 7.5): download
+`monocypher-<version>.tar.gz` and its `.sha512` from https://monocypher.org,
+compare the two, and compare `src\monocypher.c` and `src\monocypher.h` in it
+with the same files at the release's tag on
+https://github.com/LoupVaillant/Monocypher (they differ in the version's
+line only). Then its own tests, built as Kokodir builds it, from the unpacked
+folder:
+
+```powershell
+(Get-FileHash monocypher-4.0.3.tar.gz -Algorithm SHA512).Hash   # as in the .sha512 file
+gcc -std=c99 -Os -fsanitize=signed-integer-overflow -fsanitize-undefined-trap-on-error -fstack-protector-strong -DBLAKE2_NO_UNROLLING -I src -I src\optional tests\test.c tests\utils.c src\monocypher.c src\optional\monocypher-ed25519.c -o test.exe
+.\test.exe                                                      # "All tests OK!"
+```
+
+Copy the two files into `src\` as they are (`.gitattributes` keeps their line
+ends), raise the version in `THIRD-PARTY-NOTICES.txt`, SPEC section 3 and
+`docs\DEVELOPING.md`, and run every check. The unit tests hold the lock to
+RFC 9106's value and to the form's worked example, so a Monocypher that
+computes anything else fails them. That example is no word of Monocypher's
+alone: `tests\lock-example.py` makes it again with OpenSSL (3.2 or newer; Git
+for Windows brings an `openssl.exe`) and Python, and prints EQUAL:
+
+```powershell
+python tests\lock-example.py (Get-ChildItem "$env:ProgramFiles\Git\*\bin\openssl.exe")[0].FullName
+```
 
 ## 4. The icon
 

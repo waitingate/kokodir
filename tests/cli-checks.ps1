@@ -378,6 +378,7 @@ Check (Select-String -Path $ini -Pattern '^Maximized=1$' -Quiet) `
 $savedShown = Select-String -Path $ini -Pattern '^TreeShown=1$' -Quiet
 $asks = Select-String -Path $ini -Pattern '^AskNotes=1$' -Quiet   # a line of the notes asks before it runs anything (5.12)
 $under = Select-String -Path $ini -Pattern '^NotesBottom=0$' -Quiet   # the notes lie under the tree to start with (5.12)
+$wipes = Select-String -Path $ini -Pattern '^LockKeep=0$' -Quiet   # a master password is wiped after 10 minutes (5.12)
 Set-Content -Path $ini -Value "[Window]`r`nTreeShown=0`r`nAskNotes=0"
 $p = StartOnPublic
 $tree = if ($p.HasExited) { [IntPtr]::Zero } else { [KokodirHelp]::GetDlgItem($p.MainWindowHandle, 107) }
@@ -390,6 +391,7 @@ Check ($savedShown -and $hidden -and $stays) `
 Check ($asks -and (Select-String -Path $ini -Pattern '^AskNotes=0$' -Quiet)) `
   "kokodir.ini says AskNotes=1 to start with, and an AskNotes=0 (Don't ask again) is kept (to start with: $asks)"
 Check $under 'a window closed with the notes under the tree saves NotesBottom=0 (NotesBottom=1: the states below)'
+Check $wipes 'kokodir.ini says LockKeep=0 to start with (LockKeep=1: the states below)'
 # The list's icons (5.4), shown with Ctrl+Shift+3, are remembered too, and the details' column widths with them:
 # the list gives none in icons.
 Set-Content -Path $ini -Value "[Window]`r`nIconView=1`r`nColumn0=400"
@@ -434,23 +436,23 @@ $states = @(
   @{ Name = 'details, the tree and the notes shown, on the second note, hidden files shown, Home chosen, by size'
      Ini = [ordered]@{ X = 130; Y = 100; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 260; TreeShown = 1
                        IconView = 0; NotesShown = 1; NotesHeight = 150; NotesBottom = 0; NotesPage = 2; AskNotes = 0
-                       ShowHidden = 1
+                       ShowHidden = 1; LockKeep = 1
                        SortColumn = 3; SortAscending = 0; Column0 = 300; Column1 = 170; Column2 = 140; Column3 = 90
                        Home = $round } },
   @{ Name = 'icons, the tree hidden and the notes shown at the bottom, Maximized=1, by type'
      Ini = [ordered]@{ X = 140; Y = 110; Width = $sw; Height = $sh; Maximized = 1; TreeWidth = 300; TreeShown = 0
                        IconView = 1; NotesShown = 1; NotesHeight = 220; NotesBottom = 1; NotesPage = 1; AskNotes = 1
-                       ShowHidden = 0
+                       ShowHidden = 0; LockKeep = 0
                        SortColumn = 2; SortAscending = 1; Column0 = 350; Column1 = 180; Column2 = 150; Column3 = 100 } },
   @{ Name = 'details, the tree hidden and with it the notes (on the second), by name'
      Ini = [ordered]@{ X = 150; Y = 120; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 240; TreeShown = 0
                        IconView = 0; NotesShown = 1; NotesHeight = 170; NotesBottom = 0; NotesPage = 2; AskNotes = 0
-                       ShowHidden = 0
+                       ShowHidden = 0; LockKeep = 1
                        SortColumn = 0; SortAscending = 1; Column0 = 330; Column1 = 160; Column2 = 130; Column3 = 80 } },
   @{ Name = 'icons, the tree shown and the notes (at the bottom) hidden, hidden files shown, Home chosen, newest first'
      Ini = [ordered]@{ X = 160; Y = 130; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 280; TreeShown = 1
                        IconView = 1; NotesShown = 0; NotesHeight = 200; NotesBottom = 1; NotesPage = 1; AskNotes = 1
-                       ShowHidden = 1
+                       ShowHidden = 1; LockKeep = 0
                        SortColumn = 1; SortAscending = 0; Column0 = 310; Column1 = 190; Column2 = 160; Column3 = 110
                        Home = $round } }
 )

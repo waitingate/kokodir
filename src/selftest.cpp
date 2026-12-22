@@ -5,6 +5,7 @@
 #include "parts.h"
 
 #include "crashlog.h"
+#include "lockbox.h"
 
 #include <dbt.h>
 #include <initguid.h>
@@ -10104,6 +10105,278 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return idle() && list_.count() == *rowsBefore;
         },
         10000);
+    // Locked texts (5.12). The lock's boxes are the real ones, made but never shown: boxes_ fills them in and presses
+    // their buttons as `hands` says, and keeps what each held and said.
+    struct Hands {
+        std::wstring saw;                  // each box: the text's with its field and its line ("gray": OK is), "new" or
+                                           // "open" for the master password's ("kept": ticked), then each line it said
+        std::vector<std::wstring> texts;   // typed into the text's box, one after the other
+        std::vector<std::wstring> tries;   // typed as the master password, OK after each; "a|b" repeats it as b
+        bool keep = false;                 // the tick to leave in "Keep it until Kokodir closes"
+        bool cancel = false;               // Cancel in place of the last OK
+        std::function<void()> meanwhile;   // what happens while the text's box is open
+    };
+    auto hands = std::make_shared<Hands>();
+    auto handBoxes = [=](HWND box) {
+        auto says = [=] {
+            return windowText(GetDlgItem(box, BOX_SAYS)) + (IsWindowEnabled(GetDlgItem(box, IDOK)) ? L"" : L" (gray)");
+        };
+        if (GetDlgItem(box, BOX_TEXT)) {
+            hands->saw += L"[text '" + windowText(GetDlgItem(box, BOX_TEXT)) + L"': " + says() + L"]";
+            for (const std::wstring& text : hands->texts) {
+                SetDlgItemTextW(box, BOX_TEXT, text.c_str());
+                hands->saw += L"[" + says() + L"]";
+            }
+            if (hands->meanwhile) hands->meanwhile();
+        } else {
+            hands->saw += GetDlgItem(box, BOX_AGAIN) ? L"[new" : L"[open";
+            hands->saw += IsDlgButtonChecked(box, BOX_KEEP) == BST_CHECKED ? L" kept]" : L"]";
+            CheckDlgButton(box, BOX_KEEP, hands->keep ? BST_CHECKED : BST_UNCHECKED);
+            for (size_t i = 0; i < hands->tries.size(); ++i) {
+                const std::wstring& typed = hands->tries[i];
+                size_t bar = typed.find(L'|');
+                SetDlgItemTextW(box, BOX_PASS, typed.substr(0, bar).c_str());
+                SetDlgItemTextW(box, BOX_AGAIN, (bar == typed.npos ? typed : typed.substr(bar + 1)).c_str());
+                if (i + 1 == hands->tries.size()) break;
+                SendMessageW(box, WM_COMMAND, IDOK, 0);
+                hands->saw += L"[" + says() + L"]";
+            }
+        }
+        SendMessageW(box, WM_COMMAND, hands->cancel ? IDCANCEL : IDOK, 0);
+    };
+    const std::wstring master = L"correct horse battery staple", login = L"NAS login: kim Sunflower88 x";
+    const std::wstring counted = L" characters. Blanks at the beginning and the end are left out.";
+    auto lockedNote = std::make_shared<std::wstring>();   // the note once its word is locked
+    auto lockSeen = std::make_shared<std::wstring>();     // what a step saw before its last act
+    auto lockFile = std::make_shared<std::string>();
+    // Which of the two items the notes' menu has, and "gray" if it is.
+    auto lockItem = [this] {
+        HMENU m = notesMenu(notes_, false);
+        UINT lock = GetMenuState(m, kLockText, MF_BYCOMMAND), copy = GetMenuState(m, kCopyLocked, MF_BYCOMMAND);
+        DestroyMenu(m);
+        std::wstring item = lock != UINT(-1) ? L"lock" : L"";
+        if (copy != UINT(-1)) item += L"copy";
+        return item + ((lock != UINT(-1) ? lock : copy) & MF_GRAYED ? L" gray" : L"");
+    };
+    // Whether the clipboard's text has the three marks that keep a password out of its history and its sync.
+    auto marked = [] {
+        if (!OpenClipboard(nullptr)) return false;
+        bool all = true;
+        for (const wchar_t* mark : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory",
+                                    L"CanUploadToCloudClipboard"}) {
+            HANDLE data = GetClipboardData(RegisterClipboardFormatW(mark));
+            auto* value = data ? static_cast<const DWORD*>(GlobalLock(data)) : nullptr;
+            all = all && value && *value == 0;
+            if (value) GlobalUnlock(data);
+        }
+        CloseClipboard();
+        return all;
+    };
+    // Whether the 10 minutes' timer runs: stopped to find out, and started again.
+    auto lockTimed = [this] {
+        bool timed = KillTimer(wnd_, kLockTimer);
+        if (timed) lockUsed();
+        return timed;
+    };
+    emptyNotes(L"(the notes emptied)");
+    add(L"Lock a text on the notes' menu, on a word selected with the blank after it, fills its box in with the word "
+        L"alone and says how long it is; the master password is asked for twice, 8 characters at least and the same "
+        L"both times, the blanks at its ends left out; the locked text takes the word's place, the blank stays (5.12)",
+        [=, this] {
+            boxes_ = handBoxes;
+            SetWindowTextW(notes_, login.c_str());
+            SendMessageW(notes_, EM_SETSEL, 15, 27);   // "Sunflower88 ", as a double-click selects it
+            *hands = {};
+            hands->tries = {L"short", master + L"|" + master + L"x", L" " + master + L"\t|\u3000" + master};
+            *lockSeen = lockItem();
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            *lockedNote = windowText(notes_);
+        },
+        [=, this] {
+            selfTest_->note = hands->saw + L" / " + message() + L" / " + *lockSeen + L" / " + *lockedNote;
+            return lockedNote->size() == 161 && lockedNote->starts_with(L"NAS login: kim %{lock:01") &&
+                   lockedNote->ends_with(L"} x") && message() == L"Text locked" && *lockSeen == L"lock" &&
+                   hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]" &&
+                   lockPass_ == master && lockTimed();
+        });
+    add(L"...saved, their file holds the locked text and nowhere the word; Ctrl+Z takes the locked text back in one "
+        L"step (5.12)",
+        [=, this] {
+            saveNotes();
+            *lockFile = notesFile();
+            SendMessageW(notes_, WM_UNDO, 0, 0);
+            *lockSeen = windowText(notes_);
+            SendMessageW(notes_, EM_REDO, 0, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + windowText(notes_);
+            return lockFile->find(toUtf8(*lockedNote)) != std::string::npos &&
+                   lockFile->find("Sunflower") == std::string::npos && *lockSeen == login &&
+                   windowText(notes_) == *lockedNote;
+        });
+    add(L"with the caret inside a locked text the menu has Copy this locked text in that place: what was locked goes "
+        L"to the clipboard, marked to stay out of its history and its sync, and nothing is asked while the window "
+        L"holds the master password (5.12)",
+        [=, this] {
+            copyText(wnd_, L"plain");
+            *lockSeen = marked() ? L"marked " : L"";
+            SendMessageW(notes_, EM_SETSEL, 40, 40);
+            *lockSeen += lockItem();
+            *hands = {};
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message() + L" / " + clipboardText();
+            return *lockSeen == L"copy" && clipboardText() == L"Sunflower88" && marked() &&
+                   message() == L"Copied what was locked" && hands->saw.empty();
+        });
+    add(L"once the 10 minutes' timer came the master password is asked for again, once: Cancel copies nothing, and "
+        L"neither does another master password, which the status bar says and the window does not hold (5.12)",
+        [=, this] {
+            copyText(wnd_, L"plain");
+            SendMessageW(wnd_, WM_TIMER, kLockTimer, 0);
+            *lockSeen = lockPass_.empty() && !lockTimed() ? L"forgotten" : L"held";
+            *hands = {};
+            hands->cancel = true;
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            *lockSeen += L", " + message();
+            hands->cancel = false;
+            hands->tries = {L"correct horse battery stable"};
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message() + L" / " + clipboardText();
+            return *lockSeen == L"forgotten, Not copied" && hands->saw == L"[open][open]" &&
+                   message() == L"The master password does not open this locked text" && lockPass_.empty() &&
+                   clipboardText() == L"plain";
+        });
+    add(L"...the right one copies it, and with Keep it until Kokodir closes ticked no timer runs and the next copy "
+        L"asks nothing; unticked where it is next asked for, the timer runs again (5.12)",
+        [=, this] {
+            *hands = {};
+            hands->tries = {master};
+            hands->keep = true;
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            *lockSeen = clipboardText() + (lockKeep_ && !lockTimed() ? L" kept" : L" timed");
+            copyText(wnd_, L"plain");
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            *lockSeen += L" " + clipboardText();
+            forgetLock();
+            hands->keep = false;
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw;
+            return *lockSeen == L"Sunflower88 kept Sunflower88" && hands->saw == L"[open][open kept]" && !lockKeep_ &&
+                   lockTimed() && lockPass_ == master;
+        });
+    add(L"a locked text with a hex digit missing is none: the status bar says so and nothing is asked; with one "
+        L"changed it is refused as another master password is, and the one held stays (5.12)",
+        [=, this] {
+            copyText(wnd_, L"plain");
+            *hands = {};
+            hands->tries = {master};
+            SendMessageW(notes_, EM_SETSEL, 60, 61);
+            SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(L""));
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            *lockSeen = message() + L" " + hands->saw;
+            std::wstring changed = *lockedNote;
+            changed[60] = changed[60] == L'0' ? L'1' : L'0';
+            SetWindowTextW(notes_, changed.c_str());
+            SendMessageW(notes_, EM_SETSEL, 60, 60);
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
+            return *lockSeen == L"Not a whole locked text: a part of it is missing or changed " &&
+                   hands->saw == L"[open]" && message() == L"The master password does not open this locked text" &&
+                   clipboardText() == L"plain" && lockPass_ == master;
+        });
+    // The exe's lock is built as one piece with Monocypher, the unit tests' is not: a text locked elsewhere must open
+    // in this one too.
+    add(L"the form's worked example opens here with its master password, the one held (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"%{lock:01000102030405060708090a0b0c0d0e0fc958133c866f27883c8a38d105fdd1ef"
+                                   L"1e9deabcf7659eb51ff148eb677a92d33b5f6df1c24acbd0684406f64b2cba5f8e4d9b}");
+            SendMessageW(notes_, EM_SETSEL, 9, 9);
+            copyText(wnd_, L"plain");
+            *hands = {};
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+        },
+        [=, this] {
+            selfTest_->note = hands->saw + L" / " + message() + L" / " + clipboardText();
+            return clipboardText() == L"Sunflower88" && hands->saw.empty() && lockPass_ == master;
+        });
+    add(L"the text's box takes 1 to 128 characters, the blanks at the ends not counted, its OK gray for none and for "
+        L"129, and Cancel locks nothing; with several lines selected it starts empty, and the locked text goes in "
+        L"before them (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"one two");
+            SendMessageW(notes_, EM_SETSEL, 4, 7);
+            *hands = {};
+            hands->texts = {L" \t\u3000", std::wstring(129, L'x'), L" a b\u3000", L"p"};
+            hands->cancel = true;
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            *lockSeen = hands->saw + L" " + message() + L" " + windowText(notes_);
+            SetWindowTextW(notes_, L"one\r\ntwo");
+            SendMessageW(notes_, EM_SETSEL, 1, 6);
+            *hands = {};
+            hands->texts = {L"p w"};
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+        },
+        [=, this] {
+            std::wstring note = windowText(notes_);
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message() + L" / " + note;
+            return *lockSeen == L"[text 'two': 3" + counted + L"][0" + counted + L" (gray)]"
+                                L"[129 characters. 128 at most. (gray)][3" + counted +
+                                    L"][1 character. Blanks at the beginning and the end are left out.] Not locked "
+                                    L"one two" &&
+                   hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 136 &&
+                   note.starts_with(L"o%{lock:01") && note.ends_with(L"}ne\r\ntwo") && message() == L"Text locked";
+        });
+    add(L"notes that changed while a box was open take nothing in, and the status bar says so (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, login.c_str());
+            SendMessageW(notes_, EM_SETSEL, 15, 26);
+            *hands = {};
+            hands->meanwhile = [this] { SetWindowTextW(notes_, L"saved elsewhere"); };
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            hands->meanwhile = nullptr;
+        },
+        [=, this] {
+            selfTest_->note = hands->saw + L" / " + message();
+            return message() == L"The notes changed meanwhile: nothing was locked" &&
+                   windowText(notes_) == L"saved elsewhere";
+        });
+    add(L"where the notes can only be read Lock a text is gray and does nothing, and Copy this locked text works (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, lockedNote->c_str());
+            SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
+            copyText(wnd_, L"plain");
+            *hands = {};
+            SendMessageW(notes_, EM_SETSEL, 3, 3);
+            *lockSeen = lockItem();
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            SendMessageW(notes_, EM_SETSEL, 40, 40);
+            *lockSeen += L", " + lockItem();
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            SendMessageW(notes_, EM_SETREADONLY, FALSE, 0);
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + hands->saw + L" / " + message();
+            return *lockSeen == L"lock gray, copy" && hands->saw.empty() && clipboardText() == L"Sunflower88" &&
+                   windowText(notes_) == *lockedNote;
+        });
+    add(L"(the master password forgotten, the clipboard and the notes emptied)",
+        [=, this] {
+            forgetLock();
+            boxes_ = nullptr;
+            copyText(wnd_, L"");
+            SetWindowTextW(notes_, L"");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+        },
+        [=, this] { return lockPass_.empty() && !lockTimed() && notesFile().empty(); });
     // 4.10: a window that answers nothing for 5 s gets a line in the crash log saying where its thread is. Last: a
     // hung window gets a ghost window from Windows meanwhile, which can take the focus from the steps after it.
     // The test's own long steps (removing 10,000 files) can leave such lines too: a new one must appear.

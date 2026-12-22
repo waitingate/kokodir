@@ -68,6 +68,12 @@ inline std::wstring exePath() {
 }
 
 inline int scale(int px, UINT dpi) { return MulDiv(px, static_cast<int>(dpi), 96); }
+
+inline std::wstring windowText(HWND h) {
+    std::wstring s(size_t(GetWindowTextLengthW(h)) + 1, L'\0');
+    s.resize(size_t(GetWindowTextW(h, s.data(), int(s.size()))));
+    return s;
+}
 inline int unscale(int px, UINT dpi) { return MulDiv(px, 96, static_cast<int>(dpi)); }
 
 // Where a window opened from one at `from` goes (screen coordinates): `step` down and right, the same size. Where that

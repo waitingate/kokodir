@@ -3,6 +3,7 @@
 #include "app.cpp"
 #include "tabs.cpp"
 #include "notes.cpp"
+#include "locked.cpp"
 #include "commands.cpp"
 #include "settings.cpp"
 #include "picked.cpp"

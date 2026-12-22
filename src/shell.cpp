@@ -864,12 +864,19 @@ Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir)
     return shellExecute(owner, kFromWorker, nullptr, terminal.program.c_str(), args, dir.c_str()) ? Ran::yes : Ran::no;
 }
 
-bool copyText(HWND owner, const std::wstring& text) {
+bool copyText(HWND owner, const std::wstring& text, bool secret) {
     HGLOBAL h = globalCopy(text.c_str(), (text.size() + 1) * sizeof(wchar_t));
     if (!h) return false;
     bool ok = OpenClipboard(owner);   // another program can hold it for a moment: then it fails, as Ctrl+C would
     if (ok) {
         ok = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, h);
+        // Each mark is a format of its own: the first by being there, the other two by the 0 they hold.
+        const DWORD no = 0;
+        if (ok && secret)
+            for (const wchar_t* mark : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory",
+                                        L"CanUploadToCloudClipboard"})
+                if (HGLOBAL m = globalCopy(&no, sizeof no); m && !SetClipboardData(RegisterClipboardFormatW(mark), m))
+                    GlobalFree(m);
         CloseClipboard();
     }
     if (!ok) GlobalFree(h);   // once set, the clipboard owns it
@@ -1544,9 +1551,21 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
+    // On a locked text its copy, read-only too; elsewhere a text is locked, which changes the notes.
+    if (!lockedIn(notes).empty()) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this locked text");
+    else AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kLockText, L"Lock a text…");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kNotesHelp, L"Commands and codes");   // how to run a line on the selection
     return menu;
+}
+
+std::wstring lockedIn(HWND notes) {
+    std::wstring text = windowText(notes);
+    std::erase(text, L'\n');   // a line then ends in one character, as the box itself counts them
+    DWORD from = 0, to = 0;
+    SendMessageW(notes, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+    auto [at, size] = lockedAt(text, from, to);
+    return size ? text.substr(at + 2, size - 3) : std::wstring();
 }
 
 void serveNotes(HWND notes) {

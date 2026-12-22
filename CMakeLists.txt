@@ -1,12 +1,16 @@
 cmake_minimum_required(VERSION 3.20)
 # The app's name. (In the code it is kAppName in src/util.h.)
-project(kokodir LANGUAGES CXX RC)
+project(kokodir LANGUAGES C CXX RC)
 
 # docs/BUILDING.md has a g++ command that builds kokodir.exe without CMake, from the same flags, files and libraries
 # as below: change it with them.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# C for the lock alone (src/lock.c, and Monocypher under it), which another program can take as it is.
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -16,6 +20,7 @@ endif()
 # filelist.cpp, so the rest of those is -Os: 34 KB less, and as fast. scripts/release.ps1 and docs/BUILDING.md say -Os
 # too.
 set(CMAKE_CXX_FLAGS_RELEASE "-Os -DNDEBUG")
+set(CMAKE_C_FLAGS_RELEASE "-Os -DNDEBUG")
 set_source_files_properties(src/sorting.cpp src/rows.cpp PROPERTIES COMPILE_OPTIONS -O2)
 
 add_compile_definitions(UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
@@ -27,10 +32,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # More that the code meets already, so new code is held to them too. Left out, as they only ask for casts around
   # Windows' own constants and macros: -Wsign-conversion, -Wcast-align, -Wold-style-cast, -Wuseless-cast,
   # -Wzero-as-null-pointer-constant, -Wnon-virtual-dtor (COM interfaces).
-  add_compile_options(-Wpedantic -Wnull-dereference -Wcast-qual -Wmissing-declarations -Wsuggest-override
-                      -Wdouble-promotion -Wformat=2 -Wredundant-decls -Woverloaded-virtual -Wextra-semi -Wundef
-                      -Wfloat-equal -Wunused-macros -Wswitch-enum -Wunused-const-variable=1 -Wdeprecated-copy-dtor
-                      -Wmismatched-tags -Wredundant-tags)
+  add_compile_options(-Wpedantic -Wnull-dereference -Wcast-qual -Wmissing-declarations -Wdouble-promotion -Wformat=2
+                      -Wredundant-decls -Wundef -Wfloat-equal -Wunused-macros -Wswitch-enum
+                      -Wunused-const-variable=1)
+  # C++'s own, which the C compiler takes for an error.
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-Wsuggest-override;-Woverloaded-virtual;-Wextra-semi;-Wdeprecated-copy-dtor;-Wmismatched-tags;-Wredundant-tags>")
 else()
   add_compile_options(-Wno-sign-conversion -Wno-unused-lambda-capture -Wno-microsoft-exception-spec)
 endif()
@@ -71,12 +77,20 @@ target_link_libraries(core PUBLIC ${WIN_LIBS})
 # The app, compiled once and linked twice: into kokodir.exe, what users get, and into kokodir-test.exe, the
 # same plus the self-test. So the self-test checks the very code that ships.
 # window.cpp is the main window's files compiled as one (app.cpp, tabs.cpp...).
-add_library(app OBJECT src/crashlog.cpp src/window.cpp src/filelist.cpp src/rows.cpp src/tree.cpp src/shell.cpp)
+# lockunit.c is the lock and Monocypher compiled as one, so that what the lock does not use is left out (GCC's
+# -fwhole-program; 25 KB of the exe). Warnings are off there for Monocypher, the only code of others: lock.c meets
+# them all in the tests' build below. BLAKE2_NO_UNROLLING is Monocypher's own switch for smaller code, its BLAKE2b's
+# 12 rounds as a loop: 4 KB less, and a key takes as long (30 ms), since Argon2 spends its time elsewhere.
+add_library(app OBJECT src/crashlog.cpp src/window.cpp src/filelist.cpp src/rows.cpp src/tree.cpp src/shell.cpp
+            src/lockunit.c)
+set_source_files_properties(src/lockunit.c PROPERTIES COMPILE_OPTIONS "-w;$<$<C_COMPILER_ID:GNU>:-fwhole-program>")
+set_source_files_properties(src/lockunit.c src/monocypher.c PROPERTIES COMPILE_DEFINITIONS BLAKE2_NO_UNROLLING)
 target_link_libraries(app PUBLIC core)
 
-# windres reports no dependencies, so name what kokodir.rc pulls in: a new version, manifest or icon then rebuilds it.
+# windres reports no dependencies, so name what kokodir.rc pulls in: a new version, box, manifest or icon then rebuilds
+# it.
 set_source_files_properties(res/kokodir.rc PROPERTIES OBJECT_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.ico")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h;${CMAKE_CURRENT_SOURCE_DIR}/src/lockbox.h;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/kokodir.ico")
 
 add_executable(${PROJECT_NAME} WIN32 src/main.cpp res/kokodir.rc)
 target_link_libraries(${PROJECT_NAME} PRIVATE app)
@@ -88,7 +102,8 @@ target_link_libraries(${PROJECT_NAME}-test PRIVATE app oleacc oleaut32)
 target_link_options(${PROJECT_NAME}-test PRIVATE -municode)
 
 enable_testing()
-add_executable(unit_tests tests/unit-tests.cpp src/crashlog.cpp)
+add_executable(unit_tests tests/unit-tests.cpp src/crashlog.cpp src/lock.c src/monocypher.c)
+set_source_files_properties(src/monocypher.c PROPERTIES COMPILE_OPTIONS -w)
 target_link_libraries(unit_tests PRIVATE core)
 target_include_directories(unit_tests PRIVATE src)
 add_test(NAME unit_tests COMMAND unit_tests)

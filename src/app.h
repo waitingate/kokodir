@@ -97,12 +97,6 @@ struct FolderMade {   // New folder's reply from its worker (newFolder)
 void showKeys(HWND owner);   // F1's help box: the main keys (main.cpp; kokodir --help shows the command line)
 void showCommands(HWND owner);   // the notes' Commands and codes: how to run a line on the selected files
 
-inline std::wstring windowText(HWND h) {
-    std::wstring s(size_t(GetWindowTextLengthW(h)) + 1, L'\0');
-    s.resize(size_t(GetWindowTextW(h, s.data(), int(s.size()))));
-    return s;
-}
-
 class App {
 public:
     // Opens the command line's folders as tabs (or the home folder).
@@ -293,6 +287,17 @@ private:
     // Asks before a line of the notes runs or opens that; `whole`: what a code makes it work on all of, `runs`: how many
     // times it runs, `notes`: from the notes, not typed (5.12).
     bool mayRun(bool file, const std::wstring& what, const std::wstring& whole = {}, size_t runs = 1, bool notes = true);
+    // Locked texts (5.12, locked.cpp).
+    struct LockBox;
+    static INT_PTR CALLBACK lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp);
+    bool askLock(LockBox& box);   // one of the lock's boxes, until its OK or Cancel: whether OK
+    void lockText();              // the menu's Lock a text...
+    void copyLocked();            // ...or, on a locked text, its Copy this locked text
+    // What a locked text holds, its letters given from "lock:" on: opened with the master password held, or with one
+    // asked for. None, and the status bar says why; `cancelled` is what it says after Cancel.
+    std::optional<std::wstring> unlock(std::wstring_view code, const wchar_t* cancelled);
+    void lockUsed();     // the master password held was used: it is wiped 10 minutes from now, if it is not kept
+    void forgetLock();   // ...which the timer does, and the window as it goes
 
     // Self-test (selftest.cpp)
     struct SelfTest;
@@ -303,7 +308,7 @@ private:
     void selfTestType(const std::wstring& text);
 
     static constexpr UINT_PTR kRefreshTimer = 1, kStatusTimer = 2, kLoadingTimer = 3, kTreeTimer = 4, kNotesTimer = 5,
-                              kStartTimer = 6, kCatchUpTimer = 7, kSelfTestTimer = 50;
+                              kStartTimer = 6, kCatchUpTimer = 7, kLockTimer = 8, kSelfTestTimer = 50;
     int exitCode_ = 1;   // a run that never finishes (closed by hand, no window) has not passed
 
     HWND wnd_ = nullptr, back_ = nullptr, forward_ = nullptr, up_ = nullptr, refresh_ = nullptr, home_ = nullptr,
@@ -382,6 +387,9 @@ private:
     bool notesBottom_ = false;      // Ctrl+Shift+M: across the bottom of the window, not under the tree (5.12)
     bool askNotes_ = true;          // a line of them asks before it runs a command or opens a file (5.12)
     std::function<int(const std::wstring&)> answers_;   // a test's answer to that, or "Open N files?", for the user
+    std::wstring lockPass_;         // the master password last used to lock or open a text, in memory only (5.12)
+    bool lockKeep_ = false;         // ...kept until the window closes, not wiped after 10 minutes (LockKeep)
+    std::function<void(HWND)> boxes_;   // a test's hands for the lock's boxes, which are never shown then
     std::wstring consoleStandIn_;   // a test's program, counted as a console one: Windows' would show a window
     int queues_ = 0;                // lines with codes and several runs, with runs still to start (goToTyped)
     bool queueTold_ = false;        // a close was held once for them: the next one stops their runs not started

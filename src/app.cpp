@@ -714,6 +714,11 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             showCommands(wnd_);
             return 0;
         }
+        if (!lp && (id == kLockText || id == kCopyLocked)) {
+            if (id == kLockText) lockText();
+            else copyLocked();
+            return 0;
+        }
         if (lp && HWND(lp) == titleBox_ && code == EN_KILLFOCUS) endNoteTitle(true, false);   // a click elsewhere
         if (code != BN_CLICKED) return 0;
         if (id == ID_MORE) {   // its menu under it, or over it where there is no room below
@@ -1048,6 +1053,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DESTROY:
+        forgetLock();
         watch_ = {};
         bookmarksWatch_ = {};
         RevokeDragDrop(list_.hwnd());
@@ -1111,6 +1117,8 @@ void App::onTimer(UINT_PTR id) {
         SHAutoComplete(address_, SHACF_FILESYS_DIRS);
     } else if (id == kNotesTimer) {   // the notes to their file, and then from it, as another window may have saved it
         if (saveNotes(std::exchange(retrying_, false)) && notes_) followNotes(false);   // a retry says nothing new
+    } else if (id == kLockTimer) {   // 10 minutes after the master password was last used (5.12)
+        forgetLock();
     }
 }
 
