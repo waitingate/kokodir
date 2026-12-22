@@ -108,6 +108,16 @@ LRESULT CALLBACK middleClickProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
 // (`notes` set) say their name the same way, in the address bar's font, where their text will start (5.12).
 LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR notes) {
     LRESULT r = DefSubclassProc(h, msg, wp, lp);
+    // In the notes a right click outside the selection puts the caret there first, as Notepad does: the menu's Run
+    // this line and Copy this locked text go by the caret, and would take another line, or another password, than the
+    // one clicked (5.12). After the box's own part: given the focus by the click, the notes may have been read again.
+    if (notes && msg == WM_RBUTTONDOWN) {
+        POINTL pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        LONG at = LONG(SendMessageW(h, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pt)));
+        CHARRANGE sel{};
+        SendMessageW(h, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
+        if (at < sel.cpMin || at > sel.cpMax) SendMessageW(h, EM_SETSEL, WPARAM(at), at);
+    }
     if ((msg == WM_PAINT || msg == WM_PRINTCLIENT) && GetWindowTextLengthW(h) == 0) {
         HDC dc = msg == WM_PAINT ? GetDC(h) : reinterpret_cast<HDC>(wp);
         int saved = SaveDC(dc);

@@ -1428,7 +1428,10 @@ is on a monitor.
     in view on it, with the title's box over it. Another note comes back at
     the text it showed, though its lines wrap anew.
 - In the notes, the keys and the right-click menu are a normal edit box's
-  (Undo, Cut, Copy, Paste, Delete, Select All). The menu then has Run this line
+  (Undo, Cut, Copy, Paste, Delete, Select All). A right-click outside the
+  selection puts the caret there first, as Notepad does: the menu's items go
+  by the caret, and so by the line, or the locked text, that was clicked. One
+  inside the selection leaves it. The menu then has Run this line
   (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to A,
   grayed out while it's empty or read-only; Change note title; Lock a text… or
   Copy this locked text (above); and Commands and codes, a box that says how
@@ -2239,7 +2242,10 @@ expected result:
     holds the locked text and nowhere the word; Ctrl+Z takes it back in one
     step. Copy this locked text, on the menu with the
     caret inside one, puts the word on the clipboard with the three marks
-    that keep it out of the history, asking nothing. After the 10 minutes'
+    that keep it out of the history, asking nothing. A right-click on
+    another locked text than the one the selection is in puts the caret
+    there, and the copy is of the one clicked; inside the selection it
+    changes nothing. After the 10 minutes'
     timer the master password is asked for again: Cancel copies nothing; one
     with a blank at an end keeps the box open, which says so; and another
     master password copies nothing either, which the status bar says and the

@@ -10387,6 +10387,32 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         *hands = {};
         return windowText(notes_);
     };
+    // The right button pressed on the notes' character `at`, as the mouse sends it. Not let go: the box would show
+    // its menu.
+    auto rightPress = [this](LONG index) {
+        POINTL pt{};
+        SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&pt), index);
+        SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(pt.x + 1, pt.y + 1));
+    };
+    add(L"a right click outside the selection puts the caret there first: Copy this locked text then copies the "
+        L"locked text clicked, not the one the selection was in; a right click inside the selection leaves it (5.12)",
+        [=, this] {
+            std::wstring second = lockOf(L"router pw");
+            SetWindowTextW(notes_, (example + L"\r\n" + second).c_str());
+            SendMessageW(notes_, EM_SETSEL, 9, 12);   // inside the first
+            rightPress(LONG(example.size()) + 10);    // on the second
+            copyText(wnd_, L"plain");
+            SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
+            *lockSeen = clipboardText();
+            SendMessageW(notes_, EM_SETSEL, 3, 20);
+            rightPress(10);
+        },
+        [=, this] {
+            CHARRANGE sel{};
+            SendMessageW(notes_, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
+            selfTest_->note = *lockSeen + L" / " + std::to_wstring(sel.cpMin) + L"-" + std::to_wstring(sel.cpMax);
+            return *lockSeen == L"router pw" && sel.cpMin == 3 && sel.cpMax == 20 && hands->saw.empty();
+        });
     add(L"(that program to start again, the test folder on the PATH)",
         [=, this] {
             CopyFileW(exePath().c_str(), path(kProbe).c_str(), FALSE);

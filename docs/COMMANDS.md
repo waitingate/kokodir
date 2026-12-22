@@ -95,8 +95,8 @@ where the password goes.
 | `7zr a -p%{lock:...} -mhe=on private.7z %N` | pack the selected files into an archive locked with that password |
 | `curl -u kim:%{lock:...} -O https://nas.example/report.pdf` | download a file that needs a login |
 
-To see a locked password again, click in its letters, right-click and choose
-Copy this locked text, then paste it where you need it. When a password
+To see a locked password again, right-click its letters and choose Copy
+this locked text, then paste it where you need it. When a password
 changes, lock the new one and delete the old letters. To take a lock off,
 copy the password and paste it over the letters. The letters are the locked
 password itself: move or copy them whole, and keep capital and small letters

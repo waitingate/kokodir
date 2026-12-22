@@ -166,8 +166,8 @@ newer notes show up, so nothing is saved over the other window's text.
 A password in a note doesn't have to stay readable. Select it, right-click,
 choose Lock a text, and type a master password that only you know. The note
 and the file then hold `%{lock:` and a run of letters in its place. To
-get the password back, click in those letters, right-click and choose Copy
-this locked text. Kokodir remembers the master password for 10 minutes after
+get the password back, right-click those letters and choose Copy this
+locked text. Kokodir remembers the master password for 10 minutes after
 you last used it, and never writes it to a file. Without it nobody can open
 what you locked, so keep it somewhere safe.
 
