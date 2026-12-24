@@ -3688,6 +3688,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"Delete on a tree node's menu returns at once, and the folder goes to the Recycle Bin on a worker (4.7, 5.5)",
         [=, this] {
             CreateDirectoryW(path(L"node gone").c_str(), nullptr);
+            // The menu's Delete asks whether Shift is held, the one key a step does not hand over itself: a Shift
+            // held in another window would make this a delete for good, which asks first. Cleared in this thread's
+            // own table of the keys, not on the keyboard.
+            BYTE keys[256];
+            if (GetKeyboardState(keys)) {
+                keys[VK_SHIFT] = keys[VK_LSHIFT] = keys[VK_RSHIFT] = 0;
+                SetKeyboardState(keys);
+            }
             t0 = timerStart();
             *nodeDeleted = nodeVerb(L"delete", path(L"node gone"), false);   // Kokodir's to do, not Windows' command
             keyMs = timedMs(t0);
