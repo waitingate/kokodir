@@ -1280,7 +1280,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         nullptr,
         [=, this] {
             COLORREF gray = TreeView_GetBkColor(tree_.hwnd()), line = list_.colors().line;
-            bool same = COLORREF(SendMessageW(notes_, EM_SETBKGNDCOLOR, 0, LPARAM(gray))) == gray;   // it says what it had
+            // Setting a colour is the one way to ask for it: it says what it had, which then goes back in.
+            COLORREF had = COLORREF(SendMessageW(notes_, EM_SETBKGNDCOLOR, 0, LPARAM(gray)));
+            SendMessageW(notes_, EM_SETBKGNDCOLOR, 0, LPARAM(had));
+            bool same = had == gray;
             POINT origin{};
             ClientToScreen(wnd_, &origin);
             auto placeOf = [&](HWND h) {   // in the window, as the lines are
