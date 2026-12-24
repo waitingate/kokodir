@@ -396,6 +396,7 @@ private:
     int notesHeight_ = 190;         // in 96-DPI units; their splitter sets it
     bool notesVisible() const { return notes_ && notesShown_ && (treeShown_ || notesBottom_); }
     bool hintedFilter_ = false, hintedUp_ = false;   // the two things Explorer users don't expect, said once (5.4)
+    bool enterInNotes_ = false;   // the Enter last pressed was pressed in the notes: its repeats type lines there (5.9)
     Splitter dragging_ = kNoSplitter;   // the splitter being moved
     bool asking_ = false;          // the "Save these tabs?" box is up: a second WM_CLOSE is ignored (5.7)
     bool saveFailed_ = false;      // the notes couldn't be written: tried again by themselves (5.12)

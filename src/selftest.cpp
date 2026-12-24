@@ -1874,6 +1874,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    label(0) == L"Shopping && more" && windowText(notes_) == L"tea" &&
                    notesFile() == "title: Shopping & more\r\ntea";
         });
+    // The Enter that kept the title is still held: each repeat is a key-down of its own, now for the notes, which have
+    // the focus. An Enter pressed in the notes themselves types a line, and so does each of its repeats.
+    add(L"a held Enter that kept a note's title types nothing in the notes, which have the focus then; pressed in the "
+        L"notes, it types a line at each repeat, until the notes have lost the focus and have it back (5.9)",
+        [=, this] {
+            openTitleBox();
+            selfTestKey(VK_RETURN);
+            auto enter = [this](bool repeat) {   // whether the notes get the key
+                return onKey({WM_KEYDOWN, VK_RETURN, notes_, false, false, false, repeat}) ? L"taken" : L"typed";
+            };
+            *titleSeen = std::wstring(L"held: ") + enter(true);
+            *titleSeen += std::wstring(L", pressed: ") + enter(false);
+            *titleSeen += std::wstring(L", its repeat: ") + enter(true);
+            SetFocus(list_.hwnd());   // as a question takes the focus, and gives it back answered by an Enter of its own
+            SetFocus(notes_);
+            *titleSeen += std::wstring(L", back: ") + enter(true);
+        },
+        [=, this] {
+            selfTest_->note = *titleSeen;
+            return *titleSeen == L"held: taken, pressed: typed, its repeat: typed, back: taken" && !titleBox_ &&
+                   GetFocus() == notes_ && windowText(notes_) == L"tea";
+        });
     add(L"a click on another tab keeps the title typed, and the note, titled, stays though empty; blanks only take the "
         L"title away, the number back, and a note's own first line \"title: tea\" stays its text (5.12)",
         [=, this] {

@@ -703,6 +703,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         // Given the focus, the notes are read again: another window may have saved them while this one stayed in front.
         // Where they can only be read, the status bar says why.
         if (id == ID_NOTES && code == EN_SETFOCUS && notesFile_ == INVALID_HANDLE_VALUE) followNotes(true);
+        if (id == ID_NOTES && code == EN_SETFOCUS) enterInNotes_ = false;   // an Enter still held was pressed elsewhere
         // The notes' menu: its items are numbered as the messages that do them (serveNotes).
         if (!lp && (id == EM_SETSEL || (id >= WM_CUT && id <= WM_UNDO))) {
             SendMessageW(notes_, UINT(id), 0, id == EM_SETSEL ? -1 : 0);
@@ -1381,8 +1382,10 @@ bool App::onKey(const Key& key) {
     WPARAM k = key.code;
     int tabCount = int(tabs_.size());
     // A held Enter repeats: what it does is done once, at the first press, and goes on into nothing that takes the focus
-    // then (the list after a folder's line, the question before a line runs). In the notes Enter alone types lines (5.9).
-    if (key.repeat && k == VK_RETURN && (focus != notes_ || ctrl)) return true;
+    // then (the list after a folder's line, the question before a line runs, the notes after a note's title). In the
+    // notes Enter alone types lines, pressed there: given the focus, they take no more of one held (5.9).
+    if (k == VK_RETURN && !key.repeat) enterInNotes_ = focus == notes_ && !ctrl;
+    if (key.repeat && k == VK_RETURN && (focus != notes_ || ctrl || !enterInNotes_)) return true;
     // A held Backspace, Alt+Left, Alt+Right, Alt+Up or Alt+Home moves on once the folder it went to is there: a repeat
     // while that is still read would read the same folder again, a slow one at every repeat, so that it lands nowhere
     // (4.2).

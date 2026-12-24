@@ -900,9 +900,11 @@ Keys are handled only for Kokodir's own window. Dialogs opened from it
 
 A held Enter repeats. Enter (also with Ctrl or Alt) acts once, on the first
 press; the repeats must not reach anything that gets the focus after it, such
-as the list after a folder opened from the address bar or the notes, or a
-question Kokodir asks right then: before a notes line runs (5.12), or before
-more than 15 files open (5.4). In the notes, Enter alone still types new lines.
+as the list after a folder opened from the address bar or the notes, the notes
+after a note's title (5.12), or a question Kokodir asks right then: before a
+notes line runs (5.12), or before more than 15 files open (5.4). In the notes,
+Enter alone still types new lines: the Enter pressed in them, until they are
+given the focus anew.
 
 ### 5.10 Command line
 Options start with `-`; the folder options take their folder after `=`. No
@@ -2001,7 +2003,10 @@ expected result:
     with the focus, the title, and room for 20 characters; Enter keeps "Shopping
     & more", which the tab shows instead of its number, the note's text
     unchanged and the file starting `title: Shopping & more`; Esc keeps the old
-    title. A click on another tab while the box is open keeps the typed title,
+    title. The Enter that kept a title, held on, types no line in the notes;
+    one pressed in them types one at each repeat, until they lose the focus
+    and have it back (5.9). A click on another tab while the box is open keeps
+    the typed title,
     and that note, emptied, stays; only blanks brings the number back, and a
     note's own first line `title: tea` stays text. Ctrl+S in the box keeps the
     title and says "Notes saved"; Ctrl+M there keeps it, hides the notes and
