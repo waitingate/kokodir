@@ -2942,7 +2942,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {   // a while first: a close the click posted would come after the step looked
             return GetTickCount64() - selfTest_->startTick >= 300 && tabs_.size() == 2 && active_ == 0 && at(dir) &&
                    idle() && statusHas(L"Ctrl+Shift+T brings it back");
-        });
+        })
+        .whileLoading = true;   // within a double-click's time, not once the next tab's folder is read
     add(L"(Ctrl+Shift+T brings it back)", [=, this] { selfTestKey('T', true, true); },
         [=, this] { return tabs_.size() == 3 && active_ == 0 && at(path(L"sub")) && samePath(tabs_[1].path, dir); });
     // A double-click on the last tab's ×: its first click closes the tab, its second lands on the bar where the tab
@@ -2969,7 +2970,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(tabBar_, WM_LBUTTONDBLCLK, MK_LBUTTON, *lastClose);
             SendMessageW(tabBar_, WM_LBUTTONUP, 0, *lastClose);
         },
-        [=, this] { return GetTickCount64() - selfTest_->startTick >= 300 && tabs_.size() == 2 && idle(); });
+        [=, this] { return GetTickCount64() - selfTest_->startTick >= 300 && tabs_.size() == 2 && idle(); })
+        .whileLoading = true;   // as above
     add(L"(Ctrl+Shift+T brings it back, Home is what it was, and the first tab current)",
         [=, this] {
             chosenHome_ = *homeBefore;
