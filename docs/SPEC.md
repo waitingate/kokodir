@@ -1707,9 +1707,10 @@ expected result:
    reply in a later visit keeps that visit's selection; in its own visit, it
    selects the item that followed. Delete on a tree node returns at once; the
    folder goes to the Recycle Bin on a worker.
-10. A file another program creates in the folder shows up by itself. Twenty
-    change notices in one second read the folder a few times, at least once
-    after the last one. A notice about an item whose read shows nothing new
+10. A file another program creates in the folder shows up by itself. A second
+    of change notices, one at every tick, reads the folder a few times, at
+    least once while they come and once after the last. A notice about an item
+    whose read shows nothing new
     reads the folder again 2 s later, until a read shows the file made then;
     a notice about the parent folder, or one within 2 s of a read again that
     showed a change, reads it once; one within 2 s of the folder opened afresh,

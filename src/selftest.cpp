@@ -2733,17 +2733,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             open(path(L"burst"), Nav::New);
         },
         [=, this] { return at(path(L"burst")) && list_.count() == 0; });
-    add(L"twenty notices of a change in one second read the folder again a few times, not once for each (4.5)",
+    add(L"a second of notices of a change, one at every tick, reads the folder again a few times, not once for each "
+        L"(4.5)",
         [=, this] { *burst = {0, loadsDone_, -1}; },
         [=, this] {
-            if (burst->notices < 20) {
-                if (++burst->notices == 20) burst->readsWhileComing = loadsDone_ - burst->readsBefore;
+            if (burst->readsWhileComing < 0) {   // by the clock: how long a tick is, Windows rounds as it likes
+                if (GetTickCount64() - selfTest_->startTick >= 1000)
+                    burst->readsWhileComing = loadsDone_ - burst->readsBefore;
+                ++burst->notices;
                 onFolderChanged({});
             }
             int reads = loadsDone_ - burst->readsBefore;
             selfTest_->note = std::to_wstring(burst->notices) + L" notices, " + std::to_wstring(reads) + L" read(s), " +
                               std::to_wstring(burst->readsWhileComing) + L" while they came";
-            return burst->notices == 20 && idle() && !refreshQueued_ && reads <= 5 && burst->readsWhileComing >= 1;
+            return burst->readsWhileComing >= 1 && burst->notices >= 10 && idle() && !refreshQueued_ && reads <= 5;
         });
     add(L"(back, and remove that folder)", [=, this] { open(dir, Nav::New); },
         [=, this] {
