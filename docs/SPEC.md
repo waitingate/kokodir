@@ -2265,7 +2265,8 @@ expected result:
     creation notice is let through first.
 77. A status text of 70,000 characters reads back whole.
 78. Locked texts (5.12), their boxes made but never shown, filled in and
-    pressed by the test. Lock a text on a selected word with the blank after
+    pressed by the test. Cancel at the master password's box locks nothing
+    and says "Not locked". Lock a text on a selected word with the blank after
     it fills the box in with the word alone and its length; a master password
     of 5 characters, one typed differently the second time, and one with a
     blank at its beginning or its end are refused in the box's line; the

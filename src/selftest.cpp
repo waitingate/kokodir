@@ -10241,6 +10241,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         std::vector<std::wstring> tries;   // typed as the master password, OK after each; "a|b" repeats it as b
         bool keep = false;                 // the tick to leave in "Keep it until Kokodir closes"
         bool cancel = false;               // Cancel in place of the last OK
+        bool cancelPass = false;           // ...at the master password's box only: the text's gets its OK
         std::function<void()> meanwhile;   // what happens while the text's box is open
     };
     auto hands = std::make_shared<Hands>();
@@ -10269,7 +10270,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 hands->saw += L"[" + says() + L"]";
             }
         }
-        SendMessageW(box, WM_COMMAND, hands->cancel ? IDCANCEL : IDOK, 0);
+        bool cancel = hands->cancel || (hands->cancelPass && !GetDlgItem(box, BOX_TEXT));
+        SendMessageW(box, WM_COMMAND, cancel ? IDCANCEL : IDOK, 0);
     };
     const std::wstring master = L"correct horse battery staple", login = L"NAS login: kim Sunflower88 x";
     // The form's worked example (5.12): Sunflower88, locked with that master password.
@@ -10321,6 +10323,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         return windowText(notes_);
     };
     emptyNotes(L"(the notes emptied)");
+    add(L"Cancel at the master password's box, the text given already, locks nothing, keeps no master password, and "
+        L"the status bar says Not locked (5.12)",
+        [=, this] {
+            boxes_ = handBoxes;
+            SetWindowTextW(notes_, L"kim");
+            SendMessageW(notes_, EM_SETSEL, 0, 3);
+            *hands = {};
+            hands->cancelPass = true;
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            *lockSeen = hands->saw + L" " + windowText(notes_);
+            *hands = {};
+        },
+        [=, this] {
+            selfTest_->note = *lockSeen + L" / " + message();
+            return lockSeen->ends_with(L"[new] kim") && message() == L"Not locked" && lockPass_.empty();
+        });
     add(L"Lock a text on the notes' menu, on a word selected with the blank after it, fills its box in with the word "
         L"alone and says how long it is; the master password is asked for twice, 8 characters at least, the same "
         L"both times and with no blank at either end, which the box says before anything else; the locked text takes "
