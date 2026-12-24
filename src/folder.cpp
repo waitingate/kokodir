@@ -676,8 +676,13 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
             size_t size = codeSize(line, at);
             if (code == L'{' && f.error.empty()) {   // a date or a locked text: neither the folder nor the selection
                 std::wstring_view pattern = line.substr(at + 2, size - 2);
-                if (at + size == line.size() || line[at + size] != L'}') f.error = L"%{ has no } to end it";
-                else if (pattern.starts_with(L"lock:")) f.locks.emplace_back(pattern);
+                // A locked text is one word. With a blank in it, the words after it are read on their own below, a
+                // code among them as a code, though all of it up to the "}" was passed over here.
+                bool lock = pattern.starts_with(L"lock:");
+                if (at + size == line.size() || line[at + size] != L'}' ||
+                    (lock && pattern.find_first_of(kBlanks) != pattern.npos))
+                    f.error = L"%{ has no } to end it";
+                else if (lock) f.locks.emplace_back(pattern);
                 else if (dateOf(pattern, moment).empty())
                     f.error = L"%{" + std::wstring(pattern.substr(0, 60)) +
                               L"} is not a date: it takes %Y %y %m %d %H %M %S %F and - _ .";

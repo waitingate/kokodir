@@ -1103,7 +1103,8 @@ is on a monitor.
     gets the same moment. It needs no selection and no folder shown.
     Anything else in the braces runs nothing, `%T` too, whose colons no file
     name can have ("%{%Y/%m} is not a date: it takes %Y %y %m %d %H %M %S %F
-    and - _ ."), and nor does a `%{` with no `}` ("%{ has no } to end it").
+    and - _ ."), and nor does a `%{` with no `}`, or a locked text (5.12) with
+    a blank before its `}` ("%{ has no } to end it").
     Windows' variables aren't read in the braces: one named `Y` would
     otherwise take `%Y%` out of `%{%Y%m%d}`;
   - `%%`: a percent sign; `%%{...}` stays as typed up to its `}`, the

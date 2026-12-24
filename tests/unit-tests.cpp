@@ -1155,6 +1155,11 @@ int main(int argc, char** argv) {
         // What is no locked text stays a date's pattern that is none, as it is to an older Kokodir, or as typed.
         CHECK_EQ(dated(L"tool %{lock}"), L"error: %{lock" + takes);
         CHECK_EQ(dated(L"tool %{lock:01ab"), L"error: %{ has no } to end it");
+        // A locked text ends in its own word: a "}" after a blank is another word's, and what stands between the two
+        // is read word by word, a code as a code. Here with nothing selected.
+        CHECK_EQ(dated(L"tool %{lock:01ab %f}"), L"error: %{ has no } to end it");
+        CHECK_EQ(dated(L"tool %{lock:01ab\t-T %n ftp://nas/%{%F}/"), L"error: %{ has no } to end it");
+        CHECK_EQ(dated(L"tool \"%{lock:01ab\" %e \"x}\""), L"error: %{ has no } to end it");
         CHECK(fillCodes(L"tool %%{lock:01ab}", L"", {}, home).runs.at(0) == L"tool %{lock:01ab}" &&
               fillCodes(L"tool %%{lock:01ab}", L"", {}, home).locks.empty());
         // A word that names a whole drive, share or home folder, from where a value in it starts.
