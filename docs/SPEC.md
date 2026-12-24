@@ -1297,29 +1297,30 @@ is on a monitor.
     these bytes in base64 with `-` and `_` (RFC 4648, section 5), four
     letters for three bytes, without `=` at the end and with the last
     letter's spare bits 0, so that the bytes have one spelling: the form's
-    number, 1; a start value, 16 bytes; the text's own number, 8; the locked
-    text; its check value, 16. Capital and small letters differ. A note is
-    read by people too, so the letters are kept few: with `%{lock:` and `}`,
-    `Sunflower88` takes 78 characters and a text of one character 64. Their
+    number, 2; a start value, 16 bytes; the text's own number, 24; the locked
+    text; its check value, 16: each whole, as other programs keep them. (1
+    was the number of a form that no release had; it is not read.) Capital
+    and small letters differ. With `%{lock:` and `}`, `Sunflower88` takes 99
+    characters and a text of one character 86. Their
     number shows how long a text is to whoever reads the file: nothing is
     added to hide it. The key
     is 64 bytes, made by Argon2id (version 1.3; 19,456 KiB, 2 passes, 1 lane:
     OWASP's minimum, and never read from the file) from the master password's
     UTF-8 bytes and the start value. Its first 32 bytes lock the text's UTF-8
     bytes with XChaCha20-Poly1305 (as libsodium's
-    `crypto_aead_xchacha20poly1305_ietf`), its nonce the text's own number
-    and 16 zero bytes, the form's number and the start value checked along as
+    `crypto_aead_xchacha20poly1305_ietf`), its nonce the text's own number,
+    the form's number and the start value checked along as
     associated data. Its last 32, as BLAKE2b's key, make the text's own
-    number from the text (8 bytes of output): two texts under one key get the
-    same number by a chance of 1 in 2^64 only, and two get one key only where
-    a start value comes twice. The start value only has to differ from one
-    locked text to the next and is no secret: BLAKE2b of the clock, a count
+    number from the text (24 bytes of output): two texts under one key get
+    the same number by a chance of 1 in 2^192 only, and two get one key only
+    where a start value comes twice. The start value only has to differ from
+    one locked text to the next and is no secret: BLAKE2b of the clock, a count
     and an address (16 bytes of output); Windows' random numbers are not
     used. Each locked text stands alone and can be moved to another file.
     With the master password `correct horse battery staple`, the start value
     00 01 … 0f and the text `Sunflower88`, in one piece:
-    `lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMA`
-    `tYnP4onf6NGvXdyXcpP3jp4rTiWyKg`.
+    `lock:AgABAgMEBQYHCAkKCwwNDg_JWBM8hm8niDyKONEF_dHvHp3q`
+    `vPdlnrUf8UjrZ3qS0ztfbf5n-9ARl3Qa6WOLXPzptsc`.
     A locked text is opened again before it goes into the note, and must give
     its text. Making a key takes about 35 ms of the window thread (4.1) and 19
     MiB for that long ("Not enough memory to lock or open a text").
@@ -2404,7 +2405,7 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   both master password boxes saying where a blank is.
   And the form's worked example made again without Monocypher
   (`tests\lock-example.py`: Argon2id, ChaCha20 and Poly1305 by OpenSSL,
-  BLAKE2b by Python). 2026-12-22, OpenSSL 4.1.0 and Python 3.12: the same
+  BLAKE2b by Python). 2026-12-23, OpenSSL 4.1.0 and Python 3.12: the same
   letters.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the

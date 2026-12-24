@@ -106,7 +106,8 @@ static void testLock() {
     }
     // The form's worked example (5.12), letter for letter.
     const std::string pass = "correct horse battery staple", text = "Sunflower88";
-    const std::string example = "lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMAtYnP4onf6NGvXdyXcpP3jp4rTiWyKg";
+    const std::string example =
+        "lock:AgABAgMEBQYHCAkKCwwNDg_JWBM8hm8niDyKONEF_dHvHp3qvPdlnrUf8UjrZ3qS0ztfbf5n-9ARl3Qa6WOLXPzptsc";
     std::vector<uint64_t> work(LOCK_WORK / 8);
     uint8_t salt[LOCK_SALT], key[LOCK_KEY], other[LOCK_KEY], start[LOCK_SALT], back[LOCK_TEXT];
     for (size_t i = 0; i < sizeof salt; ++i) salt[i] = uint8_t(i);
@@ -127,16 +128,16 @@ static void testLock() {
     CHECK(code == example);
     CHECK(shaped(code) && !memcmp(start, salt, sizeof salt));
     CHECK(open(code, key) == "[Sunflower88]");
-    // Texts of 9 and 10 bytes end in other spare bits (2 and none; 11 bytes leave 4): the letters that
+    // Texts of 9 and 10 bytes end in other spare bits (none and 4; 11 bytes leave 2): the letters that
     // tests\lock-example.py gives for them, with Python's base64.
-    const std::string nine = seal("Sunflower");
-    CHECK(nine == "lock:AQABAgMEBQYHCAkKCwwNDg8aK1r3iFNCQfdRVrYqLlFdZn-E2o1jAYqLaxGWovW8fLs");
-    CHECK(seal("Sunflower8") == "lock:AQABAgMEBQYHCAkKCwwNDg-FrarbwUzVg-KDsKxtusScGa-NsLvBI-RByLKu0S35sbHS");
-    // The same text and key give the same letters; another text has another number of its own (8 bytes after the
-    // form's number and the start value: 22 letters are those two's alone, the 10 from the 24th the number's).
+    const std::string nine = seal("Sunflower"), ten = seal("Sunflower8");
+    CHECK(nine == "lock:AgABAgMEBQYHCAkKCwwNDg-qPRjee9xb0Np4CGlMIIZMEg070jjysGd64ODB4xZBxt_dg4IU4euJ8xcoQAKP9Qz5");
+    CHECK(ten == "lock:AgABAgMEBQYHCAkKCwwNDg_aUtZy33vCWI4ou-TfrVOmZsjJEAqDJ93f21bDrGA_8CRT9U5jOv3tyV_VKvJqrlVLPA");
+    // The same text and key give the same letters; another text has another number of its own (24 bytes after the
+    // form's number and the start value: 22 letters are those two's alone, the 31 from the 24th the number's).
     CHECK(seal(text) == code);
     std::string next = seal("Sunflower89");
-    CHECK(next.size() == code.size() && next.compare(0, 27, code, 0, 27) == 0 && next.compare(28, 10, code, 28, 10) != 0);
+    CHECK(next.size() == code.size() && next.compare(0, 27, code, 0, 27) == 0 && next.compare(28, 31, code, 28, 31) != 0);
     // Another master password's key opens nothing.
     lock_key(other, work.data(), bytes("correct horse battery stapl3"), pass.size(), salt);
     CHECK(open(code, other) == "refused");
@@ -149,41 +150,44 @@ static void testLock() {
             changed[at] = letters[letters.find(code[at]) ^ bit];
             opened += open(changed, key) != "refused";
         }
-    CHECK(tried == 420 && opened == 0);
+    CHECK(tried == 546 && opened == 0);
     // A capital is another letter than its small one.
     std::string capital = code;
     capital[10] = 'G';
     CHECK(code[10] == 'g' && shaped(capital) && open(capital, key) == "refused");
-    // No locked text, told before any key is made. A letter less: its letters stand for no whole bytes.
-    CHECK(!shaped(code.substr(0, code.size() - 1)) && !shaped("lock:") && !shaped(""));
-    // Spare bits that are not 0, of the 4 and of the 2: the same bytes would have a second spelling. In the bits
+    // No locked text, told before any key is made. A letter less, of a text of 10 bytes: its letters stand for no
+    // whole bytes, whichever they are.
+    CHECK(!shaped(ten.substr(0, ten.size() - 1)) && !shaped("lock:") && !shaped(""));
+    // Spare bits that are not 0, of the 2 and of the 4: the same bytes would have a second spelling. In the bits
     // that are a byte's, the last letter is checked like any other.
-    CHECK(code.back() == 'g' && !shaped(std::string(code).replace(code.size() - 1, 1, "h")));
-    CHECK(nine.back() == 's' && !shaped(std::string(nine).replace(nine.size() - 1, 1, "t")));
-    CHECK(shaped(std::string(code).replace(code.size() - 1, 1, "w")) &&
-          open(std::string(code).replace(code.size() - 1, 1, "w"), key) == "refused");
+    CHECK(code.back() == 'c' && !shaped(std::string(code).replace(code.size() - 1, 1, "d")));
+    CHECK(ten.back() == 'A' && !shaped(std::string(ten).replace(ten.size() - 1, 1, "I")));
+    CHECK(shaped(std::string(code).replace(code.size() - 1, 1, "Y")) &&
+          open(std::string(code).replace(code.size() - 1, 1, "Y"), key) == "refused");
     // A character that is none, also the two and the filler of base64's other alphabet; another mark; another
-    // form's number.
+    // form's number, also the 1 that builds before the first release with a lock wrote.
     for (const char* none : {"+", "/", "=", " ", ".", "\x80"}) CHECK(!shaped(std::string(code).replace(20, 1, none)));
     CHECK(!shaped(code + "=") && !shaped(code + "=="));
-    CHECK(!shaped(std::string(code).replace(0, 1, "L")) && !shaped(std::string(code).replace(5, 1, "B")));
-    // Too short for a text of one byte, too long for one of 384: the letters of 41 and of 426 bytes, where those of
-    // 42 and 425 have the shape.
-    const std::string zeros = "lock:AQ" + std::string(LOCK_CODE, 'A');
-    CHECK(!shaped(zeros.substr(0, 5 + 55)) && shaped(zeros.substr(0, 5 + 56)));
+    CHECK(!shaped(std::string(code).replace(0, 1, "L")) && !shaped(std::string(code).replace(5, 1, "B")) &&
+          code[6] == 'g' && !shaped(std::string(code).replace(6, 1, "Q")));
+    // Too short for a text of one byte, too long for one of 384: the letters of 57 and of 442 bytes, where those of
+    // 58 and 441 have the shape. 442 bytes take two letters more than 441: one more is 6 bits of no byte, refused
+    // for that whatever the most is.
+    const std::string zeros = "lock:Ag" + std::string(LOCK_CODE, 'A');
+    CHECK(!shaped(zeros.substr(0, 5 + 76)) && shaped(zeros.substr(0, 5 + 78)));
     // One letter more is 6 bits of no byte: no second spelling, even where they are 0.
-    CHECK(!shaped(zeros.substr(0, 5 + 57)) && shaped(zeros.substr(0, 5 + 58)));
-    CHECK(shaped(zeros.substr(0, LOCK_CODE)) && !shaped(zeros.substr(0, LOCK_CODE + 1)));
-    // Two letters less has the shape of a shorter text's: its check value refuses it.
-    CHECK(shaped(code.substr(0, code.size() - 2)) && open(code.substr(0, code.size() - 2), key) == "refused");
+    CHECK(!shaped(zeros.substr(0, 5 + 81)) && shaped(zeros.substr(0, 5 + 82)));
+    CHECK(shaped(zeros.substr(0, LOCK_CODE)) && !shaped(zeros.substr(0, LOCK_CODE + 2)));
+    // Two letters less, of a text of 10 bytes, has the shape of a shorter text's: its check value refuses it.
+    CHECK(shaped(ten.substr(0, ten.size() - 2)) && open(ten.substr(0, ten.size() - 2), key) == "refused");
     // Every length of text, 1 to 384 bytes, in its number of letters and back; none of no bytes or of one too many.
     size_t back384 = 0;
     for (size_t n = 1; n <= LOCK_TEXT; ++n) {
         std::string what(n, char('a' + n % 26)), sealed = seal(what);
-        back384 += sealed.size() == 5 + (4 * (41 + n) + 2) / 3 && open(sealed, key) == "[" + what + "]";
+        back384 += sealed.size() == 5 + (4 * (57 + n) + 2) / 3 && open(sealed, key) == "[" + what + "]";
     }
     CHECK(back384 == LOCK_TEXT && seal(std::string(LOCK_TEXT, 'x')).size() == LOCK_CODE);
-    CHECK(seal("x").size() == 5 + 56 && open(seal("x"), key) == "[x]");
+    CHECK(seal("x").size() == 5 + 78 && open(seal("x"), key) == "[x]");
     CHECK(seal("").empty() && seal(std::string(LOCK_TEXT + 1, 'x')).empty());
     // A start value differs with what it is made from, and a secret wiped is gone.
     uint8_t one[LOCK_SALT], two[LOCK_SALT];

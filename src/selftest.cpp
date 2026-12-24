@@ -10147,7 +10147,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     };
     const std::wstring master = L"correct horse battery staple", login = L"NAS login: kim Sunflower88 x";
     // The form's worked example (5.12): Sunflower88, locked with that master password.
-    const std::wstring example = L"%{lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMAtYnP4onf6NGvXdyXcpP3jp4rTiWyKg}";
+    const std::wstring example =
+        L"%{lock:AgABAgMEBQYHCAkKCwwNDg_JWBM8hm8niDyKONEF_dHvHp3qvPdlnrUf8UjrZ3qS0ztfbf5n-9ARl3Qa6WOLXPzptsc}";
     const std::wstring counted = L" characters. Blanks at the beginning and the end are left out.";
     auto lockedNote = std::make_shared<std::wstring>();   // the note once its word is locked
     auto lockSeen = std::make_shared<std::wstring>();     // what a step saw before its last act
@@ -10181,6 +10182,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         if (timed) lockUsed();
         return timed;
     };
+    auto lockOf = [=, this](const std::wstring& text) {   // locked with the master password held: the notes' new text
+        SetWindowTextW(notes_, L"");
+        *hands = {};
+        hands->texts = {text};
+        SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+        *hands = {};
+        return windowText(notes_);
+    };
     emptyNotes(L"(the notes emptied)");
     add(L"Lock a text on the notes' menu, on a word selected with the blank after it, fills its box in with the word "
         L"alone and says how long it is; the master password is asked for twice, 8 characters at least, the same "
@@ -10199,7 +10208,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = hands->saw + L" / " + message() + L" / " + *lockSeen + L" / " + *lockedNote;
-            return lockedNote->size() == 95 && lockedNote->starts_with(L"NAS login: kim %{lock:A") &&
+            return lockedNote->size() == 116 && lockedNote->starts_with(L"NAS login: kim %{lock:A") &&
                    lockedNote->ends_with(L"} x") && message() == L"Text locked" && *lockSeen == L"lock" &&
                    hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]"
                                      L"[No blank at the beginning][No blank at the end][No blank at the beginning]"
@@ -10284,10 +10293,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"after 10 minutes once Keep it is unticked in that box (5.12)",
         [=, this] {
             copyText(wnd_, L"plain");
-            *hands = {};
+            // Of 10 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
+            std::wstring less = lockOf(L"Sunflower8");
+            SetWindowTextW(notes_, less.erase(40, 1).c_str());
+            SendMessageW(notes_, EM_SETSEL, 40, 40);
             hands->tries = {master};
-            SendMessageW(notes_, EM_SETSEL, 60, 61);   // of its 70 letters: 69 stand for no whole bytes
-            SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(L""));
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen = message() + L" " + hands->saw;
             std::wstring changed = *lockedNote;
@@ -10342,7 +10352,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                 L"[129 characters. 128 at most. (gray)][3" + counted +
                                     L"][1 character. Blanks at the beginning and the end are left out.] Not locked "
                                     L"one two" &&
-                   hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 75 &&
+                   hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 96 &&
                    note.starts_with(L"o%{lock:A") && note.ends_with(L"}ne\r\ntwo") && message() == L"Text locked";
         });
     add(L"notes that changed while a box was open take nothing in, and the status bar says so (5.12)",
@@ -10380,14 +10390,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     // A locked text in a line that runs (5.12): the probe says what it was started with (launchProbe), found by its
     // name with the test folder on the PATH again.
-    auto lockOf = [=, this](const std::wstring& text) {   // locked with the master password held: the notes' new text
-        SetWindowTextW(notes_, L"");
-        *hands = {};
-        hands->texts = {text};
-        SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
-        *hands = {};
-        return windowText(notes_);
-    };
     // The right button pressed on the notes' character `at`, as the mouse sends it. Not let go: the box would show
     // its menu.
     auto rightPress = [this](LONG index) {
@@ -10475,8 +10477,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"locked text with a letter missing, also after a whole one, ask for no master password; through cmd one "
         L"with & in it runs nothing: no message shows what was locked (5.12)",
         [=, this] {
-            // Of 5 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
-            std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"ab&cd");
+            // Of 4 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
+            std::wstring quote = lockOf(L"say \"hi\""), amp = lockOf(L"ab&c");
             auto ended = [=, this] { return message() + (turnedAway() ? L"" : L" (ran)") + hands->saw; };
             notesHold(L"", 0);
             goTo(probe + L" " + quote);
@@ -10500,7 +10502,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                 L"asked / Not a whole locked text: a part of it is missing or changed" &&
                    askedOf(runIt, L"cmd /c echo ***") && hands->saw == L"[open]" && fileText(said).empty() &&
                    message().starts_with(L"Not run: a shell gets only plain names from a code (cmd in the line)") &&
-                   message().find(L"ab&cd") == std::wstring::npos;
+                   message().find(L"ab&c") == std::wstring::npos;
         }, 20000);
     removeListed(L"(remove what that program said)", std::wstring(kProbe) + L".said");
     removeListed(L"(and the program)", kProbe);

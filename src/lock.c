@@ -6,7 +6,7 @@
 // How many letters n bytes take: 4 for 3, and the last ones as far as their bits go.
 #define LETTERS(n) ((4 * (n) + 2) / 3)
 
-enum { FORM = 1, HEAD = 1 + LOCK_SALT, NONCE = 8, MAC = 16, OVER = HEAD + NONCE + MAC };
+enum { FORM = 2, HEAD = 1 + LOCK_SALT, NONCE = 24, MAC = 16, OVER = HEAD + NONCE + MAC };
 
 static const char kMark[5] = {'l', 'o', 'c', 'k', ':'};
 // Base64's letters with - and _ (RFC 4648, section 5): 6 bits each, the first of a byte's bits first.
@@ -52,11 +52,6 @@ static size_t bytes_of(uint8_t bytes[OVER + LOCK_TEXT], const char *code, size_t
     return (bits & ((1u << held) - 1)) == 0 && bytes[0] == FORM ? n : 0;
 }
 
-// XChaCha20's nonce: the text's own number, then zeros.
-static void wide(uint8_t nonce[24], const uint8_t *number) {
-    for (size_t i = 0; i < 24; ++i) nonce[i] = i < NONCE ? number[i] : 0;
-}
-
 int lock_salt(uint8_t salt[LOCK_SALT], const char *code, size_t code_size) {
     uint8_t bytes[OVER + LOCK_TEXT];
     if (!bytes_of(bytes, code, code_size)) return 0;
@@ -65,13 +60,13 @@ int lock_salt(uint8_t salt[LOCK_SALT], const char *code, size_t code_size) {
 }
 
 int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const char *code, size_t code_size) {
-    uint8_t bytes[OVER + LOCK_TEXT], nonce[24];
+    uint8_t bytes[OVER + LOCK_TEXT];
     size_t n = bytes_of(bytes, code, code_size);
     if (!n) return 0;
     *size = n - OVER;
-    wide(nonce, bytes + HEAD);
-    // The check value is the last 16 bytes, after the locked text, as RFC 8439 and libsodium put it.
-    if (crypto_aead_unlock(text, bytes + n - MAC, key, nonce, bytes, HEAD, bytes + HEAD + NONCE, *size)) {
+    // The text's own number is XChaCha20's nonce. The check value is the last 16 bytes, after the locked text, as
+    // RFC 8439 and libsodium put it.
+    if (crypto_aead_unlock(text, bytes + n - MAC, key, bytes + HEAD, bytes, HEAD, bytes + HEAD + NONCE, *size)) {
         crypto_wipe(text, *size);
         return 0;
     }
@@ -80,7 +75,7 @@ int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const ch
 
 size_t lock_seal(char *code, const uint8_t key[LOCK_KEY], const uint8_t salt[LOCK_SALT], const uint8_t *text,
                  size_t size) {
-    uint8_t bytes[OVER + LOCK_TEXT], again[LOCK_TEXT], nonce[24];
+    uint8_t bytes[OVER + LOCK_TEXT], again[LOCK_TEXT];
     size_t n = OVER + size, letters = sizeof kMark, opened = 0;
     unsigned bits = 0, held = 0;   // the bytes' bits that are in no letter yet: the last `held` of `bits`
     if (!size || size > LOCK_TEXT) return 0;
@@ -89,8 +84,7 @@ size_t lock_seal(char *code, const uint8_t key[LOCK_KEY], const uint8_t salt[LOC
     // The text's own number comes from the key and the text: under a key the same text gets the same number again,
     // another text another.
     crypto_blake2b_keyed(bytes + HEAD, NONCE, key + 32, 32, text, size);
-    wide(nonce, bytes + HEAD);
-    crypto_aead_lock(bytes + HEAD + NONCE, bytes + n - MAC, key, nonce, bytes, HEAD, text, size);
+    crypto_aead_lock(bytes + HEAD + NONCE, bytes + n - MAC, key, bytes + HEAD, bytes, HEAD, text, size);
     for (size_t i = 0; i < sizeof kMark; ++i) code[i] = kMark[i];
     for (size_t i = 0; i < n; ++i) {
         bits = bits << 8 | bytes[i];

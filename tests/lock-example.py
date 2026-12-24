@@ -6,7 +6,7 @@ import base64, hashlib, struct, subprocess, sys
 openssl = sys.argv[1] if len(sys.argv) > 1 else "openssl"
 password, salt = b"correct horse battery staple", bytes(range(16))
 text = sys.argv[2].encode() if len(sys.argv) > 2 else b"Sunflower88"
-example = "lock:AQABAgMEBQYHCAkKCwwNDg-Lo83dmAra6misEcMAtYnP4onf6NGvXdyXcpP3jp4rTiWyKg"
+example = "lock:AgABAgMEBQYHCAkKCwwNDg_JWBM8hm8niDyKONEF_dHvHp3qvPdlnrUf8UjrZ3qS0ztfbf5n-9ARl3Qa6WOLXPzptsc"
 
 
 def run(args, data=b""):
@@ -20,20 +20,18 @@ def chacha20(key, count_and_nonce, data):   # OpenSSL's IV is the block's count,
 # The key: Argon2id 1.3, 19,456 KiB, 2 passes, 1 lane, 64 bytes.
 key = run(["kdf", "-binary", "-keylen", "64", "-kdfopt", "pass:" + password.decode(), "-kdfopt", "hexsalt:" + salt.hex(),
            "-kdfopt", "iter:2", "-kdfopt", "memcost:19456", "-kdfopt", "lanes:1", "ARGON2ID"])
-# The text's own number: BLAKE2b with the key's second half as its key, 8 bytes. XChaCha20's nonce is that and 16
-# zero bytes.
-number = hashlib.blake2b(text, key=key[32:], digest_size=8).digest()
-wide = number + bytes(16)
+# The text's own number, which is XChaCha20's nonce: BLAKE2b with the key's second half as its key, 24 bytes.
+number = hashlib.blake2b(text, key=key[32:], digest_size=24).digest()
 # XChaCha20's subkey, HChaCha20 of the nonce's first 16 bytes. A ChaCha20 block is the rounds' result plus the block's
 # start, so the result is the block minus the start; the subkey is its words 0 to 3 and 12 to 15.
-block = struct.unpack("<16I", chacha20(key[:32], wide[:16], bytes(64)))
-start = struct.unpack("<4I", b"expand 32-byte k") + struct.unpack("<4I", wide[:16])
+block = struct.unpack("<16I", chacha20(key[:32], number[:16], bytes(64)))
+start = struct.unpack("<4I", b"expand 32-byte k") + struct.unpack("<4I", number[:16])
 subkey = struct.pack("<8I", *[(block[i] - s) & 0xFFFFFFFF for i, s in zip([0, 1, 2, 3, 12, 13, 14, 15], start)])
-# ChaCha20-Poly1305 (RFC 8439) with the subkey and, as its nonce, 4 zero bytes and the wide nonce's last 8.
-nonce = bytes(4) + wide[16:]
+# ChaCha20-Poly1305 (RFC 8439) with the subkey and, as its nonce, 4 zero bytes and the number's last 8.
+nonce = bytes(4) + number[16:]
 poly_key = chacha20(subkey, bytes(4) + nonce, bytes(32))
 locked = chacha20(subkey, struct.pack("<I", 1) + nonce, text)
-along = b"\x01" + salt   # checked along: the form's number and the start value
+along = b"\x02" + salt   # checked along: the form's number and the start value
 
 
 def padded(b):
