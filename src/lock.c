@@ -9,8 +9,10 @@
 enum { FORM = 2, HEAD = 1 + LOCK_SALT, NONCE = 24, MAC = 16, OVER = HEAD + NONCE + MAC };
 
 static const char kMark[5] = {'l', 'o', 'c', 'k', ':'};
-// Base64's letters with - and _ (RFC 4648, section 5): 6 bits each, the first of a byte's bits first.
-static const char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+// Base64's letters, 6 bits each, the first of a byte's bits first: the 62 both alphabets have, then the - and _ of a
+// locked text (RFC 4648, section 5), then the + and / of a file (section 4).
+static const char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_+/";
+enum { TEXTS = 62, FILES = 64 };   // where an alphabet's two last letters are
 
 void lock_wipe(void *secret, size_t size) { crypto_wipe(secret, size); }
 
@@ -25,12 +27,12 @@ void lock_key(uint8_t key[LOCK_KEY], void *work, const uint8_t *pass, size_t pas
     crypto_argon2(key, LOCK_KEY, work, config, inputs, crypto_argon2_no_extras);
 }
 
-// A letter's 6 bits; -1 for any other character.
-static int six(char c) {
+// A letter's 6 bits in the alphabet whose two last letters are at `last`; -1 for any other character.
+static int six(char c, int last) {
     if (c >= 'A' && c <= 'Z') return c - 'A';
     if (c >= 'a' && c <= 'z') return c - 'a' + 26;
     if (c >= '0' && c <= '9') return c - '0' + 52;
-    return c == '-' ? 62 : c == '_' ? 63 : -1;
+    return c == kLetters[last] ? 62 : c == kLetters[last + 1] ? 63 : -1;
 }
 
 // The bytes the letters stand for, and how many; 0 if they are not a locked text of this form.
@@ -42,7 +44,7 @@ static size_t bytes_of(uint8_t bytes[OVER + LOCK_TEXT], const char *code, size_t
     for (size_t i = 0; i < sizeof kMark; ++i)
         if (code[i] != kMark[i]) return 0;
     for (size_t i = 0; i < letters; ++i) {
-        int v = six(code[sizeof kMark + i]);
+        int v = six(code[sizeof kMark + i], TEXTS);
         if (v < 0) return 0;
         bits = bits << 6 | (unsigned)v;
         held += 6;
@@ -97,3 +99,65 @@ size_t lock_seal(char *code, const uint8_t key[LOCK_KEY], const uint8_t salt[LOC
     crypto_wipe(again, sizeof again);
     return same ? letters : 0;
 }
+
+size_t lock_b64(char *text, const uint8_t *bytes, size_t size) {
+    size_t n = 0;
+    for (size_t i = 0; i < size; i += 3) {
+        // Three bytes are four letters. One or two left at the end: the letters their bits reach, then "=".
+        size_t have = size - i < 3 ? size - i : 3;
+        uint32_t bits = (uint32_t)bytes[i] << 16;
+        if (have > 1) bits |= (uint32_t)bytes[i + 1] << 8;
+        if (have > 2) bits |= bytes[i + 2];
+        for (size_t k = 0; k < 4; ++k) {
+            unsigned v = bits >> (18 - 6 * k) & 63;
+            text[n++] = k > have ? '=' : kLetters[v < TEXTS ? v : v + FILES - TEXTS];
+        }
+        if (n % LOCK_B64_LINE == LOCK_B64_LINE - 1) text[n++] = '\n';
+    }
+    if (n % LOCK_B64_LINE) text[n++] = '\n';   // the last line, when it is not a full one
+    return n;
+}
+
+int lock_unb64(lock_b64_at *at, uint8_t *bytes, size_t *bytes_size, const char *text, size_t size) {
+    static const uint8_t mark[3] = {0xEF, 0xBB, 0xBF};
+    size_t n = 0;
+    *bytes_size = 0;
+    for (size_t i = 0; i < size; ++i) {
+        char c = text[i];
+        if (at->mark < 3) {   // at the start: a byte order mark, all of it or none
+            if ((uint8_t)c == mark[at->mark]) {
+                ++at->mark;
+                continue;
+            }
+            if (at->mark) return 0;
+            at->mark = 3;
+        }
+        if (at->cr && c != '\n') return 0;   // a CR ends a line only with the LF after it
+        at->cr = c == '\r';
+        if (c == '\n') ++at->line;
+        if (c == '\n' || c == '\r') continue;
+        if (c == '=') {
+            // Only to fill up four that have two or three letters, the last one's spare bits 0: 4 of 12, or 2 of 18.
+            if (at->have < 2 || (at->bits & (at->have == 2 ? 15u : 3u))) return 0;
+            if (at->have + ++at->pad < 4) continue;
+            bytes[n++] = (uint8_t)(at->bits >> (at->have == 2 ? 4 : 10));
+            if (at->have == 3) bytes[n++] = (uint8_t)(at->bits >> 2);
+            at->have = 0;   // whole; its "=" stay counted, so that nothing but line ends may follow
+            continue;
+        }
+        int v = six(c, FILES);
+        if (v < 0 || at->pad) return 0;
+        at->bits = at->bits << 6 | (uint32_t)v;
+        if (++at->have == 4) {
+            bytes[n++] = (uint8_t)(at->bits >> 16);
+            bytes[n++] = (uint8_t)(at->bits >> 8);
+            bytes[n++] = (uint8_t)at->bits;
+            at->have = 0;
+            at->bits = 0;
+        }
+    }
+    *bytes_size = n;
+    return 1;
+}
+
+int lock_b64_whole(const lock_b64_at *at) { return !at->have && !at->cr && at->mark % 3 == 0; }

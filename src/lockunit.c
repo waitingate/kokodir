@@ -13,6 +13,9 @@ SEEN int lock_salt(uint8_t salt[LOCK_SALT], const char *code, size_t code_size);
 SEEN int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const char *code, size_t code_size);
 SEEN void lock_mix(uint8_t salt[LOCK_SALT], const void *seed, size_t seed_size);
 SEEN void lock_wipe(void *secret, size_t size);
+SEEN size_t lock_b64(char *text, const uint8_t *bytes, size_t size);
+SEEN int lock_unb64(lock_b64_at *at, uint8_t *bytes, size_t *bytes_size, const char *text, size_t size);
+SEEN int lock_b64_whole(const lock_b64_at *at);
 #endif
 
 #include "monocypher.c"

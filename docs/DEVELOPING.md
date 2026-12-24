@@ -98,6 +98,10 @@ the behavior, section 7 the tests, and section 6 what not to build.
   The unit tests build `lock.c` and `monocypher.c` apart, `lock.c` under
   every warning. The boxes' templates are in `res/kokodir.rc`, their numbers
   in `lockbox.h`.
+- Base64 for files (SPEC 5.14) is in `lock.c` too, after the lock: the same
+  letters with `+` and `/` for the last two, lines of 76, and a reader that
+  takes the text in pieces cut anywhere. It calls nothing, Monocypher
+  included.
 - `selftest.cpp` is part of `App` so it can reach private state. Only
   `kokodir-test.exe` links it, together with the same compiled app code as
   `kokodir.exe` (CMake's `app` object library), so the self-test checks the

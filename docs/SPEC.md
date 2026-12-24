@@ -1683,6 +1683,18 @@ At least these, with concrete examples:
   texts of 9 and 10 bytes, with other spare bits, giving the letters another
   program's base64 gives; texts of 1 and of 384 bytes locked, none of 0 or
   385. A key is made a handful of times in all: these add 2 s at most.
+- Base64 for files (5.14), in the same plain C file: the examples of RFC
+  4648, section 10, both ways; the bytes 0 to 255 in the lines Python's
+  `base64.encodebytes` gives for them, with `+` and `/`; a full line of 57
+  bytes, and the byte after it starting the next; every length up to 200
+  bytes the same in one piece and in pieces of a line, and read back whole
+  with the text cut after every character, every 7 and every 76; read with
+  CR LF, as one line, without the last line end, and after a byte order
+  mark; refused with its line's number: a blank, a tab, `-`, `_`, a 0, a
+  byte over 127, a CR without its LF, also with the text cut between the
+  two, a byte order mark that is not at the start or only begun,
+  an `=` out of place, anything after the filled-up four, spare bits that
+  are not 0; and an end inside four letters told as cut short.
 - Blanks at the ends of a text to lock (a space, a tab, U+3000; not one
   inside); where a line has locked texts, and which one a place in it is
   inside, also a selection that takes the line's end along.

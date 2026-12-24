@@ -1,6 +1,7 @@
 // A text locked with a master password and written as letters: "lock:" and base64 (docs/SPEC.md 5.12). Plain C
 // with no system call, no library call and no memory of its own, so it is the same on Windows and on Linux: another
-// program takes lock.h, lock.c and Monocypher's two files as they are.
+// program takes lock.h, lock.c and Monocypher's two files as they are. After it, a file as base64 (5.14), which needs
+// none of Monocypher.
 //
 // The letters stand for these bytes: the form's number (2), the start value (16), the text's own number (24), the
 // locked text, and its check value (16). The key comes from the master password and the start value by Argon2id
@@ -41,6 +42,31 @@ int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const ch
 // A start value from whatever differs each time (the clock, a count): it only has to differ, it is no secret.
 void lock_mix(uint8_t salt[LOCK_SALT], const void *seed, size_t seed_size);
 void lock_wipe(void *secret, size_t size);
+
+// A file as base64 (docs/SPEC.md 5.14; RFC 4648, section 4, with + and /): lines of 76 letters, each ended by an LF.
+enum {
+    LOCK_B64_BYTES = 57,   // the bytes a full line stands for
+    LOCK_B64_LINE = 77     // a full line's letters, with its LF
+};
+// The lines of `size` bytes, and how many characters they are: at most (size / 57 + 1) * 77. A file goes in pieces of
+// a multiple of 57 bytes, which make whole lines; only its last piece can be another size, and ends the last line
+// there, filled up with "=". No bytes make no characters.
+size_t lock_b64(char *text, const uint8_t *bytes, size_t size);
+// Where a reader is in such a file, which it takes piece by piece, cut anywhere: all 0 before the first piece.
+typedef struct {
+    uint32_t bits;   // the letters of the four at hand, 6 bits each
+    uint32_t line;   // the lines read whole so far
+    uint8_t have;    // how many letters of the four are read
+    uint8_t pad;     // ...and how many "=" after them; kept once they are filled up, when only line ends may follow
+    uint8_t cr;      // a CR was the last character: an LF must follow
+    uint8_t mark;    // how far a UTF-8 byte order mark at the start is read; 3 once the start is past
+} lock_b64_at;
+// The bytes of the next `size` characters, and how many (at most size / 4 * 3 + 3). Lines may end in CR LF and be of
+// any length. 0 at what base64 does not have: a character that is none of its own, a CR without its LF, a letter
+// after "=", a "=" out of place, a last letter whose spare bits are not 0. `at->line` lines are before it then.
+int lock_unb64(lock_b64_at *at, uint8_t *bytes, size_t *bytes_size, const char *text, size_t size);
+// Whether the file may end here: not inside four letters, their "=" missing, nor after a CR.
+int lock_b64_whole(const lock_b64_at *at);
 
 #ifdef __cplusplus
 }

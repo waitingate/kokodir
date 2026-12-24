@@ -233,6 +233,106 @@ static void testLock() {
     CHECK_EQ(locked(alone, 0, 18), L"none");            // two lines
 }
 
+// A file as base64 (5.14), in the lock's plain C files as another program would use them.
+static void testBase64() {
+    // The lines bytes make, given in pieces of `piece` bytes (a multiple of 57, which makes whole lines).
+    auto lines = [](const std::string& in, size_t piece = 57 * 1024) {
+        std::string out;
+        for (size_t from = 0; from < in.size(); from += piece) {
+            size_t size = std::min(piece, in.size() - from);
+            std::string part((size / LOCK_B64_BYTES + 1) * LOCK_B64_LINE, '\0');
+            part.resize(lock_b64(part.data(), reinterpret_cast<const uint8_t*>(in.data()) + from, size));
+            out += part;
+        }
+        return out;
+    };
+    // What a text reads back as, given in pieces of `piece` characters: its bytes in brackets; "line 3" for what is
+    // no base64 in its third line; "cut short" for an end inside four letters.
+    auto back = [](const std::string& text, size_t piece = 64 * 1024) {
+        lock_b64_at at{};
+        std::string out;
+        for (size_t from = 0; from < text.size(); from += piece) {
+            size_t size = std::min(piece, text.size() - from), n = 0;
+            std::vector<uint8_t> bytes(size / 4 * 3 + 3);
+            if (!lock_unb64(&at, bytes.data(), &n, text.data() + from, size))
+                return "line " + std::to_string(at.line + 1);
+            out.append(bytes.begin(), bytes.begin() + ptrdiff_t(n));
+        }
+        return lock_b64_whole(&at) ? "[" + out + "]" : std::string("cut short");
+    };
+    // RFC 4648, section 10, each with the line end a file's last line has; no bytes make an empty file.
+    const char* const rfc[][2] = {{"", ""},
+                                  {"f", "Zg==\n"},
+                                  {"fo", "Zm8=\n"},
+                                  {"foo", "Zm9v\n"},
+                                  {"foob", "Zm9vYg==\n"},
+                                  {"fooba", "Zm9vYmE=\n"},
+                                  {"foobar", "Zm9vYmFy\n"}};
+    for (const auto& pair : rfc) {
+        CHECK(lines(pair[0]) == pair[1]);
+        CHECK(back(pair[1]) == "[" + std::string(pair[0]) + "]");
+    }
+    // Every byte value, in the letters Python's base64.encodebytes gives for them: lines of 76 and an LF, also after
+    // the last one, with + and / (not the - and _ of a locked text).
+    std::string all(256, '\0');
+    for (size_t i = 0; i < all.size(); ++i) all[i] = char(i);
+    const std::string sample =
+        "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4\n"
+        "OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3Bx\n"
+        "cnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmq\n"
+        "q6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj\n"
+        "5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==\n";
+    CHECK(lines(all) == sample);
+    CHECK(back(sample) == "[" + all + "]");
+    CHECK(lines("\xfb\xef\xbe\xff\xff\xff") == "++++////\n");
+    // A full line is 57 bytes: no line end is added after it, and one byte more starts the next line.
+    std::string full;
+    for (int i = 0; i < 19; ++i) full += "eHh4";
+    CHECK(lines(std::string(57, 'x')) == full + "\n" && lines(std::string(58, 'x')) == full + "\neA==\n");
+    CHECK(lines(std::string(57, 'x')).size() == 77 && lines(std::string(58, 'x')).size() == 77 + 5 &&
+          lines(std::string(58, 'x')).ends_with("eHh4\neA==\n") && lines(std::string(114, 'x')).size() == 154);
+    // A file in pieces is the same as in one, and reads back whatever its length, however the text is cut: every
+    // length to 200 bytes, the text given whole, by 1 character, by 7 and by 76.
+    size_t same = 0, round = 0;
+    std::mt19937 random(5);
+    for (size_t n = 0; n <= 200; ++n) {
+        std::string bytes(n, '\0');
+        for (char& b : bytes) b = char(random());
+        std::string text = lines(bytes), want = "[" + bytes + "]";
+        same += lines(bytes, 57) == text && text.size() == (n + 2) / 3 * 4 + (n + 56) / 57;
+        round += back(text) == want && back(text, 1) == want && back(text, 7) == want && back(text, 76) == want;
+    }
+    CHECK(same == 201 && round == 201);
+    // Read as other programs write it: lines ended by CR LF, one line of any length, no line end at the end, and a
+    // UTF-8 byte order mark at the start.
+    CHECK(back("Zm9v\r\nYmFy\r\n") == "[foobar]" && back("Zm9vYmFy") == "[foobar]" && back("Zm9vYg==") == "[foob]");
+    CHECK(back("Zm\n9v\nYg\n==\n\n") == "[foob]" && back(sample.substr(0, 76) + sample.substr(77, 76)).size() == 116);
+    CHECK(back("\xef\xbb\xbfZm9v\n") == "[foo]" && back("\xef\xbb\xbfZm9v\n", 1) == "[foo]" && back("\xef\xbb\xbf") == "[]");
+    // What is no base64, with the line it is in: a blank, a tab, the two letters of the other alphabet, a 0 and a
+    // byte over 127; a byte order mark that is not at the start, or only begun.
+    for (const char* none : {" ", "\t", "-", "_", ".", "\x80", "\xef"})
+        CHECK(back("Zm9v\nYmFy\nZm" + std::string(none) + "9v\n") == "line 3");
+    CHECK(back(std::string("Zm9v\nZm\0v\n", 10)) == "line 2" && back("Zm9v\r\nYm*y\r\n") == "line 2");
+    CHECK(back("Zm9v\xef\xbb\xbf\n") == "line 1" && back("\xef\xbbZm9v\n") == "line 1" && back("\xefZm9v") == "line 1");
+    CHECK(back("\xef\xbb") == "cut short");
+    // A CR ends a line only with the LF after it. One alone is no base64, wherever it is, also when the text is cut
+    // between the two; one at the very end leaves the text cut short.
+    CHECK(back("Zm\r9v\n") == "line 1" && back("Zm9v\r\rZm9v\n") == "line 1" && back("Zm9v\n\rZm9v") == "line 2");
+    CHECK(back("Zm9v\r") == "cut short" && back("Zm9v\r\n\r") == "cut short" && back("Zm9v\r", 1) == "cut short");
+    CHECK(back("Zm9v\r\nYmFy\r\n", 1) == "[foobar]" && back("Zm\r9v\n", 1) == "line 1");
+    // A "=" out of place: before two letters of the four, or with a letter after it; and anything but line ends after
+    // the filled-up four, also more base64.
+    CHECK(back("=Zm9v") == "line 1" && back("Z===") == "line 1" && back("Zm9v\n=\n") == "line 2");
+    CHECK(back("Zg=v") == "line 1" && back("Zg==Zm9v") == "line 1" && back("Zg==\nZg==\n") == "line 2");
+    CHECK(back("Zg===") == "line 1" && back("Zm8==") == "line 1" && back("Zg==\n\r\n\n") == "[f]");
+    // A last letter whose spare bits are not 0 would be a second spelling of the same bytes: of the 4 bits and of
+    // the 2.
+    CHECK(back("Zh==") == "line 1" && back("Zm9=") == "line 1" && back("Zm8=") == "[fo]");
+    // An end inside four letters, their "=" missing or one short.
+    CHECK(back("Z") == "cut short" && back("Zg") == "cut short" && back("Zm8") == "cut short");
+    CHECK(back("Zg=") == "cut short" && back("Zm9vYmF") == "cut short" && back("Zm9v\nYg=\n") == "cut short");
+}
+
 int main(int argc, char** argv) {
     // The crash-log test below: a library error that would throw, which ends the program as an exception nothing
     // catches did (it is built without exceptions): std::map::at with a key that isn't there.
@@ -1451,6 +1551,7 @@ int main(int argc, char** argv) {
     }
 
     testLock();
+    testBase64();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
