@@ -2373,24 +2373,30 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *iniWrong;
             return iniWrong->empty() && idle() && !listed(L"kokodir-a.ini") && !listed(L"kokodir-d.ini");
         });
+    // The user folder taken in its place is never listed: the start's read is answered in the step itself, and the tab
+    // closed before the read of the user folder is back. From here on Home is the test folder: a new tab opens Home
+    // (5.7).
+    auto homeGone = std::make_shared<std::wstring>();
     add(L"a chosen Home that can't be read as the window starts gives way to the user folder, which says why",
         [=, this] {
             chosenHome_ = path(L"no such home");
             homeStarting_ = true;
             newTab(path(L"no such home"), true);
-        },
-        [=, this] {   // the user folder taken in its place, not yet listed (the next step closes its tab first)
+            Listing failed;   // the start's read, as a folder that is gone answers it
+            failed.path = path(L"no such home");
+            failed.error = ERROR_PATH_NOT_FOUND;
+            onLoaded(std::move(failed), generation_);
             std::wstring why = L"Home \"" + locationText(path(L"no such home")) + L"\" is not available";
-            return samePath(tab().path, user) && statusMessage().starts_with(why);
-        });
-    // From here on Home is the test folder: a new tab opens Home (5.7), and the user folder is never listed here.
-    add(L"(close that tab, the test folder Home, back to it)",
-        [=, this] {
+            *homeGone = std::wstring(samePath(tab().path, user) ? L"" : L"not the user folder; ") +
+                        (statusMessage().starts_with(why) ? L"" : L"said: " + statusMessage());
             chosenHome_ = dir;
             closeTab(active_);
             open(dir, Nav::New);
         },
-        oneTabHome);
+        [=, this] {
+            selfTest_->note = *homeGone;
+            return homeGone->empty() && oneTabHome();
+        });
     add(L"Ctrl+Shift+N creates a folder and starts renaming it", [=, this] { selfTestKey('N', true, true); },
         [=, this] { return idle() && list_.renaming() && isDirectory(path(L"New folder")); });
     add(L"Enter in the rename box renames the new folder",
