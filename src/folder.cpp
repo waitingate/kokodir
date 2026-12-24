@@ -679,8 +679,7 @@ Filled fillCodes(const std::wstring& typed, const std::wstring& dir, const std::
                 // A locked text is one word. With a blank in it, the words after it are read on their own below, a
                 // code among them as a code, though all of it up to the "}" was passed over here.
                 bool lock = pattern.starts_with(L"lock:");
-                if (at + size == line.size() || line[at + size] != L'}' ||
-                    (lock && pattern.find_first_of(kBlanks) != pattern.npos))
+                if (line[at + size] != L'}' || (lock && pattern.find_first_of(kBlanks) != pattern.npos))
                     f.error = L"%{ has no } to end it";
                 else if (lock) f.locks.emplace_back(pattern);
                 else if (dateOf(pattern, moment).empty())
