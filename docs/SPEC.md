@@ -1499,19 +1499,24 @@ is on a monitor.
   their shell IDs (4.1).
 
 ### 5.14 Words
-- Three lines are words, which Kokodir does itself on the files selected in
-  the list: `:base64`, `:unbase64` and `:stop`. No program is looked for or
-  started and nothing goes through a command line: the letters are made by
-  Kokodir's own code (`lock.c`, 3), and Windows is called only to read and
-  write the files. The words are on no menu and not in F1's help.
+- Seven lines are words, which Kokodir does itself on the files selected in
+  the list: `:lock`, `:lockwith`, `:unlock` and `:check` for a file locked
+  with a password, `:base64` and `:unbase64` for a file as letters, and
+  `:stop`. No program is looked for or started and nothing goes through a
+  command line: the lock and the letters are Kokodir's own code (`lock.c`,
+  3), and Windows is called only to read and write the files. The words are
+  on no menu and not in F1's help.
 - A line is a word only when it is exactly one of them, in small letters,
   blanks at its ends aside, typed in the address bar or run from the notes
   (5.12). Any other line that starts with a colon runs nothing ("Not a word:
-  Kokodir has :base64, :unbase64 and :stop"): a word mistyped must not go
-  looking for a program, and no file's name starts so. A word takes no
-  options.
+  Kokodir has :lock, :lockwith, :unlock, :check, :base64, :unbase64 and
+  :stop"): a word mistyped must not go looking for a program, and no file's
+  name starts so. A word takes no options.
 - `:base64` makes `name.b64` beside each selected file, and `:unbase64` makes
-  `name` beside each selected `name.b64` (its ending in any letter case):
+  `name` beside each selected `name.b64`. `:lock` and `:lockwith` make
+  `name.klock`, `:unlock` makes `name` beside each selected `name.klock`, and
+  `:check` reads a `name.klock` as `:unlock` does and makes nothing. An
+  ending counts in any letter case. They work on
   the selected files of the folder shown, in the list's order, one after
   another on a worker (4.1), read and written in pieces, so a file of any
   size takes no more memory than a small one. A typed word starts at once,
@@ -1521,42 +1526,82 @@ is on a monitor.
   nothing selected, or no folder shown, it says "Select files first". A typed
   word that goes no further stays in the address bar, selected, like a line
   that runs nothing (5.3). A selection with a name Windows reads as another
-  item's (5.4) is refused as a program's would be, and so is a `.b64` file
-  whose new file would get such a name (`report..b64`).
+  item's (5.4) is refused as a program's would be, and so is a `.b64` or
+  `.klock` file whose new file would get such a name (`report..b64`).
 - What a word does to files (4.8):
   - It never changes, moves or deletes a file it is given. Each is opened for
     reading, shared for reading only, so that no program writes to it
-    meanwhile; one that another program has open for writing is skipped, in
-    Windows' words.
+    meanwhile; one that another program has open for writing, or holds a
+    view of to write through, is skipped, in Windows' words.
   - It never writes over anything. A new file's name that is taken is skipped
     ("report.pdf.b64 is already here"), before the file is read, and again by
     the rename itself, which takes no name that is taken.
-  - A file being made is `name.b64.part` until it is whole and Windows has
-    put it on the disk; only then does it get its name. So after a stop, an
-    error, a power cut or a server that went away, a file under the real name
-    is whole. Kokodir removes its own `.part` after a stop or an error. One
-    left by a power cut is not written over either ("report.pdf.b64.part is
-    already here: delete it first").
+  - A file being made is `name.b64.part` (`name.klock.part`) until it is
+    whole and Windows has put it on the disk; only then does it get its name.
+    So after a stop, an error, a power cut or a server that went away, a file
+    under the real name is whole. Kokodir removes its own `.part` after a
+    stop or an error. One left by a power cut is not written over either
+    ("report.pdf.b64.part is already here: delete it first").
   - The new file gets the date of the file it was made from, as the list has
     it, and that file's download mark if it has one (the `Zone.Identifier`
     stream Windows gives a file from the Internet, which makes it warn before
-    such a file runs): a program turned into letters and back would lose the
-    mark otherwise. A mark that can't be written leaves no new file.
+    such a file runs): a program turned into letters and back, or locked and
+    unlocked, would lose the mark otherwise. A mark that can't be written
+    leaves no new file.
   - Folders are skipped ("photos is a folder"), and for `:unbase64` what is
-    no `.b64` file by its name ("notes.txt is not a .b64 file").
-- It tells in the status bar, with no box: while it runs, "Encoding
-  report.pdf, 40% (2 of 5)" ("Decoding"; for a single file without the
-  count), 20 times a second at most: a run on thousands of small files must
+    no `.b64` file by its name ("notes.txt is not a .b64 file"), for
+    `:unlock` and `:check` what is no `.klock` file ("notes.txt is not a
+    .klock file").
+- The password of a locked file is asked for in the master password's boxes
+  (5.12), and only there:
+  - `:lock` locks with the master password: the one the window holds, with
+    nothing asked, or one typed twice as for Lock a text, which the window
+    holds from then on. A file locked so is as strong as the master password,
+    which may have 8 characters.
+  - `:lockwith` locks with another password, for these files only: typed
+    twice, 14 characters or more ("At least 14 characters"), in that box
+    under the title "Password for these files" with the field named
+    "Password" and no check box: whether the master password is kept is not
+    this box's to change. It is used for the run, wiped, and never the one
+    the window holds.
+  - `:unlock` and `:check` try the master password the window holds on every
+    file first. For the files it does not open, or for all where it holds
+    none, a box asks once, typed once, under the same title and with no check
+    box; what is typed is tried on those files and not held, as it may be a
+    `:lockwith` password, which must lock no text afterwards. A file that no
+    password opened is left as it is and counted ("Unlocked 2 files, 1 not
+    opened by this password"; alone, "report.pdf.klock: not opened by this
+    password"). The worker never waits for a box: it ends, and the window
+    starts it again on the files left. So that box comes when the worker is
+    through, not when the user asked: it does not come while a name is being
+    typed in the list, which the file would get as the focus goes (4.2), nor
+    while another box is open. Those files then count as not opened, and the
+    word can be run on them again.
+  - Cancel at the first box does nothing ("Not locked", "Not unlocked", "Not
+    checked"), and a typed word stays in the address bar as one that goes no
+    further. At the box for the files left it leaves those unopened, and
+    what the master password opened stays.
+  - Each file has a key of its own, made on the worker (5.12: about 35 ms and
+    19 MiB for that long; "report.pdf: not enough memory") from the worker's
+    copy of the password. Keys and that copy are wiped once used.
+- It tells in the status bar, with no box of its own: while it runs,
+  "Encoding report.pdf, 40% (2 of 5)" ("Decoding", "Locking", "Unlocking",
+  "Checking"; for a single file without the count), 20 times a second at
+  most: a run on thousands of small files must
   not fill the window's message queue, where the message of its end would be
-  lost. Another text that comes into the status bar meanwhile (why a close
+  lost. A lock's percent counts both of its readings (below). Another text
+  that comes into the status bar meanwhile (why a close
   was held, an error) stays 3 seconds, to be read, before the run says again
-  how far it is. At the end one line: "Encoded report.pdf" or "Encoded 5 files";
+  how far it is. At the end one line: "Encoded report.pdf" or "Encoded 5 files"
+  ("Decoded", "Unlocked", "Checked"; for `:lock` "Locked 5 files with the
+  master password", for `:lockwith` "Locked 5 files");
   with files skipped, "Encoded 4 files; 1 skipped: report.pdf.b64 is already
   here", for several "Encoded 0 files; 2 skipped, the first: ..."; for a
   single file its reason alone. An error of Windows' is told in Windows'
   words after the file's name. The selected files stay selected (4.6).
 - One run at a time in a window: a word during one says "Still encoding
-  report.pdf: :stop stops it". `:stop` stops the run at the piece at hand and
+  report.pdf: :stop stops it" ("Still locking"). `:stop` stops the run at the
+  piece at hand and
   the unfinished file is removed ("Stopped: 2 of 5 files done"). It is never
   asked about, and with no run it says "Nothing is running". A close during
   a run leaves the window open, once ("Still encoding report.pdf: closing
@@ -1574,6 +1619,70 @@ is on a monitor.
   its LF, a letter after an `=`, an `=` out of place, a last letter whose spare bits are not 0
   ("report.pdf.b64: line 3 is not base64"), or an end inside four letters,
   their `=` missing ("report.pdf.b64 is cut short").
+- A `.klock` file, which another program can make and read
+  (`tests\klock-example.py` does both without Kokodir's code, 7.5):
+  - Its bytes: a head of 38, then the file's bytes in pieces. The head is
+    `klock` in ASCII; the form's number, 1; a start value, 16 bytes; the
+    file's own number, 16. A piece is up to 65,536 bytes of the file, locked,
+    and their check value, 16. Only the last piece has fewer than 65,536; it
+    has none only for an empty file, and nothing follows it. So a locked file
+    is 38 bytes longer than the file, and 16 more for each piece: 54 for an
+    empty file. Its length and its date show the file's to whoever sees it,
+    and its name the file's name: nothing is added to hide them.
+  - The key is a locked text's (5.12): 64 bytes by Argon2id (version 1.3;
+    19,456 KiB, 2 passes, 1 lane, never read from the file) from the
+    password's UTF-8 bytes and the start value. Its last 32 bytes, as
+    BLAKE2b's key, make the file's own number from all the file's bytes (16
+    bytes of output; a locked text's has 24, which BLAKE2b takes for another
+    function, so a text and a file share no number). Its first 32 lock each
+    piece with XChaCha20-Poly1305 as 5.12 has it, the whole head checked
+    along as associated data. A piece's nonce, 24 bytes: the file's own number; the piece's count
+    from 0, in 7 bytes, the high byte first; then 1 for the last piece and 0
+    for any other, as age counts its pieces. So pieces can't be moved,
+    doubled, left out or added, nor a file cut at a piece's end, without a
+    check value being wrong; and a key and a nonce come twice only for the
+    same bytes at the same place of the same file.
+  - The start value is made as a locked text's, from the clock, a count and
+    an address; Windows' random numbers are not used. Where one comes twice
+    under one password, each file still has a number of its own: all that
+    shows is that two locked files are the same file.
+  - `:lock` reads the file twice: for its number, then piece by piece. Each
+    locked piece is opened again in memory and compared with what was read,
+    before it is written; and the second reading must give the number of the
+    first. A file that was not the same both times, or a piece that does not
+    open again to its bytes, leaves no locked file ("report.pdf changed
+    while it was read").
+  - Opening. What does not start with `klock`, or has 0 for the form's
+    number, is no locked file ("report.klock is not a .klock file"), and a
+    higher number is a later form's ("report.pdf.klock was made by a newer
+    Kokodir"); no password is tried on either, and the box for the files
+    left is not asked for them. The first piece's check value
+    tells whether the password is the file's: where it is wrong nothing is
+    made, not even the unfinished file, and a damaged first piece looks the
+    same. A piece is written only once its check value is right. A later
+    piece that does not open, a head that is cut, a piece that is short and
+    not the last, an empty one after others, or bytes after the last one:
+    "report.pdf.klock is changed or cut short", and the unfinished file is
+    removed. So it is where every piece opened and the file's own number is
+    not that of the bytes opened: Kokodir makes no such file, and one made
+    to open under more than one password has one number, which fits one of
+    them at most.
+  - With the password `correct horse battery staple`, the start value
+    00 01 … 0f and a file that holds `Sunflower88`, its 65 bytes in hex:
+    `6b6c6f636b01` `000102030405060708090a0b0c0d0e0f`
+    `3cefacd90595a211bb6d577c727b6052` `da5fb82e1e8286af9b8279`
+    `3f893ea9291b651d0e2546f7c887d1a5`; an empty file's 54 end in
+    `087800d6fed66f838defb0979ebd55eb` `ce4781833582cf9d18c7709647b5b8c5`.
+  - What it is not for: a wrong password and a damaged first piece look the
+    same; an older locked copy put in place of a newer one is not noticed;
+    one damaged piece loses the file from there on, so a second copy is the
+    protection, and `:check` tells whether a copy is whole; nothing helps
+    against a forgotten password. A password with an accent can be typed in
+    two forms (one character or two), and only the form it was locked with
+    opens.
+  - The form, the words and the endings are final from the first release
+    that has them: every later Kokodir reads a form a release had, and
+    writes the newest only.
 
 ## 6. Out of scope
 
