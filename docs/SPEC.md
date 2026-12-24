@@ -33,7 +33,9 @@ Priorities, in order:
   menus, Properties, Open With, icons and type names all come from the Windows
   shell, so they behave exactly as in Explorer: progress windows, conflict
   questions, undo, Recycle Bin. No copy engine or menu entries of our own for
-  these.
+  these. The words of 5.14 are none either: a fixed few, they make a new file
+  from a file, copy, move, rename and delete nothing of the user's, and take
+  no options.
 - Tests never touch the desktop: no global keystrokes or mouse input, no taking
   the focus, no dialogs, no sounds. They drive the app from inside its own
   process, and never close windows or delete files they didn't create. The one
@@ -51,7 +53,8 @@ Priorities, in order:
 - Language: C++ (see 3.1). Tools: MinGW-w64 GCC 13 with CMake and Ninja, run
   from its own folder. Nothing installed system-wide, no Visual Studio. One
   part is plain C, so that another program can take it as it is: the lock of
-  5.12 (`lock.c`, with no system or library call) and, under it, Monocypher
+  5.12 and the base64 of 5.14 (`lock.c`, with no system or library call) and,
+  under it, Monocypher
   4.0.3 (`monocypher.c`), the only code of others compiled in, kept unchanged.
   No encryption of Windows' is called.
 - Output: one `kokodir.exe`, statically linked, no DLLs next to it, well under
@@ -1495,6 +1498,83 @@ is on a monitor.
   window has its own. Picking asks no disk or server, since items are kept by
   their shell IDs (4.1).
 
+### 5.14 Words
+- Three lines are words, which Kokodir does itself on the files selected in
+  the list: `:base64`, `:unbase64` and `:stop`. No program is looked for or
+  started and nothing goes through a command line: the letters are made by
+  Kokodir's own code (`lock.c`, 3), and Windows is called only to read and
+  write the files. The words are on no menu and not in F1's help.
+- A line is a word only when it is exactly one of them, in small letters,
+  blanks at its ends aside, typed in the address bar or run from the notes
+  (5.12). Any other line that starts with a colon runs nothing ("Not a word:
+  Kokodir has :base64, :unbase64 and :stop"): a word mistyped must not go
+  looking for a program, and no file's name starts so. A word takes no
+  options.
+- `:base64` makes `name.b64` beside each selected file, and `:unbase64` makes
+  `name` beside each selected `name.b64` (its ending in any letter case):
+  the selected files of the folder shown, in the list's order, one after
+  another on a worker (4.1), read and written in pieces, so a file of any
+  size takes no more memory than a small one. A typed word starts at once,
+  and one from the notes as their lines do ("Run this line from the notes?",
+  unless "Don't ask again" was chosen); on more than 15 items either asks
+  first ("Run this line 16 times, once for each selected item?"). With
+  nothing selected, or no folder shown, it says "Select files first". A typed
+  word that goes no further stays in the address bar, selected, like a line
+  that runs nothing (5.3). A selection with a name Windows reads as another
+  item's (5.4) is refused as a program's would be, and so is a `.b64` file
+  whose new file would get such a name (`report..b64`).
+- What a word does to files (4.8):
+  - It never changes, moves or deletes a file it is given. Each is opened for
+    reading, shared for reading only, so that no program writes to it
+    meanwhile; one that another program has open for writing is skipped, in
+    Windows' words.
+  - It never writes over anything. A new file's name that is taken is skipped
+    ("report.pdf.b64 is already here"), before the file is read, and again by
+    the rename itself, which takes no name that is taken.
+  - A file being made is `name.b64.part` until it is whole and Windows has
+    put it on the disk; only then does it get its name. So after a stop, an
+    error, a power cut or a server that went away, a file under the real name
+    is whole. Kokodir removes its own `.part` after a stop or an error. One
+    left by a power cut is not written over either ("report.pdf.b64.part is
+    already here: delete it first").
+  - The new file gets the date of the file it was made from, as the list has
+    it, and that file's download mark if it has one (the `Zone.Identifier`
+    stream Windows gives a file from the Internet, which makes it warn before
+    such a file runs): a program turned into letters and back would lose the
+    mark otherwise. A mark that can't be written leaves no new file.
+  - Folders are skipped ("photos is a folder"), and for `:unbase64` what is
+    no `.b64` file by its name ("notes.txt is not a .b64 file").
+- It tells in the status bar, with no box: while it runs, "Encoding
+  report.pdf, 40% (2 of 5)" ("Decoding"; for a single file without the
+  count), 20 times a second at most: a run on thousands of small files must
+  not fill the window's message queue, where the message of its end would be
+  lost. Another text that comes into the status bar meanwhile (why a close
+  was held, an error) stays 3 seconds, to be read, before the run says again
+  how far it is. At the end one line: "Encoded report.pdf" or "Encoded 5 files";
+  with files skipped, "Encoded 4 files; 1 skipped: report.pdf.b64 is already
+  here", for several "Encoded 0 files; 2 skipped, the first: ..."; for a
+  single file its reason alone. An error of Windows' is told in Windows'
+  words after the file's name. The selected files stay selected (4.6).
+- One run at a time in a window: a word during one says "Still encoding
+  report.pdf: :stop stops it". `:stop` stops the run at the piece at hand and
+  the unfinished file is removed ("Stopped: 2 of 5 files done"). It is never
+  asked about, and with no run it says "Nothing is running". A close during
+  a run leaves the window open, once ("Still encoding report.pdf: closing
+  again stops it"). At the next one the window goes, and the run stops with
+  it as by `:stop`: the process stays until the unfinished file is removed
+  (4.9). A close that the window outlives (notes that can't be saved, 5.12;
+  Cancel at the tabs' question, 5.7) stops no run.
+- A `.b64` file is base64 as RFC 4648, section 4, has it (`+`, `/`, and `=`
+  to fill the last four letters), in ASCII: lines of 76 letters, each ended
+  by an LF, the last one too, and no byte order mark, as `base64` writes it
+  and `certutil -decode` reads it. An empty file makes an empty one.
+  `:unbase64` reads that, and also lines ended by CR LF, lines of any length
+  and a UTF-8 byte order mark at the start. Anything else is refused and
+  leaves no new file: a character that is none of base64's, a CR without
+  its LF, a letter after an `=`, an `=` out of place, a last letter whose spare bits are not 0
+  ("report.pdf.b64: line 3 is not base64"), or an end inside four letters,
+  their `=` missing ("report.pdf.b64 is cut short").
+
 ## 6. Out of scope
 
 Not to be built: tabs or sessions that come back by themselves (saved tabs are
@@ -1502,7 +1582,8 @@ shortcuts, 5.7), dark mode or themes, a copy engine or progress window of our
 own, previews or thumbnails, search across subfolders (the empty-space menu
 hands both to Explorer, 5.8), archive browsing, dual panes, plugins or
 scripting, a bookmark manager, other languages, an installer, auto-update,
-telemetry.
+telemetry. The words of 5.14 are neither a copy engine nor scripting: each
+does one fixed thing, with no options.
 
 ## 7. Tests
 
