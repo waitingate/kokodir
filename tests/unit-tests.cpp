@@ -386,6 +386,7 @@ int main(int argc, char** argv) {
     using Names = std::vector<std::wstring>;
     CHECK(deviceLikeNames(L"C:\\x\\CON") == Names{L"CON"});
     CHECK(deviceLikeNames(L"C:\\com1\\y\\COM0") == (Names{L"com1", L"COM0"}));
+    CHECK(deviceLikeNames(L"C:\\x\\LPT\u00B3.txt") == Names{L"LPT\u00B3.txt"});   // a raised 3: a digit to Windows
     CHECK(deviceLikeNames(L"nul") == Names{L"nul"});
     CHECK(deviceLikeNames(L"C:\\x\\aux.log") == Names{L"aux.log"});
     CHECK(deviceLikeNames(L"\\\\srv\\share\\x\\LPT1") == Names{L"LPT1"});
@@ -414,6 +415,10 @@ int main(int argc, char** argv) {
     CHECK_EQ(childToward(L"C:\\", L"C:\\Users"), L"Users");
     CHECK_EQ(childToward(L"c:\\users", L"C:\\Users\\me"), L"me");
     CHECK_EQ(childToward(L"", L"D:\\Photos"), L"D:\\");
+    CHECK_EQ(childToward(L"", L"\\\\server\\share\\x"), L"");   // from This PC only a drive leads on
+    // A time Windows can't make a date of (past the year 30827) shows as none, as no time does.
+    CHECK_EQ(formatTime(FILETIME{0, 0x80000000}), L"");
+    CHECK_EQ(formatTime(FILETIME{}), L"");
     CHECK_EQ(childToward(L"C:\\Users", L"C:\\Users"), L"");
     CHECK_EQ(childToward(L"C:\\Use", L"C:\\Users\\me"), L"");
     CHECK_EQ(childToward(L"C:\\a", L"D:\\a\\b"), L"");
