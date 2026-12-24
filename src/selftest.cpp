@@ -3663,6 +3663,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             cancelRename();
             RemoveDirectoryW(path(L"made late").c_str());
             DeleteFileW(path(L"halfway.txt").c_str());   // there only if the half-typed name was given to the file
+            refresh();   // not left to the watch
         },
         [=, this] { return idle() && !list_.renaming() && !listed(L"made late") && !refreshQueued_; });
     // Rename on a tree node opens the box in the list once the node's folder is read (renameNode): on a slow share the
@@ -5203,6 +5204,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             CreateDirectoryW(path(L"vanished").c_str(), nullptr);
             makeShortcut(path(L"vanished.lnk"), path(L"vanished"));
             RemoveDirectoryW(path(L"vanished").c_str());
+            refresh();   // not left to the watch, whose notice a busy PC brought after 5 s
         },
         [=, this] { return listed(L"vanished.lnk") && !listed(L"vanished"); });
     add(L"a shortcut in the list whose folder is gone doesn't light up, and a drop on it goes to the folder "
