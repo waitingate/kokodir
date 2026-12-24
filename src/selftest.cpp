@@ -10355,6 +10355,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    hands->saw == L"[text '': 0" + counted + L" (gray)][3" + counted + L"]" && note.size() == 96 &&
                    note.starts_with(L"o%{lock:A") && note.ends_with(L"}ne\r\ntwo") && message() == L"Text locked";
         });
+    add(L"a line selected with its end, as three clicks select it, fills the box in as the line alone: the locked text "
+        L"takes the line's place and its end stays; selected so itself, the menu has its copy (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"one\r\ntwo");
+            SendMessageW(notes_, EM_SETSEL, 0, 4);   // "one" and its line end
+            *hands = {};
+            SendMessageW(wnd_, WM_COMMAND, kLockText, 0);
+            SendMessageW(notes_, EM_SETSEL, 0, 89);   // the locked text, 88 characters, and its line end
+            *lockSeen = lockItem();
+        },
+        [=, this] {
+            std::wstring note = windowText(notes_);
+            selfTest_->note = hands->saw + L" / " + message() + L" / " + *lockSeen + L" / " + note;
+            return hands->saw == L"[text 'one': 3" + counted + L"]" && note.size() == 93 && *lockSeen == L"copy" &&
+                   note.starts_with(L"%{lock:A") && note.ends_with(L"}\r\ntwo") && message() == L"Text locked";
+        });
     add(L"notes that changed while a box was open take nothing in, and the status bar says so (5.12)",
         [=, this] {
             SetWindowTextW(notes_, login.c_str());

@@ -201,8 +201,10 @@ void App::lockText() {
     DWORD from = 0, to = 0;
     SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
     // What is selected within one line fills the box in, without the blanks at its ends, and is what the locked text
-    // takes the place of; with nothing so selected it goes in where the caret or the selection starts.
+    // takes the place of; with nothing so selected it goes in where the caret or the selection starts. A line's end
+    // selected with the line, as three clicks select it, is no part of it: the box would start empty for that line.
     std::wstring_view picked = std::wstring_view(note).substr(from, to - from);
+    if (picked.ends_with(L'\r')) picked.remove_suffix(1);
     std::wstring_view word = picked.find(L'\r') == picked.npos ? unblanked(picked) : std::wstring_view();
     size_t at = word.empty() ? from : size_t(word.data() - note.data());
     LockBox text{BOX_LOCK_TEXT, std::wstring(word), lockKeep_};

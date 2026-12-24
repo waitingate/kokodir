@@ -97,6 +97,7 @@ std::wstring_view trimmed(std::wstring_view s, const wchar_t* blanks) {
 }
 
 std::pair<size_t, size_t> lockedAt(std::wstring_view text, size_t from, size_t to) {
+    if (to > from && to <= text.size() && text[to - 1] == L'\r') --to;   // a line's end, selected with the line
     size_t at = text.rfind(L"%{lock:", from), end = at == text.npos ? at : text.find_first_of(L"}\r\n", at);
     bool inside = end != text.npos && text[end] == L'}' && to <= end + 1;
     return {at, inside ? end + 1 - at : 0};

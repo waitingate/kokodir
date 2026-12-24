@@ -1252,21 +1252,23 @@ is on a monitor.
   is too, nor from a program running as the user.
   - Lock a text… on the notes' menu, grayed where the notes can only be read,
     opens a box for the text, filled in with the selection if that is within
-    one line. Blanks (a space, a tab, U+3000) at either end are left out,
+    one line: its line end, which three clicks select with a line, is no
+    part of it. Blanks (a space, a tab, U+3000) at either end are left out,
     always: a double-click selects the blank after a word and a paste brings
     one along, and locked with it a password would be wrong with nothing to
     show why. The box says so, with the length that will be locked ("11
     characters. Blanks at the beginning and the end are left out."). OK,
     grayed until then, needs 1 to 128 characters ("140 characters. 128 at
     most."). The locked text replaces what was filled in from the selection
-    (the blanks at its ends stay), or goes in at the caret (before a
-    selection of several lines), as one step that Ctrl+Z undoes ("Text
-    locked"). If the note is no longer as it was when the box opened (another
-    window saved meanwhile), nothing goes in ("The notes changed meanwhile:
-    nothing was locked").
+    (the blanks at its ends and its line end stay), or goes in at the caret
+    (before a selection of several lines), as one step that Ctrl+Z undoes
+    ("Text locked"). If the note is no longer as it was when the box opened
+    (another window saved meanwhile), nothing goes in ("The notes changed
+    meanwhile: nothing was locked").
   - With the caret or the selection inside a locked text, the menu has Copy
     this locked text in that item's place, also where the notes can only be
-    read. What was locked goes to the clipboard ("Copied what was locked"),
+    read; a line end that the selection ends with is no part of it here
+    either. What was locked goes to the clipboard ("Copied what was locked"),
     marked as Windows asks a password to be, so that neither the clipboard's
     history (Win+V) nor its sync to other devices keeps it. Where a mark
     can't be set, nothing is copied ("Not copied").
@@ -1594,7 +1596,7 @@ At least these, with concrete examples:
   385. A key is made a handful of times in all: these add 2 s at most.
 - Blanks at the ends of a text to lock (a space, a tab, U+3000; not one
   inside); where a line has locked texts, and which one a place in it is
-  inside.
+  inside, also a selection that takes the line's end along.
 - A locked text as a code: a line's locked texts in its order; what was
   locked as a value in its word, in quotes unless it is plain (`Re*`,
   `a?b`, `~x`, `@x`), with no `.\` in
@@ -2271,9 +2273,11 @@ expected result:
     without the blanks at the ends, its OK gray for none and for 129
     characters; Cancel locks nothing; with several lines selected it starts
     empty and the locked text goes in before them, no master password asked
-    for again. Notes changed while the box was open take nothing in. Where
-    the notes can only be read, Lock a text is grayed and does nothing, and
-    the copy works.
+    for again. A line selected with its end, as three clicks select it,
+    fills the box in as the line alone, and its end stays; the locked text
+    selected so has its copy on the menu. Notes changed while the box was
+    open take nothing in. Where the notes can only be read, Lock a text is
+    grayed and does nothing, and the copy works.
 79. A locked text in a line run from the notes: the question shows `***` and
     nowhere what was locked, and the program the test starts gets it as its
     argument. Typed in the address bar, a line with one that has a blank asks

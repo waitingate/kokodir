@@ -224,6 +224,13 @@ static void testLock() {
     CHECK_EQ(locked(L"%{lock:01ab}%{lock:02cd}", 12, 12), L"%{lock:02cd}");   // between two that touch: the second
     CHECK_EQ(locked(L"%{%Y}lock:01}", 7, 7), L"none");
     CHECK_EQ(locked(L"", 0, 0), L"none");
+    // Its line selected with the line's end, as three clicks select it: the end is no part of the selection. A caret
+    // after that end is in the next line.
+    const std::wstring alone = L"wifi\r%{lock:01ab}\rnext";
+    CHECK_EQ(locked(alone, 5, 18), L"%{lock:01ab}");
+    CHECK_EQ(locked(alone, 17, 18), L"%{lock:01ab}");   // the end alone, after its brace
+    CHECK_EQ(locked(alone, 18, 18), L"none");
+    CHECK_EQ(locked(alone, 0, 18), L"none");            // two lines
 }
 
 int main(int argc, char** argv) {

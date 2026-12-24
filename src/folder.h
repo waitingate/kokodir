@@ -146,7 +146,8 @@ std::wstring_view trimmed(std::wstring_view s, const wchar_t* blanks = L" \t\r")
 // or ends with one of them.
 inline std::wstring_view unblanked(std::wstring_view s) { return trimmed(s, L" \t\u3000"); }
 // The locked text (5.12) that the places `from` to `to` of a text are inside, from "%{lock:" to its "}" on that line:
-// where it starts and how long it is; 0 long for none. A place just before it or after it is inside.
+// where it starts and how long it is; 0 long for none. A place just before it or after it is inside, and a line's end
+// ("\r") that a selection ends with, as three clicks on a line select it, is no part of the selection.
 std::pair<size_t, size_t> lockedAt(std::wstring_view text, size_t from, size_t to);
 // Pointer to the extension inside name (".txt"), or to the terminating zero. As Windows finds one: none with a blank or
 // a backslash after its period ("Mr. Smith"), or a program's name typed so would pass for a document (5.3).
