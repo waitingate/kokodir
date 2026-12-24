@@ -41,7 +41,8 @@ bool unicodeIni(const std::wstring& ini) {
     } else if (GetLastError() != ERROR_FILE_NOT_FOUND) {
         return false;   // there, but not to be read: never replaced by an empty one, which would lose its keys
     }
-    if (bytes.starts_with("\xFF\xFE")) return true;
+    // UTF-16 already: by its mark, or without one where Windows takes the file for it, by the same test.
+    if (bytes.starts_with("\xFF\xFE") || IsTextUnicode(bytes.data(), int(bytes.size()), nullptr)) return true;
     std::wstring text = std::wstring(1, L'\xFEFF') + iniText(bytes);   // the mark that says UTF-16
     std::wstring temp = ini + L".new";
     HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);

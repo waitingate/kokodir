@@ -986,7 +986,9 @@ Saved when the window closes or Windows shuts down, and loaded at start:
   the window closes. Before the first one is written, a file in the system's
   code page, or one saved by hand as UTF-8 with a BOM, is converted to UTF-16
   with all its keys kept, so a folder name in any script comes back whole;
-  Windows then keeps the file that way. A file that is there but can't be
+  Windows then keeps the file that way. One that is UTF-16 already is left as
+  it is, with its mark or, where Windows takes it for UTF-16, without. A file
+  that is there but can't be
   read is never replaced: Home then stays this window's, and the status bar
   says why. By hand: a full path, quoted or not;
 - whether a notes line asks before running a command or opening a file
@@ -1689,7 +1691,8 @@ expected result:
    read at start gives way to the user folder, and the status bar says why. The
    user's own folder is never listed. An ini file saved as UTF-8 is made UTF-16
    with its keys kept, and then keeps a Home with Chinese letters; one already
-   UTF-16 is left as it is, a missing one starts empty, and one another program
+   UTF-16 is left as it is, with its mark or without, a missing one starts
+   empty, and one another program
    holds or that no one may read is never replaced.
 7. Ctrl+Shift+N makes "New folder" with its name box open; a name and Enter
    rename it, and it's selected. Next to it, it makes "New folder (2)". Its

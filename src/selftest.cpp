@@ -2319,8 +2319,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // letters outside it would come back as question marks (5.11). Files of the test's own: a self-test has none.
     auto iniWrong = std::make_shared<std::wstring>();
     add(L"an ini file saved as UTF-8 is made UTF-16 with its keys kept, and then keeps a Home in any script; one "
-        L"already UTF-16 is left as it is, a missing one starts empty, and one there that can't be read is never "
-        L"replaced (5.11)",
+        L"already UTF-16 is left as it is, with its mark or without, a missing one starts empty, and one there that "
+        L"can't be read is never replaced (5.11)",
         [=, this] {
             const std::wstring ini = path(L"kokodir-a.ini"), none = path(L"kokodir-b.ini"),
                                held = path(L"kokodir-c.ini"), denied = path(L"kokodir-d.ini");
@@ -2358,7 +2358,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             LocalFree(noRead);
             LocalFree(all);
             if (!set || made || fileText(denied) != "[Window]\r\nX=8\r\n") wrong += L"one not to be read replaced; ";
-            for (const std::wstring& f : {ini, none, held, denied}) {
+            // UTF-16 without its mark, which Windows reads as UTF-16 all the same.
+            const std::wstring bare = path(L"kokodir-e.ini"), keys16 = L"[Window]\r\nX=5\r\n";
+            const std::string unmarked(reinterpret_cast<const char*>(keys16.data()), keys16.size() * sizeof(wchar_t));
+            writeFile(bare, unmarked);
+            if (!unicodeIni(bare) || fileText(bare) != unmarked || readIniSection(bare)[L"x"] != L"5")
+                wrong += L"one without its mark turned; ";
+            for (const std::wstring& f : {ini, none, held, denied, bare}) {
                 if (exists(f + L".new")) wrong += L"a .new left; ";
                 DeleteFileW(f.c_str());
             }
