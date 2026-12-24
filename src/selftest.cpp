@@ -3480,12 +3480,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"...and the move back restores them",
         [=, this] {
-            clearPicked();
+            pickedChoice(1003, dir);   // the picked item gone as its menu's Clear picked items takes it (5.13)
             dpiChange(dpi0, at0);
         },
         [=, this] {
             int column = list_.columnWidths()[0] - col0;   // within rounding
-            return dpi_ == dpi0 && rowHeight_ == row0 && column >= -1 && column <= 1 && tabWidth() == scale(150, dpi0);
+            return dpi_ == dpi0 && rowHeight_ == row0 && column >= -1 && column <= 1 &&
+                   tabWidth() == scale(150, dpi0) && picked_.empty();
         });
     // The test must not switch the user's theme: it applies the colours for one directly. Where the theme in use has a
     // white window, as Explorer's look has, the backgrounds tell nothing: the list's own colours and the window's
