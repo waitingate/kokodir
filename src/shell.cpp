@@ -1289,6 +1289,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD keys, POINTL pt, DWORD* effect) override {
+        if (data_) finish();   // the last drag never ended (its program stopped): nothing of it decides for this one
         if (data) data->AddRef();
         *data_.put() = data;
         DWORD allowed = *effect;

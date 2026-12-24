@@ -5133,6 +5133,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             listDrop_->DragLeave();
         },
         [=, this] { return selfTest_->note == L"Copy or move to %1 [" + displayName(dir) + L"]"; });
+    // A drag whose program stopped mid-way gets no DragLeave. The next drag is decided for its own files, not as that
+    // one was: here files that lie in the folder shown, over it. No drop.
+    add(L"a drag that never ended, as when its program stops, decides nothing for the next one: files of the folder "
+        L"shown are refused over it all the same (4.8)",
+        [=, this] {
+            RECT r{};
+            GetWindowRect(ListView_GetHeader(list_.hwnd()), &r);
+            POINTL header{r.left + 20, (r.top + r.bottom) / 2};
+            Com<IDataObject> other = dataObject(wnd_, path(L"made\\file1.txt")), own = dataObject(wnd_, path(L"file1.txt"));
+            if (!other || !own) return noData();
+            DWORD any = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, effect = any;
+            listDrop_->DragEnter(other.get(), MK_LBUTTON, header, &effect);   // from elsewhere: taken, and never left
+            std::wstring seen = effect != DROPEFFECT_NONE ? L"first taken" : L"first refused";
+            effect = any;
+            listDrop_->DragEnter(own.get(), MK_LBUTTON, header, &effect);
+            seen += effect == DROPEFFECT_NONE ? L", second refused" : L", second taken";
+            effect = any;
+            listDrop_->DragOver(MK_LBUTTON, header, &effect);
+            seen += effect == DROPEFFECT_NONE ? L", also as it moves" : L", but taken as it moves";
+            listDrop_->DragLeave();
+            selfTest_->note = seen;
+        },
+        [=, this] { return selfTest_->note == L"first taken, second refused, also as it moves"; });
     // The shortcut still says folder, so only looking tells that its folder is gone. Its row is then like a file's.
     add(L"(a shortcut in the list to a folder that is then deleted)",
         [=, this] {

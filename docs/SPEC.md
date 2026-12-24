@@ -1538,6 +1538,8 @@ At least these, with concrete examples:
   with Ctrl, Shift or Alt, copy-only, a right-drag, or the drop itself, as it
   is. A drop is refused on the files' own folder, on a folder being dragged and
   inside it (ignoring case, network paths too), but not on `sub2` for `sub`.
+  Each drag is decided for its own files, also after one that never ended
+  (its program stopped).
 - The crash log: a library error that would throw (`std::map::at` with no such
   key) ends the program with exit code 3, also on another thread, the line
   naming the exception's type and message; a signed overflow ends it as
@@ -1808,7 +1810,9 @@ expected result:
     would ask, the tip says "Copy or move to sub" with no icon; with Ctrl,
     Windows' own "Copy to sub"; after the drag leaves, nothing. Over the column
     header the drag goes to the test folder and no row is highlighted; a
-    shortcut's row whose folder was deleted isn't highlighted.
+    shortcut's row whose folder was deleted isn't highlighted. After a drag
+    that never ended, the test folder's own files are refused over it all the
+    same.
 30. Middle-click on a folder in the list opens a background tab there; the
     current tab stays. A click below the last row picks nothing; one on a file's
     icon or size, or in the space in front of its row, picks that file; the
