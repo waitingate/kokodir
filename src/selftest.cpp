@@ -229,7 +229,9 @@ std::vector<std::wstring> clipboardFiles() {
 
 std::wstring clipboardText() {   // empty when the clipboard holds no text
     std::wstring text;
-    if (!OpenClipboard(nullptr)) return text;
+    // A program that watches the clipboard holds it for a moment right after a copy: tried for 0.3 s.
+    for (int tries = 0; !OpenClipboard(nullptr); Sleep(10))
+        if (++tries == 30) return text;
     if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
         if (auto* p = static_cast<const wchar_t*>(GlobalLock(data))) {
             text = p;
@@ -10269,6 +10271,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         if (copy != UINT(-1)) item += L"copy";
         return item + ((lock != UINT(-1) ? lock : copy) & MF_GRAYED ? L" gray" : L"");
     };
+    // The test's own text on the clipboard, for a step to see it replaced or left: tried again as clipboardText is.
+    auto copyPlain = [this] {
+        for (int tries = 0; tries < 30 && !copyText(wnd_, L"plain"); ++tries) Sleep(10);
+    };
     // Whether the clipboard's text has the three marks that keep a password out of its history and its sync.
     auto marked = [] {
         if (!OpenClipboard(nullptr)) return false;
@@ -10341,7 +10347,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"to the clipboard, marked to stay out of its history and its sync, and nothing is asked while the window "
         L"holds the master password (5.12)",
         [=, this] {
-            copyText(wnd_, L"plain");
+            copyPlain();
             *lockSeen = marked() ? L"marked " : L"";
             SendMessageW(notes_, EM_SETSEL, 40, 40);
             *lockSeen += lockItem();
@@ -10357,7 +10363,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"with a blank at an end keeps the box open, which says so; and another master password copies nothing "
         L"either, which the status bar says and the window does not hold (5.12)",
         [=, this] {
-            copyText(wnd_, L"plain");
+            copyPlain();
             SendMessageW(wnd_, WM_TIMER, kLockTimer, 0);
             *lockSeen = lockPass_.empty() && !lockTimed() ? L"forgotten" : L"held";
             *hands = {};
@@ -10383,7 +10389,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             hands->keep = true;
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen = clipboardText() + (lockKeep_ && !lockTimed() ? L" kept" : L" timed");
-            copyText(wnd_, L"plain");
+            copyPlain();
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen += L" " + clipboardText();
             forgetLock();
@@ -10399,7 +10405,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         L"changed it is refused as another master password is, and the one held stays: kept until then, it is wiped "
         L"after 10 minutes once Keep it is unticked in that box (5.12)",
         [=, this] {
-            copyText(wnd_, L"plain");
+            copyPlain();
             // Of 10 bytes: with a letter less, its letters stand for no whole bytes, whichever they are.
             std::wstring less = lockOf(L"Sunflower8");
             SetWindowTextW(notes_, less.erase(40, 1).c_str());
@@ -10427,7 +10433,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             SetWindowTextW(notes_, example.c_str());
             SendMessageW(notes_, EM_SETSEL, 9, 9);
-            copyText(wnd_, L"plain");
+            copyPlain();
             *hands = {};
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
         },
@@ -10496,7 +10502,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             SetWindowTextW(notes_, lockedNote->c_str());
             SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
-            copyText(wnd_, L"plain");
+            copyPlain();
             *hands = {};
             SendMessageW(notes_, EM_SETSEL, 3, 3);
             *lockSeen = lockItem();
@@ -10527,7 +10533,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetWindowTextW(notes_, (example + L"\r\n" + second).c_str());
             SendMessageW(notes_, EM_SETSEL, 9, 12);   // inside the first
             rightPress(LONG(example.size()) + 10);    // on the second
-            copyText(wnd_, L"plain");
+            copyPlain();
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen = clipboardText();
             SendMessageW(notes_, EM_SETSEL, 3, 20);
@@ -10552,7 +10558,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             std::wstring letters(code, code + lock_seal(code, key, salt, text, sizeof text));
             SetWindowTextW(notes_, (L"%{" + letters + L"}").c_str());
             SendMessageW(notes_, EM_SETSEL, 9, 9);
-            copyText(wnd_, L"plain");
+            copyPlain();
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
         },
         [=, this] {
