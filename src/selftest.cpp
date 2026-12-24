@@ -3151,10 +3151,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                      {WM_APP_LOADED, &s.listing}, {WM_APP_ICONS, &s.icons}, {WM_APP_TREE, &s.tree},
                      {WM_APP_TREE_ICONS, &s.icons}, {WM_APP_TABS_READ, &s.folders}, {WM_APP_DELETED, &s.deleted},
                      {WM_APP_COMMAND, &s.command}, {WM_APP_LINKS, &s.links}, {WM_APP_NEWFOLDER, &s.made},
-                     {WM_APP_REACHED, &s.reached}, {WM_APP_PUT, &s.put}, {WM_APP_ENDED, &s.ended}}) {
+                     {WM_APP_REACHED, &s.reached}, {WM_APP_PUT, &s.put}, {WM_APP_ENDED, &s.ended},
+                     {WM_APP_WORD, &s.reached}}) {
                 PostMessageW(wnd_, msg, 0, 1);
                 PostMessageW(wnd_, msg, 0, reinterpret_cast<LPARAM>(object));
             }
+            PostMessageW(wnd_, WM_APP_WORD, 5, kFromWorker);   // as a word's run says how far it is, with no run on
         },
         [=, this] {
             const Strays& s = *strays;
@@ -10670,6 +10672,485 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         }, 20000);
     removeListed(L"(remove what that program said)", std::wstring(kProbe) + L".said");
     removeListed(L"(and the program)", kProbe);
+    // Words (5.14): lines Kokodir does itself on the selected files, in a folder of their own here.
+    const std::wstring wordsDir = path(L"words");
+    auto inWords = [=](const std::wstring& name) { return joinPath(wordsDir, name); };
+    // The bytes 0 to 255, and the lines Python's base64.encodebytes gives for them: a .b64 file as it stays for good.
+    std::string allBytes(256, '\0');
+    for (size_t i = 0; i < allBytes.size(); ++i) allBytes[i] = char(i);
+    const std::string allLines =
+        "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4\n"
+        "OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3Bx\n"
+        "cnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmq\n"
+        "q6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj\n"
+        "5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==\n";
+    std::string allCrLf = "\xEF\xBB\xBF";   // the same as an editor of Windows' saves it
+    for (char c : allLines) allCrLf += c == '\n' ? std::string("\r\n") : std::string(1, c);
+    std::string longBytes(100000, '\0');   // two pieces and a part of a third
+    for (size_t i = 0; i < longBytes.size(); ++i) longBytes[i] = char(i * 7 + i / 251);
+    std::string badLines;   // what is no base64 comes after more lines than one piece holds
+    for (int i = 0; i < 2000; ++i) badLines += std::string(76, 'A') + "\n";
+    badLines += "AA*A\n";
+    const FILETIME wordsDate{0x1E1C4500, 0x01D5DA47};   // 2020-02-03 04:05:06
+    const std::string zoneMark = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    const std::wstring notWord = L"Not a word: Kokodir has :base64, :unbase64 and :stop";
+    const std::wstring bigPart = inWords(L"big.bin.b64.part");
+    std::vector<std::wstring> manyNames;
+    for (int i = 1; i <= 16; ++i) manyNames.push_back(std::wstring(i < 10 ? L"n0" : L"n") + std::to_wstring(i) + L".txt");
+    auto wordSaid = std::make_shared<std::wstring>();
+    auto wordHeld = std::make_shared<HANDLE>(INVALID_HANDLE_VALUE);
+    auto wordStep = std::make_shared<int>(0);
+    auto wordTick = std::make_shared<ULONGLONG>(0);
+    auto typeWord = [=, this](const std::vector<std::wstring>& names, const std::wstring& word) {
+        list_.select(names, names.empty() ? std::wstring() : names[0]);
+        goTo(word);
+    };
+    // A typed word that went no further stays in the address bar, selected (typedStays); one that started leaves it.
+    auto wordGone = [=, this] {
+        return windowText(address_) == locationText(tab().path) && GetFocus() == list_.hwnd();
+    };
+    // The unfinished files in the folder: the one the test left there, and none of a run's own.
+    auto partsLeft = [=] {
+        std::wstring names;
+        for (const Item& it : listFolder(wordsDir, true).items)
+            if (it.name.ends_with(L".part")) names += it.name + L" ";
+        return names;
+    };
+    const std::wstring onePart = L"left.txt.b64.part ";
+    // Which of these the list shows first: a run goes in the list's order, and says the first reason.
+    auto firstListed = [=, this](const std::vector<std::wstring>& names) {
+        for (int row = 0; row < list_.count(); ++row)
+            if (std::find(names.begin(), names.end(), list_.at(row).name) != names.end()) return list_.at(row).name;
+        return std::wstring();
+    };
+    // A run started and at work on a file that takes a while: its unfinished file is there.
+    auto atWork = [=, this](const std::vector<std::wstring>& names, const std::wstring& part) {
+        *wordStep = 0;
+        typeWord(names, L":base64");
+        for (ULONGLONG end = GetTickCount64() + 3000; !exists(part) && GetTickCount64() < end;) Sleep(0);
+        return exists(part);
+    };
+    auto bigRun = [=](const std::vector<std::wstring>& names) { return atWork(names, bigPart); };
+    // A file of that many MB that takes no time to make: nothing is written to it.
+    auto roomy = [=](const wchar_t* name, int mb) {
+        HANDLE f = CreateFileW(inWords(name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        LARGE_INTEGER size;
+        size.QuadPart = LONGLONG(mb) << 20;
+        SetFilePointerEx(f, size, nullptr, FILE_BEGIN);
+        SetEndOfFile(f);
+        CloseHandle(f);
+    };
+    add(L"(a folder for the words, with files to turn into letters and back)",
+        [=, this] {
+            CreateDirectoryW(wordsDir.c_str(), nullptr);
+            CreateDirectoryW(inWords(L"dir1").c_str(), nullptr);
+            writeDated(inWords(L"a.bin"), allBytes, wordsDate);
+            writeDated(inWords(L"back.bin.B64"), allCrLf, wordsDate);
+            writeFile(inWords(L"empty.txt"), "");
+            writeFile(inWords(L"long.bin"), longBytes);
+            writeFile(inWords(L"left.txt"), "left");
+            writeFile(inWords(L"left.txt.b64.part"), "half");
+            writeFile(inWords(L"bad.b64"), badLines);
+            writeFile(inWords(L"cut.b64"), "Zm9vYmF");
+            writeFile(inWords(L"held.txt"), "held");
+            writeFile(inWords(L"locked.bin"), std::string(200000, 'k'));
+            for (const wchar_t* name : {L"marked.txt", L"marked2.txt", L"marked3.txt"}) {
+                writeFile(inWords(name), "from the Internet");
+                writeFile(inWords(name) + L":Zone.Identifier", zoneMark);
+                // Dated after its mark is written, which is a write to the file too.
+                HANDLE f = CreateFileW(inWords(name).c_str(), FILE_WRITE_ATTRIBUTES, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+                SetFileTime(f, nullptr, nullptr, &wordsDate);
+                CloseHandle(f);
+            }
+            for (const std::wstring& name : manyNames) writeFile(inWords(name), "n");
+            writeFile(L"\\\\?\\" + inWords(L"tail."), "tail");
+            writeFile(L"\\\\?\\" + inWords(L"ends..b64"), "Zm9v\n");
+            // Long enough to turn into letters for a step to act meanwhile: one it stops, one it lets end.
+            roomy(L"big.bin", 256);
+            roomy(L"mid.bin", 64);
+            open(wordsDir, Nav::New);
+        },
+        [=, this] {
+            uint64_t big = 0;   // as the list has it: what a run counts its percent from
+            for (int row = 0; row < list_.count(); ++row)
+                if (list_.at(row).name == L"big.bin") big = list_.at(row).size;
+            return at(wordsDir) && list_.count() == 34 && big == 256ull << 20;
+        }, 20000);
+    add(L"a line that starts with a colon and is no word runs nothing and names the words, typed or from a note, "
+        L"which asks nothing (5.14)",
+        [=, this] {
+            notesHold(L"", 1);
+            *beepsBefore = beeps_;
+            typeWord({L"a.bin"}, L":base65");
+            *wordSaid = message() + (typedStays(L":base65") ? L" [stays]" : L"");
+            for (const wchar_t* line : {L":BASE64", L":base64 a.bin"}) {
+                goTo(line);
+                *wordSaid += L" / " + message();
+            }
+            noteLine(L":unbase64 -d", 1);
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid + L" / " + message();
+            return *wordSaid == notWord + L" [stays] / " + notWord + L" / " + notWord && message() == notWord &&
+                   asked->empty() && commands_ == *commandsBefore && beeps_ == *beepsBefore + 4 &&
+                   windowText(address_) == locationText(tab().path) && !exists(inWords(L"a.bin.b64"));
+        });
+    add(L"with nothing selected a word says to select files first, and :stop with no run that nothing is running "
+        L"(5.14)",
+        [=, this] {
+            typeWord({}, L":base64");
+            *wordSaid = message() + (typedStays(L":base64") ? L" [stays]" : L"");
+            goTo(L":unbase64");
+            *wordSaid += L" / " + message();
+            goTo(L":stop");
+            *wordSaid += L" / " + message();
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid;
+            return *wordSaid == L"Select files first [stays] / Select files first / Nothing is running" &&
+                   typedStays(L":stop") && commands_ == *commandsBefore;
+        });
+    add(L":base64 makes name.b64 beside a file, as other programs' base64 writes it, with the file's date; the file is "
+        L"as it was and stays selected (5.14)",
+        [=, this] {
+            *beepsBefore = beeps_;
+            typeWord({L"a.bin"}, L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Encoded a.bin" && beeps_ == *beepsBefore &&
+                   sameOnDisk(inWords(L"a.bin.b64"), allLines, wordsDate) &&
+                   sameOnDisk(inWords(L"a.bin"), allBytes, wordsDate) && selectedExactly({L"a.bin"}) &&
+                   listed(L"a.bin.b64") && wordGone() && !exists(inWords(L"a.bin.b64:Zone.Identifier")) &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L":unbase64 leaves a .b64 file whose own name is taken, and the file of that name (5.14)",
+        [=, this] {
+            *beepsBefore = beeps_;
+            typeWord({L"a.bin.b64"}, L":unbase64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"a.bin is already here" && beeps_ == *beepsBefore &&
+                   sameOnDisk(inWords(L"a.bin"), allBytes, wordsDate) && partsLeft() == onePart;
+        }, 20000);
+    add(L":unbase64 gives the bytes back under the name without .b64, whatever the letter case of that ending, from "
+        L"lines that end in CR LF after a byte order mark too (5.14)",
+        [=, this] { typeWord({L"back.bin.B64"}, L":unbase64"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Decoded back.bin.B64" && sameOnDisk(inWords(L"back.bin"), allBytes, wordsDate) &&
+                   sameOnDisk(inWords(L"back.bin.B64"), allCrLf, wordsDate) && selectedExactly({L"back.bin.B64"}) &&
+                   listed(L"back.bin") && partsLeft() == onePart;
+        }, 20000);
+    add(L"several files go one after another in the list's order: a folder, a name that is taken and one whose "
+        L"unfinished file was left are skipped, counted, and the first of them said; an empty file makes an empty "
+        L"one (5.14)",
+        [=, this] { typeWord({L"dir1", L"a.bin", L"empty.txt", L"left.txt", L"long.bin"}, L":base64"); },
+        [=, this] {
+            std::wstring first = firstListed({L"dir1", L"a.bin", L"left.txt"});
+            std::wstring why = first == L"dir1"    ? L"dir1 is a folder"
+                               : first == L"a.bin" ? L"a.bin.b64 is already here"
+                                                   : L"left.txt.b64.part is already here: delete it first";
+            selfTest_->note = message();
+            if (message() != L"Encoded 2 files; 3 skipped, the first: " + why) return false;
+            std::string lines = fileText(inWords(L"long.bin.b64"));
+            bool shaped = lines.size() == 135091 && lines.back() == '\n';
+            for (size_t end = 76; shaped && end < lines.size() - 1; end += 77) shaped = lines[end] == '\n';
+            return shaped && exists(inWords(L"empty.txt.b64")) && fileText(inWords(L"empty.txt.b64")).empty() &&
+                   fileText(inWords(L"left.txt.b64.part")) == "half" && !exists(inWords(L"left.txt.b64")) &&
+                   !exists(inWords(L"dir1.b64")) && sameOnDisk(inWords(L"a.bin.b64"), allLines, wordsDate) &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L"(the long file's letters under another name)",
+        [=, this] { CopyFileW(inWords(L"long.bin.b64").c_str(), inWords(L"round.bin.b64").c_str(), TRUE); },
+        [=, this] { return idle() && listed(L"round.bin.b64"); }, 20000);
+    add(L"...and its bytes come back from them whole (5.14)",
+        [=, this] { typeWord({L"round.bin.b64"}, L":unbase64"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Decoded round.bin.b64" && fileText(inWords(L"round.bin")) == longBytes &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L":unbase64 skips what is no .b64 file by its name, a text that is not base64 and one cut short, and makes "
+        L"no file of them (5.14)",
+        [=, this] { typeWord({L"a.bin", L"bad.b64", L"cut.b64"}, L":unbase64"); },
+        [=, this] {
+            std::wstring first = firstListed({L"a.bin", L"bad.b64", L"cut.b64"});
+            std::wstring why = first == L"a.bin"     ? L"a.bin is not a .b64 file"
+                               : first == L"bad.b64" ? L"bad.b64: line 2001 is not base64"
+                                                     : L"cut.b64 is cut short";
+            selfTest_->note = message();
+            return message() == L"Decoded 0 files; 3 skipped, the first: " + why && !exists(inWords(L"bad")) &&
+                   !exists(inWords(L"cut")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"...a text that is not base64 alone says its line (5.14)",
+        [=, this] { typeWord({L"bad.b64"}, L":unbase64"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"bad.b64: line 2001 is not base64" && !exists(inWords(L"bad")) &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L"...and one cut short that it is (5.14)",
+        [=, this] { typeWord({L"cut.b64"}, L":unbase64"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"cut.b64 is cut short" && !exists(inWords(L"cut")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"a word on a notes line asks as their lines do, and with a no makes nothing (5.14)",
+        [=, this] {
+            list_.select({L"marked.txt"}, L"marked.txt");
+            noteLine(L":base64", 0);
+        },
+        [=, this] {
+            return askedOf(runIt, L":base64") && message() == L"Not run" && !exists(inWords(L"marked.txt.b64")) &&
+                   windowText(address_) == locationText(tab().path) && partsLeft() == onePart;
+        });
+    add(L"...with a yes it runs, blanks at its ends aside, and the file's download mark goes to the new file "
+        L"(5.14)",
+        [=, this] {
+            list_.select({L"marked.txt"}, L"marked.txt");
+            noteLine(L"  :base64 \t", 1);
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Encoded marked.txt" && askedOf(runIt, L":base64") &&
+                   sameOnDisk(inWords(L"marked.txt.b64"), "ZnJvbSB0aGUgSW50ZXJuZXQ=\n", wordsDate) &&
+                   fileText(inWords(L"marked.txt.b64:Zone.Identifier")) == zoneMark &&
+                   fileText(inWords(L"marked.txt:Zone.Identifier")) == zoneMark && partsLeft() == onePart &&
+                   idle() && listed(L"marked.txt.b64");
+        }, 20000);
+    add(L"...and with Don't ask again chosen it runs unasked (5.14)",
+        [=, this] {
+            askNotes_ = false;
+            list_.select({L"marked.txt.b64"}, L"marked.txt.b64");
+            noteLine(L":unbase64", 0);
+            askNotes_ = true;
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"marked.txt is already here" && asked->empty();
+        }, 20000);
+    add(L"a word on more than 15 files asks first, typed too, and with a no makes nothing (5.14)",
+        [=, this] {
+            notesHold(L"", 0);
+            typeWord(manyNames, L":base64");
+        },
+        [=, this] {
+            return askedOf(L"Run this line 16 times, once for each selected item?", L":base64") &&
+                   message() == L"Not run" && typedStays(L":base64") && !exists(inWords(L"n01.txt.b64"));
+        });
+    // The window kept busy until the run is over: what the run left in its queue meanwhile is counted and handed on.
+    // A run that said every file's progress would fill the queue on thousands of small files, and the message of its
+    // end would be lost.
+    auto wordQueued = std::make_shared<std::pair<ULONGLONG, ULONGLONG>>();   // messages, and the ms they came in
+    add(L"...and with a yes all of them, saying how far it is 20 times a second at most (5.14)",
+        [=, this] {
+            notesHold(L"", 1);
+            ULONGLONG from = GetTickCount64();
+            typeWord(manyNames, L":base64");
+            auto made = [=] {
+                for (const std::wstring& name : manyNames)
+                    if (!exists(inWords(name + L".b64"))) return false;
+                return true;
+            };
+            while (!made() && GetTickCount64() - from < 5000) Sleep(1);
+            wordQueued->second = GetTickCount64() - from;
+            MSG m;   // up to the run's end, which comes right after the last file
+            for (wordQueued->first = 0; !words_.empty() && GetTickCount64() - from < 10000;) {
+                if (!PeekMessageW(&m, wnd_, WM_APP_WORD, WM_APP_WORD, PM_REMOVE)) {
+                    Sleep(1);
+                    continue;
+                }
+                ++wordQueued->first;
+                DispatchMessageW(&m);
+            }
+        },
+        [=, this] {
+            selfTest_->note = message() + L", " + std::to_wstring(wordQueued->first) + L" messages in " +
+                              std::to_wstring(wordQueued->second) + L" ms";
+            return message() == L"Encoded 16 files" && asked->size() == 1 && fileText(inWords(L"n16.txt.b64")) == "bg==\n" &&
+                   fileText(inWords(L"n01.txt.b64")) == "bg==\n" && partsLeft() == onePart &&
+                   wordQueued->first >= 2 && wordQueued->first <= wordQueued->second / 50 + 3;
+        }, 20000);
+    // The run is on a worker: the window goes on, and says how far the file is. A step sees that and stops it.
+    add(L"while a run is on nobody can write to its file and the status bar says how far it is; another word is "
+        L"turned down, which stays there to be read before the run says again how far it is; :stop ends it, the "
+        L"unfinished file removed (5.14)",
+        [=, this] {
+            *wordSaid = bigRun({L"big.bin"}) ? L"" : L"no unfinished file ";
+            HANDLE writer = CreateFileW(inWords(L"big.bin").c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                        nullptr, OPEN_EXISTING, 0, nullptr);
+            *wordSaid += writer == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION ? L"" : L"a writer ";
+            if (writer != INVALID_HANDLE_VALUE) CloseHandle(writer);
+        },
+        [=, this] {
+            const std::wstring now = message(), still = L"Still encoding big.bin: :stop stops it";
+            bool going = now.starts_with(L"Encoding big.bin, ") && now.ends_with(L"%");
+            if (*wordStep == 0 && going) {   // it says how far it is: now another word
+                goTo(L":unbase64");
+                *wordSaid += message() + (typedStays(L":unbase64") ? L" [stays]" : L"");
+                *wordTick = GetTickCount64();
+                *wordStep = 1;
+            } else if (*wordStep == 1 && now != still) {   // gone before it could be read
+                *wordSaid += L" [gone after " + std::to_wstring(GetTickCount64() - *wordTick) + L" ms]";
+                *wordStep = 2;
+                goTo(L":stop");
+            } else if (*wordStep == 1 && GetTickCount64() - *wordTick >= 300) {
+                wordWaits_ = 1;   // as if its 3 s were over
+                *wordStep = 3;
+            } else if (*wordStep == 3 && going) {
+                *wordStep = 4;
+                goTo(L":stop");
+            }
+            selfTest_->note = *wordSaid + L" / " + now;
+            return *wordStep == 4 && now == L"Stopped: 0 of 1 files done" && wordGone() && *wordSaid == still + L" [stays]" &&
+                   !exists(bigPart) && !exists(inWords(L"big.bin.b64")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"...with several files it says which of them it is at, and :stop on a notes line stops it unasked (5.14)",
+        [=, this] { *wordSaid = bigRun({L"a.bin", L"big.bin"}) ? L"" : L"no unfinished file "; },
+        [=, this] {
+            std::wstring now = message();
+            std::wstring which = firstListed({L"a.bin", L"big.bin"}) == L"a.bin" ? L"% (2 of 2)" : L"% (1 of 2)";
+            if (!*wordStep && now.starts_with(L"Encoding big.bin, ") && now.ends_with(which)) {
+                *wordStep = 1;
+                noteLine(L":stop", 0);   // a no, were it asked
+            }
+            selfTest_->note = *wordSaid + now;
+            return *wordStep && now == L"Stopped: 0 of 2 files done" && wordSaid->empty() && asked->empty() &&
+                   !exists(bigPart) && !exists(inWords(L"big.bin.b64"));
+        }, 20000);
+    add(L"a name taken while its file was being made is left as it is, and the unfinished file removed (5.14)",
+        [=, this] {
+            *wordSaid = atWork({L"mid.bin"}, inWords(L"mid.bin.b64.part")) ? L"" : L"no unfinished file ";
+            writeFile(inWords(L"mid.bin.b64"), "taken meanwhile");
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid + message();
+            return wordSaid->empty() && message() == L"mid.bin.b64 is already here" &&
+                   fileText(inWords(L"mid.bin.b64")) == "taken meanwhile" && partsLeft() == onePart;
+        }, 20000);
+    // The second close goes on to the notes, which the test made unsavable: they hold it once more (5.12), and the
+    // window stays. A run stops with its window, not at a close the window outlives: 300 ms later this one is still
+    // at work, and is stopped by its word. (The close that the window goes with is the command-line checks', 7.3.)
+    // The notes hold the first close as well, should the run not: no close here ends the test.
+    add(L"a close during a run leaves the window open, once, and says so; the next one, which the notes hold, stops "
+        L"no run (5.14)",
+        [=, this] {
+            if (!bigRun({L"big.bin"})) return;
+            unwritable();
+            *other = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                                 nullptr);
+            SetWindowTextW(notes_, L"unsaved");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            lossTold_ = false;
+            SendMessageW(wnd_, WM_CLOSE, 0, 0);
+            *wordSaid = message();
+            lossTold_ = false;
+            SendMessageW(wnd_, WM_CLOSE, 0, 0);
+            *wordSaid += L" / " + message();
+            *wordTick = GetTickCount64();
+        },
+        [=, this] {
+            if (!*wordStep && *wordTick && GetTickCount64() - *wordTick >= 300) {
+                *wordStep = exists(bigPart) && !words_.empty() ? 1 : 2;
+                goTo(L":stop");
+            }
+            selfTest_->note = *wordSaid + L" / " + message();
+            return IsWindow(wnd_) && *wordStep == 1 &&
+                   *wordSaid == L"Still encoding big.bin: closing again stops it / Can't save the notes: closing again "
+                                L"loses what was typed in them" &&
+                   message() == L"Stopped: 0 of 1 files done" && !exists(bigPart) && !exists(inWords(L"big.bin.b64"));
+        }, 20000);
+    add(L"(the notes' file back, and the notes empty)",
+        [=, this] {
+            CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
+            CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);   // which reads them again
+            SetWindowTextW(notes_, L"");
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);
+            saveNotes();
+        },
+        [=] { return notesFile().empty(); });
+    add(L"a file another program writes to is skipped, in Windows' words (5.14)",
+        [=, this] {
+            *wordHeld = CreateFileW(inWords(L"held.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                    0, nullptr);
+            typeWord({L"held.txt"}, L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"held.txt: " + errorText(ERROR_SHARING_VIOLATION) &&
+                   !exists(inWords(L"held.txt.b64")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"a file that can't be read to its end leaves no new file, nor a part of one (5.14)",
+        [=, this] {
+            CloseHandle(*wordHeld);
+            *wordHeld = CreateFileW(inWords(L"locked.bin").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                    nullptr, OPEN_EXISTING, 0, nullptr);
+            OVERLAPPED from{};
+            from.Offset = 150000;
+            LockFileEx(*wordHeld, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1000, 0, &from);
+            typeWord({L"locked.bin"}, L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"locked.bin: " + errorText(ERROR_LOCK_VIOLATION) &&
+                   !exists(inWords(L"locked.bin.b64")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"nor does a file whose download mark can't be read whole (5.14)",
+        [=, this] {
+            CloseHandle(*wordHeld);
+            *wordHeld = CreateFileW(inWords(L"marked2.txt:Zone.Identifier").c_str(), GENERIC_READ,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            OVERLAPPED all{};
+            LockFileEx(*wordHeld, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD, MAXDWORD, &all);
+            typeWord({L"marked2.txt"}, L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"marked2.txt: " + errorText(ERROR_LOCK_VIOLATION) &&
+                   !exists(inWords(L"marked2.txt.b64")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"...or is held by another program (5.14)",
+        [=, this] {
+            CloseHandle(*wordHeld);
+            *wordHeld = CreateFileW(inWords(L"marked3.txt:Zone.Identifier").c_str(), GENERIC_READ, 0, nullptr,
+                                    OPEN_EXISTING, 0, nullptr);
+            typeWord({L"marked3.txt"}, L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"marked3.txt: " + errorText(ERROR_SHARING_VIOLATION) &&
+                   !exists(inWords(L"marked3.txt.b64")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"a word is turned down for a name Windows would read as another item's, also the one a .b64 file's new file "
+        L"would get (5.4, 5.14)",
+        [=, this] {
+            CloseHandle(std::exchange(*wordHeld, INVALID_HANDLE_VALUE));
+            typeWord({L"tail."}, L":base64");
+            *wordSaid = message();
+            typeWord({L"ends..b64"}, L":unbase64");
+        },
+        [=, this] {
+            const std::wstring why = L"Windows can't take a name that ends in a period or a blank; rename it where it "
+                                     L"was made (WSL, Linux)";
+            selfTest_->note = *wordSaid + L" / " + message();
+            return *wordSaid == why && message() == why && typedStays(L":unbase64") &&
+                   !exists(L"\\\\?\\" + inWords(L"tail..b64")) && !exists(L"\\\\?\\" + inWords(L"ends.")) &&
+                   partsLeft() == onePart;
+        });
+    add(L"(open This PC)", [=, this] { open(L"", Nav::New); }, [=, this] { return at(L"") && list_.count() > 0; });
+    add(L"with no folder shown a word says to select files first (5.14)",
+        [=, this] { typeWord({list_.at(0).name}, L":base64"); },
+        [=, this] { return message() == L"Select files first" && typedStays(L":base64"); });
+    add(L"(the test folder again, the words' folder removed)",
+        [=, this] {
+            open(dir, Nav::New);
+            deleteTree(wordsDir);
+        },
+        [=, this] { return at(dir) && !exists(wordsDir); }, 20000);
     add(L"(the master password forgotten, the clipboard and the notes emptied)",
         [=, this] {
             forgetLock();

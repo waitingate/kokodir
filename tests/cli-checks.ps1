@@ -646,6 +646,36 @@ CloseIt $p
 Check ($second -eq 'tea' -and (Select-String -Path $ini -Pattern '^NotesPage=2$' -Quiet)) `
   "with NotesPage=2 in kokodir.ini it starts on the second note, and keeps that as it closes (shown: '$second')"
 
+# A word's run (5.14) and the window's close: the first close leaves the window and says why, the next one stops the
+# run with the window, and the process ends once the unfinished file is removed. On a file of 512 MB that takes no
+# time to make, as nothing is written to it: its run is still on when the second close comes.
+$words = Join-Path $dir 'words'
+New-Item -ItemType Directory $words | Out-Null
+$big = Join-Path $words 'big.bin'
+$file = [IO.File]::Create($big); $file.SetLength(512MB); $file.Close()
+$p = StartQuiet $copy "`"$big`""
+[void](WaitFor { $p.Refresh(); $p.HasExited -or ($p.MainWindowHandle -ne [IntPtr]::Zero -and
+                 [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x1032, 0) -eq 1) } 10000)   # LVM_GETSELECTEDCOUNT: shown, selected
+$atWork = $false; $held = ''; $stays = $false; $went = $false; $ended = $false
+if (-not $p.HasExited) {
+  $window = $p.MainWindowHandle
+  [KokodirHelp]::SetItemText($window, 103, ':base64')
+  [void][KokodirHelp]::PostMessage([KokodirHelp]::GetDlgItem($window, 103), 0x0100, [IntPtr]0x0D, [IntPtr]::Zero)   # WM_KEYDOWN, VK_RETURN
+  $atWork = [bool](WaitFor { Test-Path -LiteralPath "$big.b64.part" } 5000)
+  [void]$p.CloseMainWindow()
+  Start-Sleep -Milliseconds 500   # what the close said is still there to read, not what the run says of itself
+  $held = [KokodirHelp]::StatusText($window, 1)
+  $stays = [KokodirHelp]::IsWindowVisible($window)
+  [void]$p.CloseMainWindow()
+  $went = [bool](WaitFor { -not [KokodirHelp]::IsWindowVisible($window) } 3000)
+  $ended = $p.WaitForExit(10000)
+}
+CloseIt $p
+$left = @(Get-ChildItem -LiteralPath $words | Where-Object { $_.Name -ne 'big.bin' } | ForEach-Object { $_.Name }) -join ' '
+Check ($atWork -and $held -eq 'Still encoding big.bin: closing again stops it' -and $stays -and $went -and $ended -and -not $left) `
+  "a close during a word's run leaves the window and says why; the next one stops the run, and the process ends with no unfinished file left (at work: $atWork, said: '$held', stayed: $stays, then gone: $went, ended: $ended, left: '$left')"
+Remove-Item -LiteralPath $words -Recurse -Force
+
 # The command typed just before its window closed (begun first, below): the process ended by itself once Windows gave
 # up on that server.
 $ended = $late.WaitForExit(120000)

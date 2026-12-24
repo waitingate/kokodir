@@ -7,3 +7,4 @@
 #include "commands.cpp"
 #include "settings.cpp"
 #include "picked.cpp"
+#include "words.cpp"

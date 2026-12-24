@@ -49,7 +49,7 @@ enum : UINT {
     WM_APP_MIDDLECLICK, WM_APP_TABS_SAVED, WM_APP_TABS_READ, WM_APP_PRESSTAB, WM_APP_DRAGTAB, WM_APP_TREE_ICONS,
     WM_APP_BOOKMARKS, WM_APP_NEWWINDOW, WM_APP_BOOKMARKED, WM_APP_DELETED, WM_APP_COMMAND, WM_APP_TERMINAL,
     WM_APP_WANTICONS, WM_APP_LINKS, WM_APP_NEWFOLDER, WM_APP_REACHED, WM_APP_PICKED, WM_APP_PUT, WM_APP_ENDED,
-    WM_APP_QUEUE, WM_APP_CHANGED
+    WM_APP_QUEUE, WM_APP_WORD, WM_APP_CHANGED
 };
 
 struct CommandDone {   // a typed command's reply from its worker (goToTyped)
@@ -337,6 +337,18 @@ private:
     void showPicked();              // "3 items picked" at the status bar's right end, or no such part
     void pickedMenu(POINT screenPt);   // a click on that: what can be done with them
     void pickedChoice(UINT id, const std::wstring& dir);   // what that menu chose, into the folder shown as it opened
+    // Words (5.14, words.cpp).
+    bool word(const std::wstring& text, bool notes);   // a typed line that is one, or starts as one: done with here
+    void onWord(WPARAM wp, LPARAM lp);                 // its run's progress, and its end
+    bool wordHoldsClose();                             // a close during a run: held once
+    void stopWord();                                   // the window goes: the run stops
+    std::wstring wordAtWork() const;
+    std::vector<std::wstring> words_;   // the items of the run that is on, in its order; none while none is
+    size_t wordAt_ = 0;                 // ...which of them it is at
+    bool wordDecodes_ = false;          // ...and it is :unbase64's
+    bool wordTold_ = false;             // a close was held once for it: the next one goes on
+    std::wstring wordSaid_;             // what it last said of how far it is: another text in the status bar is not its
+    ULONGLONG wordWaits_ = 0;           // ...and stays until then (5.14)
     int dropTab_ = -1;              // tab highlighted during a drag
     int tabWidth_ = 0;              // the tab bar's tabs' (showTabs)
     // A drop on a folder that isn't on a drive of this PC's own waits for a worker to find its server answering: its

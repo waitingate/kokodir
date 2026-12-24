@@ -1996,7 +1996,8 @@ expected result:
     on the last tab's ×, on the bar where that tab was, opens no tab.
 46. Ctrl+T from the first tab adds the new tab at the end. A worker reply
     number broadcast with a stray pointer, or with an object no worker handed
-    over, does nothing; the window's own message numbers broadcast empty close,
+    over, does nothing, nor does a word's progress (5.14) with no run on; the
+    window's own message numbers broadcast empty close,
     switch or move no tab and open no menu; replies that carry no object say
     nothing in the status bar. With one tab, a double-click on it opens none.
     Under Windows' title bar, a double-click or middle-click on the empty bar
@@ -2399,7 +2400,41 @@ expected result:
     with a quote in it, or five in a line. A no to the line's question, and
     a locked text with a letter missing, also after a whole one in its line,
     ask for no master password.
-80. Last, a window thread stuck for 7 s leaves a line in the crash log naming
+80. Words (5.14), in a folder of their own. A line with a colon in front
+    that is no word (another spelling, capitals, something after the word)
+    runs nothing and names the words, typed or from a note, which asks
+    nothing; a typed one stays in the address bar, selected. With nothing
+    selected, and on This PC, a word says to select files first; `:stop`
+    with no run that nothing is running. `:base64` on the bytes 0 to 255
+    makes the file Python's `base64.encodebytes` gives, with the file's date
+    and no download mark, the file as it was and still selected, without a
+    beep. `:unbase64` leaves a `.b64` file whose own name is taken; from one
+    ending in `.B64`, with CR LF lines after a byte order mark, it gives the
+    bytes back. Several files go in the list's order: a folder, a taken name
+    and one whose unfinished file was left are skipped and counted, the
+    first one's reason said; an empty file makes an empty one; 100,000 bytes
+    come out in lines of 76 and come back whole. What is no `.b64` file by
+    its name, a text with a wrong character after 2000 good lines (its line
+    said) and one cut short make no file. From a note the word asks, a no
+    makes nothing, a yes runs it with blanks at its ends, and the download
+    mark goes to the new file, which still has the file's date; with Don't
+    ask again it runs unasked. 16 files ask, typed too; with a yes, and the
+    window busy until all are made, the run has left its end in the queue
+    and of how far it is no more than one message for each 50 ms it took.
+    During a run on a file of 256 MB no writer gets the file and the status
+    bar says how far it is; another word is turned down, and what that said
+    is still there 300 ms later; with its 3 seconds over (the test ends them)
+    the run says again how far it is, and `:stop` ends it with no unfinished
+    file left. With two files it says which of them it is at, and `:stop` on
+    a notes line stops it unasked. A name taken while its file of 64 MB was
+    being made is left as it is. A close during a run leaves the window open
+    and says so; the next one, which the notes hold (made unsavable by the
+    test), stops no run: 300 ms later it is still at work. A file another
+    program writes to, one that can't be read to its end, and one whose
+    download mark can't be read or is held are skipped in Windows' words and
+    leave no file. A name ending in a period, and a `.b64` file whose new
+    file would get one, are turned down.
+81. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
 
@@ -2459,6 +2494,10 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   server that never answers (one of `192.0.2.100` to `.254`, chosen at random,
   none that the self-test uses), the window goes at once and the process stays
   until the lookup is done, then exits with 0 (4.9).
+- A close during a word's run (5.14), on a file of 512 MB: the window stays
+  and, half a second later, still says why ("Still encoding big.bin: closing
+  again stops it"); at the next close the window goes, the process ends by
+  itself, and neither an unfinished file nor a `.b64` is left.
 - From a folder it can't write to (like Program Files), it runs, closes with no
   error box and exit code 0, and writes nothing there.
 

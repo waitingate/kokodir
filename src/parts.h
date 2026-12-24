@@ -1,6 +1,7 @@
 // What the main window's files share: app.cpp (its controls, messages, keys and moves), tabs.cpp (the tabs and the
 // title bar), notes.cpp, locked.cpp (the notes' locked texts), commands.cpp (typed lines and the notes' lines),
-// settings.cpp and picked.cpp. Its controls' numbers, the tags on its own messages, two colours and a few helpers.
+// settings.cpp, picked.cpp and words.cpp. Its controls' numbers, the tags on its own messages, two colours and a few
+// helpers.
 #pragma once
 #include "app.h"
 

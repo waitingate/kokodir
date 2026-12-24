@@ -22,6 +22,9 @@ void App::goToTyped(bool notes) {
         focusList();
         return;
     }
+    // A word, or a line with a colon in front that is none (5.14): Kokodir's own, before anything in it is expanded
+    // or looked up as a program.
+    if (word(text, notes)) return;
     std::wstring typed = expandVars(text, true);   // only what the user typed has its %VARS% expanded (a command's too)
     // A line of the notes goes on from the address bar but is not left there, however it ends: Enter there would run it
     // unasked (5.12). A line typed by hand that goes no further stays, selected, to be put right (5.3).
@@ -273,7 +276,8 @@ bool App::mayRun(bool file, const std::wstring& what, const std::wstring& whole,
                             : runs > 1     ? L"Run this line " + times + L" times, once for each selected item?"
                             : file         ? L"Open this file from the notes?"
                                            : L"Run this line from the notes?";
-    std::wstring shown = runs > 1 ? what + L"\n(the first of " + times + L")" : what;
+    // A word (5.14) is the same line for every item: there is no first of them to show.
+    std::wstring shown = runs > 1 && !what.starts_with(L':') ? what + L"\n(the first of " + times + L")" : what;
     int answer = 0;
     if (answers_) {
         answer = answers_(question + L"\n" + shown);

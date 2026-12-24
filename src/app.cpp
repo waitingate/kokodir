@@ -925,6 +925,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_QUEUE:   // a line running file by file has started its last run, or ended (goToTyped counted it in)
         if (lp == kFromWorker && queues_ > 0 && !--queues_) queueTold_ = false;
         return 0;
+    case WM_APP_WORD:   // a word's run is further on, or over (word)
+        onWord(wp, lp);
+        return 0;
     case WM_APP_TABS_READ: {
         std::unique_ptr<std::vector<std::wstring>> folders(reinterpret_cast<std::vector<std::wstring>*>(lp));
         addSavedTabs(*folders);
@@ -1035,6 +1038,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             setMessage(L"A line is still starting its runs: closing again stops those not started yet");
             return 0;
         }
+        // A word's run stops with the window (WM_DESTROY), its unfinished file removed: said once too (5.14).
+        if (wordHoldsClose()) return 0;
         // A rename box open then is closed as Esc closes it, dropping the name typed so far (4.2), whatever follows:
         // the question below would take the focus and so give that name to the file, even when the answer is Cancel,
         // and with no question the name went with the window.
@@ -1064,6 +1069,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DESTROY:
+        stopWord();
         forgetLock();
         watch_ = {};
         bookmarksWatch_ = {};
