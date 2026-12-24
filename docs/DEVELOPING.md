@@ -99,7 +99,14 @@ the behavior, section 7 the tests, and section 6 what not to build.
   The unit tests build `lock.c` and `monocypher.c` apart, `lock.c` under
   every warning. The boxes' templates are in `res/kokodir.rc`, their numbers
   in `lockbox.h`.
-- Base64 for files (SPEC 5.14) is in `lock.c` too, after the lock: the same
+- A locked file (SPEC 5.14) is in `lock.c` too: the head, the file's own
+  number as a sum that takes the bytes in parts (`lock_sum`, BLAKE2b's own
+  state in room that `lock.h` gives it without naming Monocypher), and one
+  piece locked or opened. Walking through a file is the caller's
+  (`words.cpp`; the unit tests do the same in memory): the form's rules for
+  a piece are in `lock_piece_open`, which `lock_piece` goes through too.
+  `tests\klock-example.py` is the same form with none of this code.
+- Base64 for files (SPEC 5.14) is in `lock.c` as well, after the lock: the same
   letters with `+` and `/` for the last two, lines of 76, and a reader that
   takes the text in pieces cut anywhere. It calls nothing, Monocypher
   included.

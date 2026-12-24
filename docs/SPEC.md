@@ -1804,6 +1804,23 @@ At least these, with concrete examples:
   two, a byte order mark that is not at the start or only begun,
   an `=` out of place, anything after the filled-up four, spare bits that
   are not 0; and an end inside four letters told as cut short.
+- A locked file (5.14), in the same plain C file, made and opened piece by
+  piece as the words do it: the form's worked example and an empty file's,
+  byte for byte, and files of one whole piece, a piece and a byte, two whole
+  pieces, three and a part, each the bytes `tests\klock-example.py` makes
+  (7.5), by their BLAKE2b; the file's own number being BLAKE2b of its bytes
+  under the key's second half, however the bytes come, and a second reading
+  refused with one byte other, one more, one fewer or none; two files under
+  one key and one start value with numbers of their own, the same bytes
+  giving the same file; another password's key, and the key of another start
+  value, opening nothing; every single bit of a locked file changed refused,
+  in the mark as no locked file, in the form's number as none or a newer
+  form's; every shorter length refused, and a cut at each piece's end; a
+  byte or a piece added; pieces moved, doubled, left out or taken from
+  another file; a file whose piece opens under a head with the number of
+  other bytes; what the form has no piece for neither made nor opened (one
+  that is not full and not the last, an empty one after others, one too
+  long, a count that does not fit 7 bytes); a file's first bytes told apart.
 - Blanks at the ends of a text to lock (a space, a tab, U+3000; not one
   inside); where a line has locked texts, and which one a place in it is
   inside, also a selection that takes the line's end along.

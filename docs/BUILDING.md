@@ -306,6 +306,14 @@ for Windows brings an `openssl.exe`) and Python, and prints EQUAL:
 python tests\lock-example.py (Get-ChildItem "$env:ProgramFiles\Git\*\bin\openssl.exe")[0].FullName
 ```
 
+`tests\klock-example.py` does the same for a locked file (SPEC 5.14), and
+with a `.klock` file and its password after the path it opens that file and
+prints the SHA-256 of what was locked:
+
+```powershell
+python tests\klock-example.py (Get-ChildItem "$env:ProgramFiles\Git\*\bin\openssl.exe")[0].FullName
+```
+
 ## 4. The icon
 
 `res\kokodir.ico` is drawn by `scripts\make-icon.ps1`: a yellow folder standing

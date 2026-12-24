@@ -13,6 +13,15 @@ SEEN int lock_salt(uint8_t salt[LOCK_SALT], const char *code, size_t code_size);
 SEEN int lock_open(uint8_t *text, size_t *size, const uint8_t key[LOCK_KEY], const char *code, size_t code_size);
 SEEN void lock_mix(uint8_t salt[LOCK_SALT], const void *seed, size_t seed_size);
 SEEN void lock_wipe(void *secret, size_t size);
+SEEN void lock_sum_start(lock_sum *sum, const uint8_t key[LOCK_KEY]);
+SEEN void lock_sum_add(lock_sum *sum, const uint8_t *bytes, size_t size);
+SEEN void lock_head(uint8_t head[LOCK_HEAD], const uint8_t salt[LOCK_SALT], lock_sum *sum);
+SEEN int lock_head_same(const uint8_t head[LOCK_HEAD], lock_sum *sum);
+SEEN int lock_head_form(const uint8_t *head, size_t size);
+SEEN int lock_piece(uint8_t *locked, uint8_t *again, const uint8_t key[LOCK_KEY], const uint8_t head[LOCK_HEAD],
+                    uint64_t count, int last, const uint8_t *bytes, size_t size);
+SEEN int lock_piece_open(uint8_t *bytes, const uint8_t key[LOCK_KEY], const uint8_t head[LOCK_HEAD], uint64_t count,
+                         int last, const uint8_t *locked, size_t size);
 SEEN size_t lock_b64(char *text, const uint8_t *bytes, size_t size);
 SEEN int lock_unb64(lock_b64_at *at, uint8_t *bytes, size_t *bytes_size, const char *text, size_t size);
 SEEN int lock_b64_whole(const lock_b64_at *at);

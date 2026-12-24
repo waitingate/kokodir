@@ -100,6 +100,77 @@ size_t lock_seal(char *code, const uint8_t key[LOCK_KEY], const uint8_t salt[LOC
     return same ? letters : 0;
 }
 
+// A locked file (5.14). Its head: the mark, the form's number, the start value, the file's own number.
+static const char kFileMark[5] = {'k', 'l', 'o', 'c', 'k'};
+enum { FILE_FORM = 1, NUMBER_AT = LOCK_HEAD_SALT + LOCK_SALT, NUMBER = LOCK_HEAD - NUMBER_AT };
+
+// lock.h shows no type of Monocypher's: the sum is BLAKE2b's own, in the room lock_sum has for it.
+typedef char sum_fits[sizeof(lock_sum) >= sizeof(crypto_blake2b_ctx) ? 1 : -1];
+
+void lock_sum_start(lock_sum *sum, const uint8_t key[LOCK_KEY]) {
+    crypto_blake2b_keyed_init((crypto_blake2b_ctx *)sum, NUMBER, key + 32, 32);
+}
+
+void lock_sum_add(lock_sum *sum, const uint8_t *bytes, size_t size) {
+    crypto_blake2b_update((crypto_blake2b_ctx *)sum, bytes, size);
+}
+
+void lock_head(uint8_t head[LOCK_HEAD], const uint8_t salt[LOCK_SALT], lock_sum *sum) {
+    for (size_t i = 0; i < sizeof kFileMark; ++i) head[i] = (uint8_t)kFileMark[i];
+    head[sizeof kFileMark] = FILE_FORM;
+    for (size_t i = 0; i < LOCK_SALT; ++i) head[LOCK_HEAD_SALT + i] = salt[i];
+    crypto_blake2b_final((crypto_blake2b_ctx *)sum, head + NUMBER_AT);
+}
+
+int lock_head_same(const uint8_t head[LOCK_HEAD], lock_sum *sum) {
+    uint8_t number[NUMBER];
+    int same = 1;
+    crypto_blake2b_final((crypto_blake2b_ctx *)sum, number);
+    for (size_t i = 0; i < NUMBER; ++i) same &= number[i] == head[NUMBER_AT + i];
+    return same;
+}
+
+int lock_head_form(const uint8_t *head, size_t size) {
+    if (size <= sizeof kFileMark) return 0;
+    for (size_t i = 0; i < sizeof kFileMark; ++i)
+        if (head[i] != (uint8_t)kFileMark[i]) return 0;
+    return head[sizeof kFileMark] > FILE_FORM ? 2 : head[sizeof kFileMark];
+}
+
+// A piece's nonce: the file's own number, the piece's count with its high byte first, and 1 on the last piece. So a
+// piece opens only at its own place in its own file, and a file that ends before its last piece does not.
+static void nonce_of(uint8_t nonce[NONCE], const uint8_t head[LOCK_HEAD], uint64_t count, int last) {
+    for (size_t i = 0; i < NUMBER; ++i) nonce[i] = head[NUMBER_AT + i];
+    for (size_t i = 0; i < 7; ++i) nonce[NUMBER + i] = (uint8_t)(count >> (8 * (6 - i)));
+    nonce[NONCE - 1] = last != 0;
+}
+
+int lock_piece_open(uint8_t *bytes, const uint8_t key[LOCK_KEY], const uint8_t head[LOCK_HEAD], uint64_t count,
+                    int last, const uint8_t *locked, size_t size) {
+    uint8_t nonce[NONCE];
+    // What the form has no piece for: only the last piece is short, it is empty only as a file's one piece, and the
+    // count has 7 bytes.
+    if (size < MAC || size > LOCK_PIECE + MAC || (!last && size < LOCK_PIECE + MAC) || (size == MAC && count) ||
+        count >> 56)
+        return 0;
+    nonce_of(nonce, head, count, last);
+    size -= MAC;
+    return !crypto_aead_unlock(bytes, locked + size, key, nonce, head, LOCK_HEAD, locked, size);
+}
+
+int lock_piece(uint8_t *locked, uint8_t *again, const uint8_t key[LOCK_KEY], const uint8_t head[LOCK_HEAD],
+               uint64_t count, int last, const uint8_t *bytes, size_t size) {
+    uint8_t nonce[NONCE];
+    int same;
+    if (size > LOCK_PIECE) return 0;
+    nonce_of(nonce, head, count, last);
+    crypto_aead_lock(locked, locked + size, key, nonce, head, LOCK_HEAD, bytes, size);
+    // Opened again before it is written: a piece that does not give its bytes back is none.
+    same = lock_piece_open(again, key, head, count, last, locked, size + MAC);
+    for (size_t i = 0; same && i < size; ++i) same = again[i] == bytes[i];
+    return same;
+}
+
 size_t lock_b64(char *text, const uint8_t *bytes, size_t size) {
     size_t n = 0;
     for (size_t i = 0; i < size; i += 3) {

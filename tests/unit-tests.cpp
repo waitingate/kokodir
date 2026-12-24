@@ -333,6 +333,230 @@ static void testBase64() {
     CHECK(back("Zg=") == "cut short" && back("Zm9vYmF") == "cut short" && back("Zm9v\nYg=\n") == "cut short");
 }
 
+// A locked file (5.14), in the lock's plain C files as another program would use them: made and opened piece by
+// piece, as words.cpp does it with a file.
+static void testLockFile() {
+    auto bytes = [](const std::string& text) { return reinterpret_cast<const uint8_t*>(text.data()); };
+    auto hex = [](const std::string& text) {
+        std::string out;
+        for (unsigned char c : text) {
+            out += "0123456789abcdef"[c >> 4];
+            out += "0123456789abcdef"[c & 15];
+        }
+        return out;
+    };
+    auto digest = [&](const std::string& text) {   // BLAKE2b, 32 bytes: what tests\klock-example.py holds of a file
+        std::string hash(32, '\0');
+        crypto_blake2b(reinterpret_cast<uint8_t*>(hash.data()), hash.size(), bytes(text), text.size());
+        return hex(hash);
+    };
+    // The file of these bytes under a key and a start value; "refused" where a piece is.
+    auto make = [&](const std::string& content, const uint8_t* key, const uint8_t* salt) {
+        lock_sum sum;
+        uint8_t head[LOCK_HEAD];
+        lock_sum_start(&sum, key);
+        lock_sum_add(&sum, bytes(content), content.size());
+        lock_head(head, salt, &sum);
+        std::string file(reinterpret_cast<const char*>(head), sizeof head);
+        lock_sum_start(&sum, key);
+        std::vector<uint8_t> locked(LOCK_PIECE + LOCK_CHECK), again(LOCK_PIECE);
+        for (size_t at = 0, count = 0;; ++count) {
+            size_t size = std::min<size_t>(content.size() - at, LOCK_PIECE);
+            bool last = at + size == content.size();
+            if (!lock_piece(locked.data(), again.data(), key, head, count, last, bytes(content) + at, size))
+                return std::string("refused");
+            lock_sum_add(&sum, bytes(content) + at, size);
+            file.append(locked.begin(), locked.begin() + ptrdiff_t(size + LOCK_CHECK));
+            at += size;
+            if (last) break;
+        }
+        CHECK(lock_head_same(head, &sum));
+        return file;
+    };
+    // What a file opens to with a key, in brackets, or why it does not, as the words tell it: "none" (not a locked
+    // file), "newer" (a later form), "shut" (the first piece: another password's), "changed" (a later piece, a cut, or
+    // a number of its own that is not its bytes').
+    auto open = [&](const std::string& file, const uint8_t* key) {
+        int form = lock_head_form(bytes(file), std::min<size_t>(file.size(), LOCK_HEAD));
+        if (form != 1) return std::string(form ? "newer" : "none");
+        if (file.size() < LOCK_HEAD) return std::string("changed");
+        std::string content;
+        std::vector<uint8_t> piece(LOCK_PIECE);
+        lock_sum sum;
+        lock_sum_start(&sum, key);
+        for (size_t at = LOCK_HEAD, count = 0;; ++count) {
+            size_t size = std::min<size_t>(file.size() - at, LOCK_PIECE + LOCK_CHECK);
+            bool last = at + size == file.size();
+            if (!lock_piece_open(piece.data(), key, bytes(file), count, last, bytes(file) + at, size))
+                return std::string(count ? "changed" : "shut");
+            content.append(piece.begin(), piece.begin() + ptrdiff_t(size - LOCK_CHECK));
+            lock_sum_add(&sum, piece.data(), size - LOCK_CHECK);
+            at += size;
+            if (last) break;
+        }
+        if (!lock_head_same(bytes(file), &sum)) return std::string("changed");
+        return "[" + content + "]";
+    };
+    auto pattern = [](size_t size) {
+        std::string content(size, '\0');
+        for (size_t i = 0; i < size; ++i) content[i] = char(i * 7 + i / 251);
+        return content;
+    };
+    // The form's worked example (5.14), byte for byte, and an empty file's: what tests\klock-example.py makes without
+    // this code (7.5). They stay as they are for good: a later Kokodir must open what this one made.
+    const std::string pass = "correct horse battery staple";
+    const std::string example = "6b6c6f636b01000102030405060708090a0b0c0d0e0f3cefacd90595a211bb6d577c727b6052"
+                                "da5fb82e1e8286af9b82793f893ea9291b651d0e2546f7c887d1a5";
+    const std::string exampleEmpty = "6b6c6f636b01000102030405060708090a0b0c0d0e0f087800d6fed66f838defb0979ebd55eb"
+                                     "ce4781833582cf9d18c7709647b5b8c5";
+    std::vector<uint64_t> work(LOCK_WORK / 8);
+    uint8_t salt[LOCK_SALT], salt2[LOCK_SALT], key[LOCK_KEY], other[LOCK_KEY], key2[LOCK_KEY];
+    for (size_t i = 0; i < sizeof salt; ++i) salt[i] = uint8_t(i);
+    for (size_t i = 0; i < sizeof salt; ++i) salt2[i] = uint8_t(i + 1);
+    lock_key(key, work.data(), bytes(pass), pass.size(), salt);
+    lock_key(other, work.data(), bytes(pass), pass.size() - 1, salt);   // another password's
+    lock_key(key2, work.data(), bytes(pass), pass.size(), salt2);       // the same password's under another start value
+    const std::string sun = make("Sunflower88", key, salt), none = make("", key, salt);
+    CHECK(hex(sun) == example);
+    CHECK(hex(none) == exampleEmpty);
+    CHECK(open(sun, key) == "[Sunflower88]");
+    CHECK(open(none, key) == "[]");
+    // One whole piece, a piece and a byte, two whole pieces, three and a part: the sizes, and the bytes that script
+    // makes, by their BLAKE2b. Only the last piece is short, and it is empty only for an empty file.
+    const struct {
+        size_t size, locked;
+        const char* digest;
+    } sizes[] = {{65536, 65590, "c5b064929cddadf54bb3c05b1cc6ce735fc623757b10455cb305534feed53551"},
+                 {65537, 65607, "d567b29d483154f241f1eb03ead5b900df5ab2a5bada7f6e70a1e7522972fc8d"},
+                 {131072, 131142, "4c9d85a701fa4f5a480cfe6b094dbf4829190316f572651081b999cd610f614d"},
+                 {200000, 200102, "b1c59052ea87bcdbac48e7927a2dac2aca0741df42a16b2f7e33600176b02779"}};
+    for (const auto& s : sizes) {
+        const std::string content = pattern(s.size), file = make(content, key, salt);
+        CHECK(file.size() == s.locked);
+        CHECK(digest(file) == s.digest);
+        CHECK(open(file, key) == "[" + content + "]");
+    }
+    // The file's own number is BLAKE2b of all its bytes under the key's second half, 16 bytes, however the bytes come.
+    {
+        const std::string content = pattern(1000);
+        uint8_t number[16], head[LOCK_HEAD], head2[LOCK_HEAD];
+        crypto_blake2b_keyed(number, sizeof number, key + 32, 32, bytes(content), content.size());
+        lock_sum sum;
+        lock_sum_start(&sum, key);
+        lock_sum_add(&sum, bytes(content), content.size());
+        lock_head(head, salt, &sum);
+        lock_sum_start(&sum, key);
+        for (size_t at = 0; at < content.size(); at += 7) lock_sum_add(&sum, bytes(content) + at, std::min<size_t>(7, content.size() - at));
+        lock_head(head2, salt, &sum);
+        CHECK(!memcmp(head, "klock\1", 6) && !memcmp(head + LOCK_HEAD_SALT, salt, sizeof salt));
+        CHECK(!memcmp(head + 22, number, sizeof number));
+        CHECK(!memcmp(head, head2, sizeof head));
+        // Read a second time it must be the same: one byte other, one more or one less is another file.
+        auto same = [&](const std::string& again) {
+            lock_sum_start(&sum, key);
+            lock_sum_add(&sum, bytes(again), again.size());
+            return lock_head_same(head, &sum) != 0;
+        };
+        std::string changed = content;
+        changed[999] ^= 1;
+        CHECK(same(content));
+        CHECK(!same(changed) && !same(content + "x") && !same(content.substr(0, 999)) && !same(""));
+    }
+    // Two files under one key and one start value: each has a number of its own, so no piece of one is locked as a
+    // piece of the other is; the same bytes give the same file.
+    const std::string sun2 = make("Sunflower89", key, salt);
+    CHECK(sun2.size() == sun.size() && sun2.substr(0, 22) == sun.substr(0, 22));
+    CHECK(sun2.substr(22, 16) != sun.substr(22, 16) && sun2.substr(38) != sun.substr(38));
+    CHECK(make("Sunflower88", key, salt) == sun);
+    // ...and under another start value another key, and so another number.
+    const std::string sun3 = make("Sunflower88", key2, salt2);
+    CHECK(sun3.substr(22) != sun.substr(22) && open(sun3, key2) == "[Sunflower88]");
+    // Another password's key opens nothing; nor does the right key for another start value.
+    CHECK(open(sun, other) == "shut" && open(none, other) == "shut" && open(sun, key2) == "shut");
+    // Every single bit changed is refused: in the mark as no locked file, in the form's number as none or a newer
+    // one, anywhere else by a check value.
+    for (size_t bit = 0; bit < sun.size() * 8; ++bit) {
+        std::string changed = sun;
+        changed[bit / 8] = char(changed[bit / 8] ^ (1 << (bit % 8)));
+        const std::string got = open(changed, key);
+        const char* want = bit / 8 < 5 ? "none" : bit / 8 > 5 ? "shut" : bit % 8 == 0 ? "none" : "newer";
+        if (got != want) {
+            CHECK(!"a changed bit not refused as it should be");
+            printf("  bit %zu: %s, not %s\n", bit, got.c_str(), want);
+            break;
+        }
+    }
+    // Cut short anywhere, it is refused: every length of the small file, and the long one at each piece's end.
+    for (size_t size = 0; size < sun.size(); ++size) {
+        const std::string got = open(sun.substr(0, size), key);
+        const char* want = size < 6 ? "none" : size < LOCK_HEAD ? "changed" : "shut";
+        if (got != want) {
+            CHECK(!"a file cut short not refused as it should be");
+            printf("  %zu bytes: %s, not %s\n", size, got.c_str(), want);
+            break;
+        }
+    }
+    const std::string content = pattern(200000), four = make(content, key, salt);   // three whole pieces and a part
+    const size_t whole = LOCK_PIECE + LOCK_CHECK;
+    auto pieceOf = [&](size_t n) { return four.substr(LOCK_HEAD + n * whole, whole); };
+    CHECK(open(four.substr(0, LOCK_HEAD + whole), key) == "shut");   // the first piece is not the last
+    CHECK(open(four.substr(0, LOCK_HEAD + 2 * whole), key) == "changed");
+    CHECK(open(four.substr(0, LOCK_HEAD + 3 * whole), key) == "changed");
+    CHECK(open(four.substr(0, four.size() - 1), key) == "changed");
+    CHECK(open(four.substr(0, LOCK_HEAD + 3 * whole + LOCK_CHECK), key) == "changed");
+    // Bytes added: one, a whole piece again, a piece after a last one that is whole.
+    CHECK(open(four + "x", key) == "changed");
+    CHECK(open(four + pieceOf(3), key) == "changed");
+    const std::string two = make(pattern(131072), key, salt);
+    CHECK(open(two + "x", key) == "changed" && open(two + two.substr(LOCK_HEAD + whole), key) == "changed");
+    CHECK(open(sun + "x", key) == "shut" && open(none + "x", key) == "shut");
+    // Pieces moved, doubled or left out.
+    const std::string head = four.substr(0, LOCK_HEAD);
+    CHECK(open(head + pieceOf(0) + pieceOf(2) + pieceOf(1) + pieceOf(3), key) == "changed");
+    CHECK(open(head + pieceOf(1) + pieceOf(0) + pieceOf(2) + pieceOf(3), key) == "shut");
+    CHECK(open(head + pieceOf(0) + pieceOf(1) + pieceOf(1) + pieceOf(2) + pieceOf(3), key) == "changed");
+    CHECK(open(head + pieceOf(0) + pieceOf(1) + pieceOf(3), key) == "changed");
+    CHECK(open(head + pieceOf(0) + pieceOf(1) + pieceOf(2) + pieceOf(3), key) == "[" + content + "]");
+    // A piece of another file under the same key is none of this one's, nor is this file's under another head.
+    const std::string four2 = make(pattern(200001), key, salt);
+    CHECK(open(head + pieceOf(0) + four2.substr(LOCK_HEAD + whole, whole) + pieceOf(2) + pieceOf(3), key) == "changed");
+    CHECK(open(four2.substr(0, LOCK_HEAD) + four.substr(LOCK_HEAD), key) == "shut");
+    // A file whose pieces all open, under a head with the number of other bytes: no file of this form. One made to
+    // open under several keys would be such a file under all of them but one. From the same script.
+    {
+        const std::string hexOdd = "6b6c6f636b01000102030405060708090a0b0c0d0e0f31904d74491ae351aa01f0d9f51f0bbc"
+                                   "adfeb58bd2ceb13db5bd7b50126fb7f2fe1e44eee076fd2496e29f";
+        std::string odd;
+        for (size_t i = 0; i < hexOdd.size(); i += 2) odd += char(std::stoi(hexOdd.substr(i, 2), nullptr, 16));
+        uint8_t plain[11];
+        CHECK(lock_piece_open(plain, key, bytes(odd), 0, 1, bytes(odd) + LOCK_HEAD, 11 + LOCK_CHECK));
+        CHECK(!memcmp(plain, "Sunflower88", 11) && open(odd, key) == "changed");
+    }
+    // What the form has no piece for is neither made nor opened: one that is not full and not the last, an empty one
+    // after others, one longer than a piece, a count that does not fit its 7 bytes.
+    {
+        std::vector<uint8_t> locked(LOCK_PIECE + LOCK_CHECK + 1), again(LOCK_PIECE + 1), plain(LOCK_PIECE + 1);
+        const uint8_t* h = bytes(head);
+        CHECK(lock_piece(locked.data(), again.data(), key, h, 0, 1, plain.data(), 0));
+        CHECK(lock_piece_open(plain.data(), key, h, 0, 1, locked.data(), LOCK_CHECK));
+        CHECK(!lock_piece_open(plain.data(), key, h, 1, 1, locked.data(), LOCK_CHECK));
+        CHECK(!lock_piece_open(plain.data(), key, h, 0, 0, locked.data(), LOCK_CHECK));
+        CHECK(!lock_piece_open(plain.data(), key, h, 0, 1, locked.data(), LOCK_CHECK - 1));
+        CHECK(!lock_piece(locked.data(), again.data(), key, h, 1, 1, plain.data(), 0));
+        CHECK(!lock_piece(locked.data(), again.data(), key, h, 0, 0, plain.data(), 100));
+        CHECK(lock_piece(locked.data(), again.data(), key, h, 0, 1, plain.data(), 100));
+        CHECK(lock_piece(locked.data(), again.data(), key, h, 5, 0, plain.data(), LOCK_PIECE));
+        CHECK(lock_piece(locked.data(), again.data(), key, h, (1ull << 56) - 1, 1, plain.data(), LOCK_PIECE));
+        CHECK(!lock_piece(locked.data(), again.data(), key, h, 1ull << 56, 1, plain.data(), LOCK_PIECE));
+        CHECK(!lock_piece(locked.data(), again.data(), key, h, 0, 1, plain.data(), LOCK_PIECE + 1));
+    }
+    // What a file's first bytes are: a head of this form only with the mark, in small letters, and the number 1.
+    CHECK(lock_head_form(bytes("klock\1"), 6) == 1 && lock_head_form(bytes("klock\2"), 6) == 2);
+    CHECK(lock_head_form(bytes("klock\xFF"), 6) == 2 && lock_head_form(bytes(std::string("klock\0", 6)), 6) == 0);
+    CHECK(lock_head_form(bytes("Klock\1"), 6) == 0 && lock_head_form(bytes("klock\1"), 5) == 0);
+    CHECK(lock_head_form(bytes("lock:A"), 6) == 0 && lock_head_form(bytes(""), 0) == 0);
+}
+
 int main(int argc, char** argv) {
     // The crash-log test below: a library error that would throw, which ends the program as an exception nothing
     // catches did (it is built without exceptions): std::map::at with a key that isn't there.
@@ -1552,6 +1776,7 @@ int main(int argc, char** argv) {
 
     testLock();
     testBase64();
+    testLockFile();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
