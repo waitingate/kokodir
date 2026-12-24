@@ -1512,7 +1512,7 @@ bool App::onKey(const Key& key) {
     if (focus == notes_ && k == VK_ESCAPE) { focusList(); return true; }
     if (focus == notes_ && ctrl && k == VK_RETURN) { openNoteLine(); return true; }
     if (k == VK_BACK && (focus == list || focus == tree_.hwnd())) {
-        if (goUp() && !std::exchange(hintedUp_, true)) lateHint_ = L"Up (Alt+Left goes back)";
+        if (goUp() && !hintedUp_) pending_.hint = L"Up (Alt+Left goes back)";
         return true;
     }
     if (focus == list) {
@@ -1681,8 +1681,6 @@ void App::onLoaded(Listing&& listing, UINT generation) {
         queueRefresh(list_.dir(), false, queued_.view.asks() ? ViewState{} : std::move(p.view));
         return;
     }
-    // A move's hint (5.4), said once it lands; an error takes its place. A move still out keeps its own.
-    const wchar_t* hint = moving ? nullptr : std::exchange(lateHint_, nullptr);
     Tab& t = tab();
 
     // A chosen Home that can't be read as the window starts (a network drive off, the folder gone): the user folder in
@@ -1807,7 +1805,10 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     // user typed since (5.3), unless it landed elsewhere: a tab made on a file shows the file's folder (5.10).
     if (moved) {
         showLocation(samePath(old, t.path));
-        setMessage(hint ? hint : L"");   // a navigation clears the message, or says its hint
+        // A navigation clears the message, or says its own hint, the once (5.4): one that failed or that another
+        // move took over from has said nothing yet.
+        setMessage(p.hint ? p.hint : L"");
+        hintedUp_ = hintedUp_ || p.hint;
     } else if (!samePath(old, t.path)) {
         showLocation();
     }

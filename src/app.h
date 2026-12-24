@@ -422,7 +422,6 @@ private:
     } made_;
     std::wstring said_;             // what setMessage last said
     std::wstring loadMessage_;      // a load's own message, said instead while set (showLoadMessage)
-    const wchar_t* lateHint_ = nullptr;   // a hint for when the folder being loaded lands (a navigation clears messages)
     bool firstFolder_ = true;   // no folder shown yet: the first says "F1 shows the keys" (5.10)
 
     std::vector<Tab> tabs_;
@@ -437,6 +436,7 @@ private:
         int tabId = 0;
         Origin origin;
         std::wstring filter;        // the filter box before this load cleared it: a failed one puts it back
+        const wchar_t* hint = nullptr;   // said in the status bar once this load lands (a navigation clears messages)
     } pending_;
     // A tab switch a move took over: its read goes on, and the tab shows what it finds as soon as it is back, as the
     // switch would have (4.2). Until then it counts as loading.

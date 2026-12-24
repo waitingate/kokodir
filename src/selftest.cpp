@@ -2392,6 +2392,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             renameTo(L"made");
         },
         [=, this] { return idle() && isDirectory(path(L"made")) && !exists(path(L"New folder")) && list_.focusedName() == L"made"; });
+    // The hint is the Backspace's own: a move that takes over from it while its folder is still read gets none, and
+    // the next Backspace that does go up says it.
+    add(L"(sub again)", [=, this] { open(path(L"sub"), Nav::New); }, [=, this] { return at(path(L"sub")); });
+    add(L"a first Backspace that another move takes over from leaves its hint to no other move: the folder that move "
+        L"opens shows none (5.4)",
+        [=, this] {
+            hintedUp_ = false;   // as in a run where no Backspace has gone up yet
+            SetFocus(list_.hwnd());
+            selfTestKey(VK_BACK);
+            open(path(L"made"), Nav::New);   // before the test folder's read is back
+        },
+        [=, this] {
+            selfTest_->note = L"status: " + statusMessage();
+            return at(path(L"made")) && idle() && statusMessage().empty();
+        });
+    add(L"...and the next Backspace that goes up says it", [=, this] { selfTestKey(VK_BACK); },
+        [=, this] {
+            selfTest_->note = L"status: " + statusMessage();
+            return at(dir) && list_.focusedName() == L"made" && statusMessage() == L"Up (Alt+Left goes back)";
+        });
     auto removeNewFolders = [&](const wchar_t* name) {   // a step that cancels the rename, and removes the new folders
         add(name,
             [=, this] {
@@ -7066,7 +7086,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"a hint of the move waits for it when the switch's read fails first (5.4)",
         [=, this] {
             overtake(L"sub");
-            lateHint_ = L"the move's own hint";
+            pending_.hint = L"the move's own hint";
             readBack(ERROR_BAD_NETPATH);   // the move is still out
         },
         [=, this] { return at(path(L"sub")) && active_ == 1 && statusHas(L"the move's own hint"); });

@@ -607,7 +607,8 @@ buttons and the filter box has a tooltip with its name and key, if it has one
 - Said once per run in the status bar, because Explorer users don't expect
   them: on the first typing that moves to the filter, "Typing filters the list;
   Esc shows all again"; on the first Backspace that goes up, "Up (Alt+Left goes
-  back)".
+  back)", said as the folder above is shown: a Backspace that another move
+  took over from, or whose folder can't be read, leaves it to the next.
 - Rename in place with F2 or the menu: the focused item if selected, otherwise
   the first selected one, never one that is only focused (Ctrl+Down). The name
   is selected without its extension. Drives and This PC can't be renamed here;
@@ -1677,7 +1678,9 @@ expected result:
    by itself. Ctrl+Shift+C copies the selected items' paths, quoted, one per
    line; with nothing selected, the folder's path.
 6. Backspace goes up and selects `sub`, and says so the first time; Alt+Left
-   goes back, Alt+Right forward. Home is the user folder until another is
+   goes back, Alt+Right forward. A first Backspace that another move takes
+   over from says nothing in that move's folder, and the next one says it. Home
+   is the user folder until another is
    chosen; "Make this folder Home" on `sub` makes it Home and says so, also from
    a menu opened on `sub` and chosen after moving elsewhere; the Home button and
    Alt+Home open it; "Reset Home to user folder" undoes it. A Home that can't be
