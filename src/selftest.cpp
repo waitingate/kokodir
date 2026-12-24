@@ -7587,19 +7587,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     // A program found that Windows doesn't start (a file it can't run, a no to its question) is told with Windows'
     // reason, not as one that can't be found (5.3).
-    auto badStart = std::make_shared<std::wstring>();
+    auto badStart = std::make_shared<std::wstring>(), badReason = std::make_shared<std::wstring>();
     add(L"a program found that Windows can't start is told with Windows' reason, not as not found (5.3)",
         [=, this] {
             writeFile(path(L"kokodir-bad.exe"), "not a program");
             Started s;
             Ran ran = runCommand(wnd_, path(L"kokodir-bad.exe"), dir, &s);
-            *badStart = ran == Ran::failed && !s.program.empty() ? L"" : L"not told as failed";
+            bool reason = !s.program.empty() && s.program != path(L"kokodir-bad.exe");   // not the file again
+            *badStart = ran != Ran::failed ? L"not told as failed" : reason ? L"" : L"no reason given";
             if (s.process) CloseHandle(s.process);
             DeleteFileW(path(L"kokodir-bad.exe").c_str());
+            // The worker's reply for the line, as typed: what the status bar makes of it.
+            setMessage(L"");
+            *badReason = s.program;
+            post(wnd_, WM_APP_COMMAND, 0,
+                 std::make_unique<CommandDone>(CommandDone{++commands_, ran, L"kokodir-bad", s.program}));
         },
         [=, this] {
-            selfTest_->note = *badStart;
-            return badStart->empty() && idle() && !listed(L"kokodir-bad.exe");
+            selfTest_->note = *badStart + L" " + message();
+            return badStart->empty() && idle() && !listed(L"kokodir-bad.exe") &&
+                   message() == L"Couldn't start \"kokodir-bad\": " + *badReason;
         });
     add(L"a path through a symbolic link counts as on the network, through a junction and in the link's own folder as "
         L"on this PC (4.1)",
