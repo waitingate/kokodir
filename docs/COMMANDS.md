@@ -131,6 +131,42 @@ What to know before you rely on it:
 - An older Kokodir doesn't know locked texts. It won't run such a line; it
   says the text "is not a date".
 
+## Words Kokodir does itself
+
+A few lines start with a colon and need no program at all. Kokodir does them
+itself, on the files you select:
+
+| Line | What it does |
+|---|---|
+| `:base64` | writes each selected file as base64 text next to it: `photo.jpg` gives `photo.jpg.b64` |
+| `:unbase64` | turns each selected `.b64` file back: `photo.jpg.b64` gives `photo.jpg` |
+| `:stop` | stops the one that's running |
+
+Write the word on a line of its own in the notes and press Ctrl+Enter, or
+type it in the address bar and press Enter. The status bar shows how far it
+is, and at the end what it did.
+
+A word never changes or deletes the file you gave it, and it never writes
+over a file. If `photo.jpg.b64` is already there, that file is skipped and
+the status bar says so. While a file is being made it's called
+`photo.jpg.b64.part`, and it gets its real name only once it's complete. So
+a file with the real name is always whole. If the power goes out and a
+`.part` is left behind, delete it and run the word again.
+
+The new file gets the date of the one it came from. A file you downloaded
+keeps Windows' download mark both ways, so Windows still warns you before a
+downloaded program runs.
+
+A `.b64` file is plain base64 in lines of 76 letters, the way the `base64`
+command on Linux writes it. Other tools read it too: `base64 -d` on Linux or
+a Mac, `certutil -decode` on Windows. And `:unbase64` reads what `base64`
+writes. What `certutil -encode` writes has a line before and after the
+base64 that isn't part of it: delete those two lines first.
+
+A word takes nothing after it: `:base64 photo.jpg` isn't one, and Kokodir
+says so. Folders are skipped. From the notes Kokodir asks first, as for any
+line there, and it always asks before a word works on more than 15 files.
+
 ## Where to put your tools
 
 Make a folder called `kokodir-tools` next to `kokodir.exe` and put your programs

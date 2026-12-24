@@ -2562,6 +2562,17 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   (`tests\lock-example.py`: Argon2id, ChaCha20 and Poly1305 by OpenSSL,
   BLAKE2b by Python). 2026-12-23, OpenSSL 4.1.0 and Python 3.12: the same
   letters.
+- The words' base64 (5.14) against other programs: files of 0, 1, 57, 58,
+  65,493, 65,494, 100,001 and 3,000,000 bytes turned into `.b64` by
+  kokodir.exe, started without the focus and given the word through its
+  address bar. Each is read back to the same SHA-256 by `certutil -decode`,
+  GNU `base64 -d` and Python, and is byte for byte what GNU `base64` writes
+  for that file. The other way, `:unbase64` gives the bytes back from GNU
+  base64's one line without a line end and from lines ended by CR LF, and
+  refuses what `certutil -encode` writes, whose first and last lines are no
+  base64. 2026-12-25, Windows 11 build 26300, GNU base64 9.0, Python 3.12:
+  all the same, but that certutil reads no empty file. With these words the
+  exe went from 479,232 to 488,960 bytes.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.
@@ -2574,6 +2585,15 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   at once (90 ms here, with no antivirus hooking them); picked items' Move or
   Copy on the window thread (its check would need Windows' box). Breaks that
   would open a menu or box on the desktop are in 7.6.
+  2026-12-25, the words of 5.14: 17 rules of the letters by the unit tests,
+  43 of the files by scenarios 46 and 80, and 3 of the close by the
+  command-line checks, each caught. Not at first: a letter after the
+  filled-up four (its line could never run, and went) and a typed word left
+  selected in the address bar (now checked as in 5.3). Found by reading, and
+  then given checks that failed: how often a run says how far it is, that
+  this wiped what a held close had just said, that a close the notes held
+  stopped the run, and a CR without its LF. One has no check, as no Windows
+  disk lets a file grow while it is read: a short piece is the last one read.
 - Daily use and hostile cases (7.2, 70 to 76): each step seen failing when what
   it guards is broken (2026-12-05: 25 of 26 by their own step). Real writes come
   as a few notices a second, so the simulated burst (10) is what catches a read
@@ -2669,6 +2689,14 @@ Write down what goes wrong, with the step:
     question showing `***`. Ten minutes later the master password is asked for
     again. On a second PC with the same notes file the same master password
     opens it.
+21. Words (5.14): with a photo selected, `:base64` typed in the address bar
+    makes `photo.jpg.b64` beside it, and `:unbase64` on that file, moved to
+    another folder, gives a photo that opens. On a file of a few GB the status
+    bar counts up, the window answers the whole time, and `:stop` leaves no
+    `.part`. A program downloaded with a browser, turned into letters and
+    back, still brings Windows' warning when it is started. On a USB stick
+    formatted FAT32 or exFAT, where no file has a download mark, and on a
+    share, both words work.
 
 ## 8. Build order
 
