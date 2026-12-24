@@ -2297,6 +2297,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"Alt+Left goes back", [=, this] { selfTestKey(VK_LEFT, false, false, true); }, [=, this] { return at(path(L"sub")); });
     add(L"Alt+Right goes forward", [=, this] { selfTestKey(VK_RIGHT, false, false, true); }, [=, this] { return at(dir); });
+    // A mouse's Back and Forward buttons, as Windows passes them on to the window (5.9).
+    auto mouseButton = [this](int command) { SendMessageW(wnd_, WM_APPCOMMAND, 0, MAKELPARAM(0, command)); };
+    add(L"a mouse's Back button goes back (5.9)", [=] { mouseButton(APPCOMMAND_BROWSER_BACKWARD); },
+        [=, this] { return at(path(L"sub")); });
+    add(L"...and its Forward button forward", [=] { mouseButton(APPCOMMAND_BROWSER_FORWARD); },
+        [=, this] { return at(dir); });
     // Home (5.1): the user folder while no other is chosen. The Home button's menu (picked as it would pick, the
     // self-test opens no menu) makes this tab's folder Home, which the button and Alt+Home then open, and the user
     // folder again. A chosen Home that can't be read as the window starts gives way to the user folder, and the status

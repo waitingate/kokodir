@@ -1682,7 +1682,8 @@ expected result:
    by itself. Ctrl+Shift+C copies the selected items' paths, quoted, one per
    line; with nothing selected, the folder's path.
 6. Backspace goes up and selects `sub`, and says so the first time; Alt+Left
-   goes back, Alt+Right forward. A first Backspace that another move takes
+   goes back, Alt+Right forward, and so do a mouse's Back and Forward buttons.
+   A first Backspace that another move takes
    over from says nothing in that move's folder, and the next one says it. Home
    is the user folder until another is
    chosen; "Make this folder Home" on `sub` makes it Home and says so, also from
