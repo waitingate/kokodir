@@ -86,7 +86,8 @@ the behavior, section 7 the tests, and section 6 what not to build.
   two menu items, three boxes, the master password held for a while),
   `commands.cpp` (typed lines and notes lines that run), `settings.cpp`
   (`kokodir.ini` and Home), `picked.cpp`, `words.cpp` (the lines Kokodir does
-  itself, SPEC 5.14). Shared bits are in `parts.h`.
+  itself, SPEC 5.14; it uses `locked.cpp`'s boxes, key and start value, so it
+  comes after it). Shared bits are in `parts.h`.
   `window.cpp` includes all eight and is what gets compiled: compiled
   separately, each got its own inlining budget and the exe grew by 54 KB.
 - The lock (SPEC 5.12), plain C99 for any system: `lock.h` and `lock.c` turn
@@ -153,12 +154,17 @@ Threads:
 - At start, the first tab's folder is read while the controls are still being
   made (`readAhead_`); the first `open()` takes that read over.
 - A word (`words.cpp`) works on one worker for all its files, one run at a
-  time (`words_`). The worker gets the items as values and shares one thing
-  with the window, `g_stopWord`, which `:stop` and the window's end
-  (`WM_DESTROY`) set and the worker reads before each file and each piece. It posts `WM_APP_WORD`: with
-  `kFromWorker` how far the file at hand is (20 times a second at most, or
-  thousands of small files would fill the window's queue), with an object the
-  run's end.
+  time (`words_`). The run is one object (`WordRun`: the items, the
+  password's copy, what came of it) that the window hands to the worker and
+  gets back at the end, so only one of them has it at a time. The worker
+  never waits for a box: files that the master password held did not open
+  come back in the run, and the window asks once and hands it out again
+  (not over a rename box or another box: `onWord`).
+  The worker shares one thing with the window, `g_stopWord`, which `:stop`
+  and the window's end (`WM_DESTROY`) set and the worker reads before each
+  file and each piece. It posts `WM_APP_WORD`: with `kFromWorker` how far
+  the file at hand is (20 times a second at most, or thousands of small
+  files would fill the window's queue), with the run its end.
   It writes `name.part` (made only where none is), flushes, copies the
   download mark, sets the date last, and renames without replacing; whatever
   goes wrong after the `.part` was made removes it.

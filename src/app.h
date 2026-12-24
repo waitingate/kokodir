@@ -297,6 +297,7 @@ private:
     // asked for. None, and the status bar says why; `cancelled` is what it says after Cancel.
     std::optional<std::wstring> unlock(std::wstring_view code, const wchar_t* cancelled);
     void lockUsed();     // the master password held was used: it is wiped 10 minutes from now, if it is not kept
+    bool lockMaster();   // the master password to lock with is held, asked for if it was not
     void forgetLock();   // ...which the timer does, and the window as it goes
 
     // Self-test (selftest.cpp)
@@ -338,14 +339,17 @@ private:
     void pickedMenu(POINT screenPt);   // a click on that: what can be done with them
     void pickedChoice(UINT id, const std::wstring& dir);   // what that menu chose, into the folder shown as it opened
     // Words (5.14, words.cpp).
+    struct WordRun;
     bool word(const std::wstring& text, bool notes);   // a typed line that is one, or starts as one: done with here
+    bool wordAsks(WordRun* run);                       // the password typed for a run's files
+    void wordStart(std::unique_ptr<WordRun> run);      // a run goes to its worker
     void onWord(WPARAM wp, LPARAM lp);                 // its run's progress, and its end
     bool wordHoldsClose();                             // a close during a run: held once
     void stopWord();                                   // the window goes: the run stops
     std::wstring wordAtWork() const;
     std::vector<std::wstring> words_;   // the items of the run that is on, in its order; none while none is
     size_t wordAt_ = 0;                 // ...which of them it is at
-    bool wordDecodes_ = false;          // ...and it is :unbase64's
+    int word_ = 0;                      // ...and which word's it is
     bool wordTold_ = false;             // a close was held once for it: the next one goes on
     std::wstring wordSaid_;             // what it last said of how far it is: another text in the status bar is not its
     ULONGLONG wordWaits_ = 0;           // ...and stays until then (5.14)

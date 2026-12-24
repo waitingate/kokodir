@@ -49,7 +49,7 @@ STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMEN
 CAPTION "Master password"
 FONT 9, "Segoe UI"
 BEGIN
-    LTEXT "&Master password:", -1, 8, 10, 62, 9
+    LTEXT "&Master password:", BOX_NAME, 8, 10, 62, 9
     EDITTEXT BOX_PASS, 72, 8, 156, 13, ES_PASSWORD | ES_AUTOHSCROLL
     LTEXT "&Again:", -1, 8, 28, 62, 9
     EDITTEXT BOX_AGAIN, 72, 26, 156, 13, ES_PASSWORD | ES_AUTOHSCROLL
@@ -64,7 +64,7 @@ STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMEN
 CAPTION "Master password"
 FONT 9, "Segoe UI"
 BEGIN
-    LTEXT "&Master password:", -1, 8, 10, 62, 9
+    LTEXT "&Master password:", BOX_NAME, 8, 10, 62, 9
     EDITTEXT BOX_PASS, 72, 8, 156, 13, ES_PASSWORD | ES_AUTOHSCROLL
     AUTOCHECKBOX "&Keep it until Kokodir closes (else 10 minutes)", BOX_KEEP, 8, 28, 220, 10
     LTEXT "", BOX_SAYS, 8, 47, 112, 9

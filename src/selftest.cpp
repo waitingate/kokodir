@@ -10260,7 +10260,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (hands->meanwhile) hands->meanwhile();
         } else {
             hands->saw += GetDlgItem(box, BOX_AGAIN) ? L"[new" : L"[open";
-            hands->saw += IsDlgButtonChecked(box, BOX_KEEP) == BST_CHECKED ? L" kept]" : L"]";
+            // A word's box (5.14) has another title and name for its field, and no check box to see: what a
+            // message from anywhere sets in the hidden one must change nothing.
+            if (GetWindowLongW(GetDlgItem(box, BOX_KEEP), GWL_STYLE) & WS_VISIBLE)
+                hands->saw += IsDlgButtonChecked(box, BOX_KEEP) == BST_CHECKED ? L" kept]" : L"]";
+            else
+                hands->saw += L": " + windowText(box) + L", " + windowText(GetDlgItem(box, BOX_NAME)) + L", no check box]";
             CheckDlgButton(box, BOX_KEEP, hands->keep ? BST_CHECKED : BST_UNCHECKED);
             for (size_t i = 0; i < hands->tries.size(); ++i) {
                 const std::wstring& typed = hands->tries[i];
@@ -10693,7 +10698,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     badLines += "AA*A\n";
     const FILETIME wordsDate{0x1E1C4500, 0x01D5DA47};   // 2020-02-03 04:05:06
     const std::string zoneMark = "[ZoneTransfer]\r\nZoneId=3\r\n";
-    const std::wstring notWord = L"Not a word: Kokodir has :base64, :unbase64 and :stop";
+    const std::wstring notWord =
+        L"Not a word: Kokodir has :lock, :lockwith, :unlock, :check, :base64, :unbase64 and :stop";
     const std::wstring bigPart = inWords(L"big.bin.b64.part");
     std::vector<std::wstring> manyNames;
     for (int i = 1; i <= 16; ++i) manyNames.push_back(std::wstring(i < 10 ? L"n0" : L"n") + std::to_wstring(i) + L".txt");
@@ -11139,6 +11145,447 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *wordSaid + L" / " + message();
             return *wordSaid == why && message() == why && typedStays(L":unbase64") &&
                    !exists(L"\\\\?\\" + inWords(L"tail..b64")) && !exists(L"\\\\?\\" + inWords(L"ends.")) &&
+                   partsLeft() == onePart;
+        });
+    // The words that lock (5.14), in the same folder. Their boxes are the lock's (5.12), filled in by the test's
+    // hands. The form's worked example and an empty file's, as tests\klock-example.py makes them: files that stay as
+    // they are for good, and must open.
+    auto unhex = [](const std::string& hex) {
+        std::string bytes;
+        for (size_t i = 0; i + 1 < hex.size(); i += 2) bytes += char(std::stoi(hex.substr(i, 2), nullptr, 16));
+        return bytes;
+    };
+    const std::string klockSun = unhex("6b6c6f636b01000102030405060708090a0b0c0d0e0f3cefacd90595a211bb6d577c727b6052"
+                                       "da5fb82e1e8286af9b82793f893ea9291b651d0e2546f7c887d1a5");
+    const std::string klockEmpty = unhex("6b6c6f636b01000102030405060708090a0b0c0d0e0f087800d6fed66f838defb0979ebd55eb"
+                                         "ce4781833582cf9d18c7709647b5b8c5");
+    // Its pieces open with the password, but its own number is that of other bytes ("Sunflower89"): as a file made
+    // to open under more than one password would be. The same script made it.
+    const std::string klockOdd = unhex("6b6c6f636b01000102030405060708090a0b0c0d0e0f31904d74491ae351aa01f0d9f51f0bbc"
+                                       "adfeb58bd2ceb13db5bd7b50126fb7f2fe1e44eee076fd2496e29f");
+    const std::string klockHead("klock\1", 6);
+    const std::wstring filesPass = L"another password";   // :lockwith's, 16 characters
+    const std::wstring filesBox = L": Password for these files, &Password:, no check box]";
+    const std::wstring shut = L" not opened by this password";
+    const size_t klockPiece = 65536 + 16;
+    auto wordQueue = std::make_shared<std::vector<std::wstring>>();   // files to run a word on, one run each
+    auto wordView = std::make_shared<char*>(nullptr);
+    auto wordRows = std::make_shared<int>(0);   // the list's rows before a run that must make nothing
+    auto dated = [=](const std::wstring& name) { return sameOnDisk(inWords(name), fileText(inWords(name)), wordsDate); };
+    auto handsFor = [=](std::vector<std::wstring> tries, bool cancel = false) {
+        hands->saw.clear();
+        hands->tries = std::move(tries);
+        hands->keep = hands->cancelPass = false;
+        hands->cancel = cancel;
+    };
+    add(L"(files to lock, and locked files as another program makes them)",
+        [=, this] {
+            writeDated(inWords(L"sun.txt"), "Sunflower88", wordsDate);
+            writeFile(inWords(L"sun2.txt"), "Sunflower88");
+            writeFile(inWords(L"whole.bin"), longBytes.substr(0, 65536));
+            writeFile(inWords(L"sample.klock"), klockSun);
+            writeFile(inWords(L"sample0.KLOCK"), klockEmpty);
+            writeFile(inWords(L"none.klock"), "not a locked file");
+            writeFile(inWords(L"newer.klock"), std::string("klock\2", 6) + std::string(60, 'x'));
+            writeFile(L"\\\\?\\" + inWords(L"ends..klock"), klockSun);
+            forgetLock();
+            boxes_ = handBoxes;
+        },
+        [=, this] { return idle() && listed(L"sample.klock") && listed(L"whole.bin") && listed(L"newer.klock"); }, 20000);
+    add(L":lock with no master password held asks for one as Lock a text does, typed twice, and holds it; the file's "
+        L"name.klock is made beside it with its date, and the file is as it was (5.14)",
+        [=, this] {
+            handsFor({L"short", master + L"|" + master + L"x", master});
+            *beepsBefore = beeps_;
+            typeWord({L"sun.txt"}, L":lock");
+        },
+        [=, this] {
+            const std::string made = fileText(inWords(L"sun.txt.klock"));
+            selfTest_->note = message() + L" / " + hands->saw + L" / " + std::to_wstring(made.size());
+            return message() == L"Locked sun.txt with the master password" && beeps_ == *beepsBefore &&
+                   hands->saw == L"[new][At least 8 characters][The two differ]" && lockPass_ == master &&
+                   made.size() == 65 && made.starts_with(klockHead) && dated(L"sun.txt.klock") &&
+                   sameOnDisk(inWords(L"sun.txt"), "Sunflower88", wordsDate) && selectedExactly({L"sun.txt"}) &&
+                   listed(L"sun.txt.klock") && wordGone() && partsLeft() == onePart;
+        }, 20000);
+    add(L":check opens every piece of a locked file with the master password held, asks nothing and makes nothing "
+        L"(5.14)",
+        [=, this] {
+            handsFor({master});
+            *wordRows = list_.count();
+            typeWord({L"sun.txt.klock"}, L":check");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Checked sun.txt.klock" && hands->saw.empty() && idle() && list_.count() == *wordRows &&
+                   selectedExactly({L"sun.txt.klock"}) && partsLeft() == onePart;
+        }, 20000);
+    add(L":unlock leaves a locked file whose own name is taken, and the file of that name (5.14)",
+        [=, this] { typeWord({L"sun.txt.klock"}, L":unlock"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"sun.txt is already here" && sameOnDisk(inWords(L"sun.txt"), "Sunflower88", wordsDate) &&
+                   hands->saw.empty() && partsLeft() == onePart;
+        }, 20000);
+    add(L":lock with the master password held asks nothing; several files go one after another, a folder and a name "
+        L"that is taken skipped; a locked file is 38 bytes longer and 16 for each piece of 65,536, an empty file's 54; "
+        L"the same bytes locked twice get start values of their own (5.14)",
+        [=, this] {
+            typeWord({L"dir1", L"sun.txt", L"sun2.txt", L"empty.txt", L"long.bin", L"whole.bin", L"locked.bin"}, L":lock");
+        },
+        [=, this] {
+            std::wstring why = firstListed({L"dir1", L"sun.txt"}) == L"dir1" ? L"dir1 is a folder"
+                                                                           : L"sun.txt.klock is already here";
+            selfTest_->note = message() + L" / " + hands->saw;
+            if (message() != L"Locked 5 files with the master password; 2 skipped, the first: " + why) return false;
+            auto size = [=](const wchar_t* name) { return fileText(inWords(name)).size(); };
+            const std::string sun = fileText(inWords(L"sun.txt.klock")), sun2 = fileText(inWords(L"sun2.txt.klock"));
+            return hands->saw.empty() && size(L"empty.txt.klock") == 54 && size(L"long.bin.klock") == 100070 &&
+                   size(L"whole.bin.klock") == 65590 && size(L"locked.bin.klock") == 200102 && sun2.size() == 65 &&
+                   sun2.starts_with(klockHead) && sun2.substr(6, 16) != sun.substr(6, 16) && !exists(inWords(L"dir1.klock")) &&
+                   fileText(inWords(L"long.bin")) == longBytes && partsLeft() == onePart;
+        }, 20000);
+    add(L"(the locked files under other names, their files' names being taken)",
+        [=, this] {
+            const wchar_t* names[][2] = {{L"sun.txt.klock", L"back1.txt.KLOCK"},  {L"empty.txt.klock", L"back2.txt.klock"},
+                                         {L"long.bin.klock", L"back3.bin.klock"}, {L"whole.bin.klock", L"back4.bin.klock"},
+                                         {L"locked.bin.klock", L"back5.bin.klock"}};
+            for (const auto& name : names) CopyFileW(inWords(name[0]).c_str(), inWords(name[1]).c_str(), TRUE);
+        },
+        [=, this] { return idle() && listed(L"back1.txt.KLOCK") && listed(L"back5.bin.klock"); }, 20000);
+    add(L":unlock gives each file back under the name without .klock, whatever the letter case of that ending, with "
+        L"the locked file's date: of no bytes, of less than a piece, of one whole piece, of several; and the form's "
+        L"worked example and its empty file, made by another program (5.14)",
+        [=, this] {
+            typeWord({L"back1.txt.KLOCK", L"back2.txt.klock", L"back3.bin.klock", L"back4.bin.klock", L"back5.bin.klock",
+                      L"sample.klock", L"sample0.KLOCK"},
+                     L":unlock");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Unlocked 7 files" && hands->saw.empty() &&
+                   sameOnDisk(inWords(L"back1.txt"), "Sunflower88", wordsDate) && exists(inWords(L"back2.txt")) &&
+                   fileText(inWords(L"back2.txt")).empty() && fileText(inWords(L"back3.bin")) == longBytes &&
+                   fileText(inWords(L"back4.bin")) == longBytes.substr(0, 65536) &&
+                   fileText(inWords(L"back5.bin")) == std::string(200000, 'k') &&
+                   fileText(inWords(L"sample")) == "Sunflower88" && exists(inWords(L"sample0")) &&
+                   fileText(inWords(L"sample0")).empty() && fileText(inWords(L"sample.klock")) == klockSun &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L":lockwith asks for another password, twice, 14 characters or more, in a box of another title without the "
+        L"check box, whose hidden one changes nothing, and does not hold it; the file's download mark goes to the "
+        L"locked file (5.14)",
+        [=, this] {
+            handsFor({L"thirteen char", filesPass + L"|" + filesPass + L"x", filesPass});
+            hands->keep = true;
+            typeWord({L"marked.txt"}, L":lockwith");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Locked marked.txt" &&
+                   hands->saw == L"[new" + filesBox + L"[At least 14 characters][The two differ]" && lockPass_ == master &&
+                   !lockKeep_ && fileText(inWords(L"marked.txt.klock")).size() == 71 && dated(L"marked.txt.klock") &&
+                   fileText(inWords(L"marked.txt.klock:Zone.Identifier")) == zoneMark && partsLeft() == onePart;
+        }, 20000);
+    add(L"...Cancel at its box locks nothing, and the word stays in the address bar as one that goes no further "
+        L"does (5.14)",
+        [=, this] {
+            handsFor({filesPass}, true);
+            typeWord({L"a.bin"}, L":lockwith");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw + L" / " + windowText(address_);
+            return message() == L"Not locked" && hands->saw == L"[new" + filesBox && words_.empty() &&
+                   typedStays(L":lockwith") &&
+                   !exists(inWords(L"a.bin.klock")) && lockPass_ == master && partsLeft() == onePart;
+        });
+    add(L"(a file locked with the master password and one locked with another, under other names)",
+        [=, this] {
+            CopyFileW(inWords(L"sun.txt.klock").c_str(), inWords(L"two1.txt.klock").c_str(), TRUE);
+            CopyFileW(inWords(L"marked.txt.klock").c_str(), inWords(L"two2.txt.klock").c_str(), TRUE);
+        },
+        [=, this] { return idle() && listed(L"two1.txt.klock") && listed(L"two2.txt.klock"); }, 20000);
+    add(L":unlock tries the master password held on every file, then asks once for the files it did not open, in the "
+        L"box without the check box; one that a wrong password does not open either is left alone and counted (5.14)",
+        [=, this] {
+            handsFor({L"not the password"});
+            typeWord({L"two1.txt.klock", L"two2.txt.klock"}, L":unlock");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Unlocked 1 file, 1" + shut && hands->saw == L"[open" + filesBox &&
+                   sameOnDisk(inWords(L"two1.txt"), "Sunflower88", wordsDate) && !exists(inWords(L"two2.txt")) &&
+                   lockPass_ == master && selectedExactly({L"two1.txt.klock", L"two2.txt.klock"}) &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L"...Cancel at that box leaves it unopened, alone said by its name (5.14)",
+        [=, this] {
+            handsFor({filesPass}, true);
+            typeWord({L"two2.txt.klock"}, L":unlock");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"two2.txt.klock:" + shut && hands->saw == L"[open" + filesBox &&
+                   !exists(inWords(L"two2.txt")) && words_.empty() && partsLeft() == onePart;
+        }, 20000);
+    // That box comes when the worker is through, not when the user asked for it. It must not take the focus from a
+    // name being typed in the list, which would give the file that name (4.2), nor come over another box.
+    add(L"...that box does not come while a name is being typed in the list: the file is counted, and the name typed "
+        L"is still in its box (5.14)",
+        [=, this] {
+            handsFor({filesPass});
+            typeWord({L"two2.txt.klock"}, L":unlock");
+            selfTestKey(VK_F2);
+            if (HWND edit = ListView_GetEditControl(list_.hwnd())) SetWindowTextW(edit, L"typed.klock");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw + L" / " + editText();
+            return words_.empty() && message() == L"two2.txt.klock:" + shut && hands->saw.empty() &&
+                   editText() == L"typed.klock" && !exists(inWords(L"two2.txt"));
+        }, 20000);
+    add(L"...nor while another box of the window's is open (5.14)",
+        [=, this] {
+            cancelRename();
+            handsFor({filesPass});
+            typeWord({L"two2.txt.klock"}, L":unlock");
+            EnableWindow(wnd_, FALSE);   // as a box does to its window while it is open
+        },
+        [=, this] {
+            if (!words_.empty()) return false;
+            EnableWindow(wnd_, TRUE);
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"two2.txt.klock:" + shut && hands->saw.empty() && !list_.renaming() &&
+                   !exists(inWords(L"two2.txt"));
+        }, 20000);
+    add(L"...and its own password opens it, with the download mark and the date of the locked file; that password is "
+        L"not the one held afterwards (5.14)",
+        [=, this] {
+            EnableWindow(wnd_, TRUE);   // also if the step before did not get that far
+            handsFor({filesPass});
+            typeWord({L"two2.txt.klock"}, L":unlock");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Unlocked two2.txt.klock" && hands->saw == L"[open" + filesBox &&
+                   sameOnDisk(inWords(L"two2.txt"), "from the Internet", wordsDate) &&
+                   fileText(inWords(L"two2.txt:Zone.Identifier")) == zoneMark && lockPass_ == master &&
+                   partsLeft() == onePart;
+        }, 20000);
+    add(L"with no master password held :check asks at once, once, and what is typed is not held (5.14)",
+        [=, this] {
+            forgetLock();
+            handsFor({master});
+            *wordRows = list_.count();
+            typeWord({L"sun.txt.klock", L"marked.txt.klock"}, L":check");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"Checked 1 file, 1" + shut && hands->saw == L"[open" + filesBox && lockPass_.empty() &&
+                   idle() && list_.count() == *wordRows && partsLeft() == onePart;
+        }, 20000);
+    add(L"...:lockwith then holds none either (5.14)",
+        [=, this] {
+            handsFor({filesPass});
+            typeWord({L"sun2.txt"}, L":lockwith");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw;
+            return message() == L"sun2.txt.klock is already here" && hands->saw == L"[new" + filesBox && lockPass_.empty();
+        }, 20000);
+    add(L"Cancel at a word's first box does nothing, and says so; the word stays in the address bar (5.14)",
+        [=, this] {
+            handsFor({master}, true);
+            typeWord({L"a.bin"}, L":lock");
+            *wordSaid = message();
+            typeWord({L"sun.txt.klock"}, L":unlock");
+            *wordSaid += L" / " + message();
+            typeWord({L"sun.txt.klock"}, L":check");
+            *wordSaid += L" / " + message();
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid + L" / " + hands->saw;
+            return *wordSaid == L"Not locked / Not unlocked / Not checked" && words_.empty() && lockPass_.empty() &&
+                   hands->saw == L"[new][open" + filesBox + L"[open" + filesBox && !exists(inWords(L"a.bin.klock")) &&
+                   typedStays(L":check") && partsLeft() == onePart;
+        });
+    // Of the file of three whole pieces and a part: a bit changed in the third, the second and third the other way
+    // round, a byte added, the last byte gone, cut after the first piece, and no more than half a head.
+    add(L"(locked files damaged, each in another way)",
+        [=, this] {
+            const std::string four = fileText(inWords(L"locked.bin.klock"));
+            if (four.size() != 38 + 3 * klockPiece + 3392 + 16) return;
+            auto piece = [&](size_t n) { return four.substr(38 + n * klockPiece, klockPiece); };
+            std::string bit = four;
+            bit[38 + 2 * klockPiece + 100] ^= 4;
+            writeFile(inWords(L"bit.klock"), bit);
+            writeFile(inWords(L"swap.klock"), four.substr(0, 38) + piece(0) + piece(2) + piece(1) + piece(3));
+            writeFile(inWords(L"more.klock"), four + "x");
+            writeFile(inWords(L"short.klock"), four.substr(0, four.size() - 1));
+            writeFile(inWords(L"cutat.klock"), four.substr(0, 38 + klockPiece));
+            writeFile(inWords(L"head.klock"), four.substr(0, 20));
+            writeFile(inWords(L"odd.klock"), klockOdd);
+            writeFile(inWords(L"plain.locked"), klockSun);   // a locked file by its bytes, but not by its name
+            lockPass_ = master;
+        },
+        [=, this] {
+            return idle() && listed(L"bit.klock") && listed(L"head.klock") && listed(L"cutat.klock") && listed(L"plain.locked");
+        }, 20000);
+    add(L":check tells what is wrong with each: changed or cut short, also where every piece opens and the file's own "
+        L"number is not its bytes'; no locked file, by its bytes or by its name alone; a newer Kokodir's; and for a "
+        L"first piece that does not open that the password does not (5.14)",
+        [=, this] {
+            handsFor({master}, true);
+            *wordQueue = {L"cutat.klock", L"plain.locked", L"a.bin", L"newer.klock", L"none.klock", L"odd.klock",
+                          L"head.klock", L"short.klock", L"more.klock", L"swap.klock", L"bit.klock"};
+            wordSaid->clear();
+            *wordStep = 0;
+        },
+        [=, this] {
+            if (!words_.empty()) return false;
+            if (*wordStep == 1) *wordSaid += message() + L" / ";
+            *wordStep = wordQueue->empty() ? 2 : 1;
+            if (*wordStep == 1) {
+                typeWord({wordQueue->back()}, L":check");
+                wordQueue->pop_back();
+                return false;
+            }
+            const std::wstring changed = L" is changed or cut short / ";
+            selfTest_->note = *wordSaid + hands->saw;
+            return *wordSaid == L"bit.klock" + changed + L"swap.klock" + changed + L"more.klock" + changed +
+                                    L"short.klock" + changed + L"head.klock" + changed + L"odd.klock" + changed +
+                                    L"none.klock is not a .klock file / newer.klock was made by a newer Kokodir / "
+                                    L"a.bin is not a .klock file / plain.locked is not a .klock file / "
+                                    L"cutat.klock:" + shut + L" / " &&
+                   hands->saw == L"[open" + filesBox && partsLeft() == onePart;
+        }, 30000);
+    add(L"...and :unlock makes no file of any of them, nor leaves a part of one (5.14)",
+        [=, this] {
+            handsFor({master}, true);
+            typeWord({L"cutat.klock", L"newer.klock", L"none.klock", L"odd.klock", L"head.klock", L"short.klock",
+                      L"more.klock", L"swap.klock", L"bit.klock", L"plain.locked"},
+                     L":unlock");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            if (!message().starts_with(L"Unlocked 0 files, 1" + shut + L"; 9 skipped, the first: ")) return false;
+            for (const wchar_t* name :
+                 {L"cutat", L"newer", L"none", L"odd", L"head", L"short", L"more", L"swap", L"bit", L"plain"})
+                if (exists(inWords(name))) return false;
+            return partsLeft() == onePart;
+        }, 30000);
+    // A view of the file that another program mapped to write through, before the run opens the file, would let it
+    // change the file between :lock's two readings, with no handle left open to see: Windows refuses the run's open.
+    add(L"a file another program can write to through a view of it is not locked, in Windows' words (5.14)",
+        [=, this] {
+            HANDLE f = CreateFileW(inWords(L"mid.bin").c_str(), GENERIC_READ | GENERIC_WRITE,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            HANDLE map = CreateFileMappingW(f, nullptr, PAGE_READWRITE, 0, 0, nullptr);
+            *wordView = map ? static_cast<char*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, 65536)) : nullptr;
+            if (map) CloseHandle(map);
+            CloseHandle(f);
+            typeWord({L"mid.bin"}, L":lock");
+        },
+        [=, this] {
+            selfTest_->note = message() + (*wordView ? L"" : L" (no view)");
+            return *wordView && message() == L"mid.bin: " + errorText(ERROR_SHARING_VIOLATION) &&
+                   !exists(inWords(L"mid.bin.klock")) && partsLeft() == onePart;
+        }, 20000);
+    add(L"while :lock is at work the status bar says how far it is, and another word that it is still locking; :stop "
+        L"ends it, the unfinished file removed (5.14)",
+        [=, this] {
+            if (*wordView) UnmapViewOfFile(std::exchange(*wordView, nullptr));
+            *wordStep = 0;
+            wordSaid->clear();
+            typeWord({L"big.bin"}, L":lock");
+        },
+        [=, this] {
+            const std::wstring now = message();
+            if (!*wordStep && now.starts_with(L"Locking big.bin, ") && now.ends_with(L"%")) {
+                goTo(L":check");
+                *wordSaid = message();
+                *wordStep = 1;
+                goTo(L":stop");
+            }
+            selfTest_->note = *wordSaid + L" / " + now;
+            return *wordStep && *wordSaid == L"Still locking big.bin: :stop stops it" &&
+                   now == L"Stopped: 0 of 1 files done" && !exists(inWords(L"big.bin.klock")) && partsLeft() == onePart;
+        }, 30000);
+    // The first reading makes no file: once the unfinished one is there the second has begun, and what the worker
+    // had said until then ends near the half. The run is stopped as soon as that file is seen; what the status bar
+    // showed last, and what is still in the queue, tell how far the worker had said it was.
+    add(L"...a lock's percent counts both of its readings: the unfinished file comes at the half (5.14)",
+        [=, this] {
+            *wordStep = 0;
+            wordQueued->first = 0;
+            typeWord({L"big.bin"}, L":lock");
+        },
+        [=, this] {
+            const std::wstring now = message(), locking = L"Locking big.bin, ";
+            if (!*wordStep && now.starts_with(locking))
+                wordQueued->first = std::wcstoul(now.c_str() + locking.size(), nullptr, 10);
+            if (!*wordStep && exists(inWords(L"big.bin.klock.part"))) {
+                *wordStep = 1;
+                goTo(L":stop");
+                MSG m;
+                while (PeekMessageW(&m, wnd_, WM_APP_WORD, WM_APP_WORD, PM_REMOVE)) {
+                    if (m.lParam == kFromWorker) wordQueued->first = std::max<ULONGLONG>(wordQueued->first, m.wParam % 101);
+                    DispatchMessageW(&m);
+                }
+            }
+            selfTest_->note = message() + L", up to " + std::to_wstring(wordQueued->first) + L"%";
+            return *wordStep && message() == L"Stopped: 0 of 1 files done" && wordQueued->first >= 25 &&
+                   wordQueued->first <= 75 && !exists(inWords(L"big.bin.klock")) && partsLeft() == onePart;
+        }, 30000);
+    add(L"(a long file locked, and its locked file under another name)",
+        [=, this] { typeWord({L"mid.bin"}, L":lock"); },
+        [=, this] {
+            if (message() != L"Locked mid.bin with the master password") return false;
+            if (!exists(inWords(L"mid2.bin.klock")))
+                MoveFileW(inWords(L"mid.bin.klock").c_str(), inWords(L"mid2.bin.klock").c_str());
+            return idle() && listed(L"mid2.bin.klock");
+        }, 60000);
+    add(L":stop ends :unlock at the piece at hand, the unfinished file removed (5.14)",
+        [=, this] {
+            typeWord({L"mid2.bin.klock"}, L":unlock");
+            const std::wstring part = inWords(L"mid2.bin.part");
+            // Well under the 5 s after which Windows takes a window that reads no messages for hung.
+            for (ULONGLONG end = GetTickCount64() + 3000; !exists(part) && GetTickCount64() < end;) Sleep(0);
+            *wordSaid = exists(part) ? L"" : L"no unfinished file ";
+            goTo(L":stop");
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid + message();
+            return wordSaid->empty() && message() == L"Stopped: 0 of 1 files done" && !exists(inWords(L"mid2.bin")) &&
+                   partsLeft() == onePart;
+        }, 30000);
+    add(L"a word that locks asks from a notes line as any line of theirs does, and an unfinished locked file left "
+        L"there is not written over (5.14)",
+        [=, this] {
+            writeFile(inWords(L"left.txt.klock.part"), "half a lock");
+            list_.select({L"left.txt"}, L"left.txt");
+            noteLine(L":lock", 1);
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"left.txt.klock.part is already here: delete it first" && askedOf(runIt, L":lock") &&
+                   fileText(inWords(L"left.txt.klock.part")) == "half a lock" && !exists(inWords(L"left.txt.klock"));
+        }, 20000);
+    add(L"a word that locks is turned down for a name Windows would read as another item's, also the one a locked "
+        L"file's new file would get (5.4, 5.14)",
+        [=, this] {
+            DeleteFileW(inWords(L"left.txt.klock.part").c_str());
+            notesHold(L"", 0);
+            handsFor({master}, true);
+            typeWord({L"tail."}, L":lock");
+            *wordSaid = message();
+            typeWord({L"ends..klock"}, L":unlock");
+        },
+        [=, this] {
+            const std::wstring why = L"Windows can't take a name that ends in a period or a blank; rename it where it "
+                                     L"was made (WSL, Linux)";
+            selfTest_->note = *wordSaid + L" / " + message();
+            return *wordSaid == why && message() == why && typedStays(L":unlock") && hands->saw.empty() &&
+                   !exists(L"\\\\?\\" + inWords(L"tail..klock")) && !exists(L"\\\\?\\" + inWords(L"ends.")) &&
                    partsLeft() == onePart;
         });
     add(L"(open This PC)", [=, this] { open(L"", Nav::New); }, [=, this] { return at(L"") && list_.count() > 0; });

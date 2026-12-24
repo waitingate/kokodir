@@ -6,6 +6,7 @@
 #include "lock.h"
 #include "lockbox.h"
 
+#include <atomic>
 #include <ctime>
 #include <new>
 
@@ -33,6 +34,17 @@ bool keyOf(uint8_t key[LOCK_KEY], const std::wstring& pass, const uint8_t salt[L
     return true;
 }
 
+// A start value that differs each time: the clock, a count and an address (lock.h). No secret, and no harm if two
+// are the same: the same text then gets the same letters, another text another number of its own, and a file its own
+// number too (5.14).
+void startValue(uint8_t salt[LOCK_SALT]) {
+    static std::atomic<uint64_t> count{0};   // the window's thread for a text, a worker for a file
+    std::timespec now{};
+    std::timespec_get(&now, TIME_UTC);
+    const uint64_t seed[] = {uint64_t(now.tv_sec), uint64_t(now.tv_nsec), ++count, reinterpret_cast<uintptr_t>(&now)};
+    lock_mix(salt, seed, sizeof seed);
+}
+
 // A locked text's letters as lock.h takes them; none if they are not a locked text of its form.
 std::string lettersOf(std::wstring_view code) {
     std::string letters;
@@ -48,6 +60,7 @@ struct App::LockBox {
     int box;             // BOX_LOCK_TEXT, BOX_LOCK_NEW or BOX_LOCK_OPEN
     std::wstring text;   // what the text's field starts with; then what was typed, a text without the blanks at its ends
     bool keep;           // "Keep it until Kokodir closes", ticked
+    bool other = false;  // a word's box (5.14): not the master password's, so nothing to keep, and longer to lock with
     bool shown = true;   // not a test's
     bool done = false;   // OK, on a text the box takes
 };
@@ -78,6 +91,11 @@ INT_PTR CALLBACK App::lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp) {
             SetDlgItemTextW(box, BOX_TEXT, b->text.c_str());
             count();
         }
+        if (b->other) {
+            SetWindowTextW(box, L"Password for these files");
+            SetDlgItemTextW(box, BOX_NAME, L"&Password:");
+            ShowWindow(GetDlgItem(box, BOX_KEEP), SW_HIDE);
+        }
         for (int field : {BOX_PASS, BOX_AGAIN}) SendDlgItemMessageW(box, field, EM_LIMITTEXT, kLockMost, 0);
         CheckDlgButton(box, BOX_KEEP, b->keep ? BST_CHECKED : BST_UNCHECKED);
         return b->shown;   // the first field gets the focus; in a test's box, never shown, none does
@@ -87,18 +105,20 @@ INT_PTR CALLBACK App::lockBoxProc(HWND box, UINT msg, WPARAM wp, LPARAM lp) {
     if (LOWORD(wp) != IDOK && LOWORD(wp) != IDCANCEL) return FALSE;
     if (LOWORD(wp) == IDOK) {
         // A master password is what was typed: none begins or ends with a blank, which its dots would not show. One
-        // to lock with has 8 characters or more, typed the same twice. The box says what is wrong, in that field; a
-        // text's count has said it already, and no master password opens nothing.
+        // to lock with has 8 characters or more, a word's own 14, typed the same twice. The box says what is wrong,
+        // in that field; a text's count has said it already, and no master password opens nothing.
         bool pass = b->box != BOX_LOCK_TEXT;
         std::wstring text = pass ? windowText(GetDlgItem(box, BOX_PASS)) : typed();
         std::wstring again = windowText(GetDlgItem(box, BOX_AGAIN));
         // Looked at where it is: a copy of the character would stay behind.
         auto blank = [&](size_t at) { return pass && !text.empty() && unblanked({&text[at], 1}).empty(); };
         bool first = blank(0), last = blank(text.size() - 1);
-        bool brief = b->box == BOX_LOCK_NEW && text.size() < 8, differ = b->box == BOX_LOCK_NEW && text != again;
+        bool brief = b->box == BOX_LOCK_NEW && text.size() < (b->other ? 14 : 8);
+        bool differ = b->box == BOX_LOCK_NEW && text != again;
         if (first || last || brief || differ) {
             SetDlgItemTextW(box, BOX_SAYS, first ? L"No blank at the beginning" : last ? L"No blank at the end" :
-                                           brief ? L"At least 8 characters" : L"The two differ");
+                                           !brief ? L"The two differ" :
+                                           b->other ? L"At least 14 characters" : L"At least 8 characters");
             bool second = differ && !first && !last && !brief;
             if (b->shown) SendMessageW(box, WM_NEXTDLGCTL, WPARAM(GetDlgItem(box, second ? BOX_AGAIN : BOX_PASS)), TRUE);
         } else if (!text.empty() && text.size() <= kLockMost) {
@@ -125,7 +145,7 @@ bool App::askLock(LockBox& b) {
         boxes_(box);
         DestroyWindow(box);
     }
-    if (b.done && b.box != BOX_LOCK_TEXT && lockKeep_ != b.keep) {
+    if (b.done && b.box != BOX_LOCK_TEXT && !b.other && lockKeep_ != b.keep) {   // a word's box has no tick to see
         lockKeep_ = b.keep;
         if (!lockPass_.empty()) lockUsed();   // one held follows the tick at once, whatever the one typed now opens
     }
@@ -140,6 +160,19 @@ void App::lockUsed() {
 void App::forgetLock() {
     KillTimer(wnd_, kLockTimer);
     wipe(lockPass_);
+}
+
+// The master password to lock with: the one the window holds, or one asked for, typed twice, which it holds from then
+// on, its 10 minutes too, also if nothing gets locked after. False: Cancel.
+bool App::lockMaster() {
+    if (lockPass_.empty()) {
+        LockBox pass{BOX_LOCK_NEW, {}, lockKeep_};
+        if (!askLock(pass)) return false;
+        lockPass_ = std::move(pass.text);
+        wipe(pass.text);
+    }
+    lockUsed();
+    return true;
 }
 
 std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* cancelled) {
@@ -209,25 +242,13 @@ void App::lockText() {
     size_t at = word.empty() ? from : size_t(word.data() - note.data());
     LockBox text{BOX_LOCK_TEXT, std::wstring(word), lockKeep_};
     if (!askLock(text)) return setMessage(L"Not locked");
-    if (lockPass_.empty()) {   // typed twice, then held: a second text is locked without it being asked for
-        LockBox pass{BOX_LOCK_NEW, {}, lockKeep_};
-        if (!askLock(pass)) {
-            wipe(text.text);
-            return setMessage(L"Not locked");
-        }
-        lockPass_ = std::move(pass.text);
-        wipe(pass.text);
+    if (!lockMaster()) {   // held from here on: a second text is locked without it being asked for
+        wipe(text.text);
+        return setMessage(L"Not locked");
     }
-    lockUsed();   // held from here on, its 10 minutes too, also if nothing gets locked below
-    // A start value that differs each time: the clock, a count and an address (lock.h). No secret, and no harm if two
-    // are the same: the same text then gets the same letters, another text another number of its own.
-    static uint64_t count = 0;
-    std::timespec now{};
-    std::timespec_get(&now, TIME_UTC);
-    const uint64_t seed[] = {uint64_t(now.tv_sec), uint64_t(now.tv_nsec), ++count, reinterpret_cast<uintptr_t>(&now)};
     uint8_t salt[LOCK_SALT], key[LOCK_KEY];
     char code[LOCK_CODE];
-    lock_mix(salt, seed, sizeof seed);
+    startValue(salt);
     bool memory = keyOf(key, lockPass_, salt);
     std::string utf8 = toUtf8(text.text);
     auto* bytes = reinterpret_cast<const uint8_t*>(utf8.data());

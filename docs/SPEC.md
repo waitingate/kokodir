@@ -2560,7 +2560,52 @@ expected result:
     download mark can't be read or is held are skipped in Windows' words and
     leave no file. A name ending in a period, and a `.b64` file whose new
     file would get one, are turned down.
-81. Last, a window thread stuck for 7 s leaves a line in the crash log naming
+81. The words that lock (5.14), in the same folder, their boxes filled in by
+    the test. `:lock` with no master password held asks for one as Lock a
+    text does, says what is wrong with one too short and one typed two ways,
+    and holds it: the 65 bytes of `name.klock` begin with the mark and have
+    the file's date, and the file is as it was, still selected. `:check` on
+    it asks nothing and makes nothing; `:unlock` leaves it while its own
+    name is taken. Several files are locked with nothing asked, a folder and
+    a taken name skipped: an empty file's 54 bytes, and 38 and 16 for each
+    piece more than the file's for 100,000 bytes, 65,536 and 200,000; the
+    same bytes locked twice have other start values. Copies of them under
+    other names, one ending in `.KLOCK`, are unlocked to the same bytes with
+    the locked file's date, and so are the form's worked example and its
+    empty file, which another program made. `:lockwith` asks in a box of
+    another title, without the check box, refuses 13 characters and two
+    spellings, and leaves the master password held as it was, and not kept
+    longer for the hidden check box being ticked; the file's download mark
+    goes to the locked file. Cancel there locks nothing, and the word stays
+    in the address bar, selected. Of two
+    files, one locked with each password, `:unlock` opens one with the
+    master password held and asks once for the other: a wrong password
+    leaves it and counts it, Cancel says it alone; with a name being typed
+    in the list, or the window disabled as a box of its own leaves it, no
+    box comes, the file is counted and the name typed is still in its box;
+    then its own password opens it, with the mark and the date, and is not
+    held afterwards. With
+    no master password held `:check` asks at once, once, and holds nothing;
+    nor does `:lockwith` then. Cancel at the first box of `:lock`, `:unlock`
+    and `:check` says so and does nothing, the last word left in the address
+    bar. Of a file of three pieces and a
+    part: a bit changed in the third piece, two pieces the other way round,
+    a byte added, the last byte gone and half a head are told as changed or
+    cut short, and so is a file another program made whose piece opens and
+    whose own number is that of other bytes; a text, and a locked file whose
+    name lacks the ending, as no locked file,
+    another form's number as a newer Kokodir's, and a cut after the first
+    piece as not opened by the password; `:unlock` makes no file of any, nor
+    leaves a part of one. A file that another program mapped a view of to
+    write through is not locked, in Windows' words. During `:lock` on 256 MB
+    the status bar says how far it is, another word that it is still
+    locking, and `:stop` ends it with no unfinished file; its unfinished
+    file comes when the worker has said between 25% and 75%, the first
+    reading being the half; and `:stop` ends `:unlock` of 64 MB so. From a notes line the word asks as their lines do,
+    and an unfinished locked file left there is not written over. A name
+    ending in a period, and a `.klock` file whose new file would get one,
+    are turned down.
+82. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
 

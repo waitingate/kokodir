@@ -7,3 +7,4 @@
 #define BOX_PASS 103       // the master password's field
 #define BOX_AGAIN 104      // ...and the one it is typed in again
 #define BOX_KEEP 105       // the check box "Keep it until Kokodir closes"
+#define BOX_NAME 106       // the name before the password's field, which a word's box changes (5.14)
