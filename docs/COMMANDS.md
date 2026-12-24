@@ -138,6 +138,10 @@ itself, on the files you select:
 
 | Line | What it does |
 |---|---|
+| `:lock` | locks each selected file with your master password: `report.pdf` gives `report.pdf.klock` |
+| `:lockwith` | the same with another password, which you type for these files only |
+| `:unlock` | opens each selected `.klock` file: `report.pdf.klock` gives `report.pdf` |
+| `:check` | tells whether each selected `.klock` file is whole and opens, and writes nothing |
 | `:base64` | writes each selected file as base64 text next to it: `photo.jpg` gives `photo.jpg.b64` |
 | `:unbase64` | turns each selected `.b64` file back: `photo.jpg.b64` gives `photo.jpg` |
 | `:stop` | stops the one that's running |
@@ -149,9 +153,10 @@ is, and at the end what it did.
 A word never changes or deletes the file you gave it, and it never writes
 over a file. If `photo.jpg.b64` is already there, that file is skipped and
 the status bar says so. While a file is being made it's called
-`photo.jpg.b64.part`, and it gets its real name only once it's complete. So
-a file with the real name is always whole. If the power goes out and a
-`.part` is left behind, delete it and run the word again.
+`photo.jpg.b64.part` (or `report.pdf.klock.part`), and it gets its real name
+only once it's complete. So a file with the real name is always whole. If
+the power goes out and a `.part` is left behind, delete it and run the word
+again.
 
 The new file gets the date of the one it came from. A file you downloaded
 keeps Windows' download mark both ways, so Windows still warns you before a
@@ -166,6 +171,55 @@ base64 that isn't part of it: delete those two lines first.
 A word takes nothing after it: `:base64 photo.jpg` isn't one, and Kokodir
 says so. Folders are skipped. From the notes Kokodir asks first, as for any
 line there, and it always asks before a word works on more than 15 files.
+
+### Locking files
+
+`:lock` uses the master password of your locked texts (see Passwords above).
+While Kokodir holds it, nothing is asked. Otherwise you type it twice, and
+Kokodir holds it from then on, as after Lock a text.
+
+A file locked with `:lock` is as safe as your master password, and no safer.
+For a file that leaves your hands (a mail, a USB stick, a shared folder) use
+`:lockwith`. It asks for a password for these files only: 14 characters or
+more, typed twice. Kokodir uses it for this run and then forgets it.
+
+`:unlock` first tries the master password, if Kokodir holds it. For the files
+it doesn't open, Kokodir asks once for their password and tries that on them.
+A file that no password opened is left alone, and the status bar counts it.
+A wrong password never makes a file. With a big file that question can come
+a while after you ran the word. It doesn't come while you're renaming a file
+or another question is open: the file is then counted as not opened, and you
+run `:unlock` on it again.
+
+`:check` reads a `.klock` file the way `:unlock` does and writes nothing.
+"Checked report.pdf.klock" means every piece of it opened. Run it on a locked
+copy (a backup, a USB stick) before you rely on that copy.
+
+The file you locked stays where it is. If you want it gone, delete it
+yourself, after `:check`. A deleted file can often be brought back from the
+Recycle Bin, the disk or a backup, so locking a copy doesn't hide a file that
+was once there in plain.
+
+What locking doesn't do:
+
+- It doesn't hide a file's name, its size or its date.
+- Nobody opens the file without the password, and that includes you. There's
+  no way around a forgotten password.
+- If a `.klock` file gets damaged, the file is lost from the damaged piece
+  on. Keep a second copy of anything that matters.
+- It can't tell when someone puts an older locked copy in place of a newer
+  one.
+- Only Kokodir opens a `.klock` file; 7-Zip and others don't. Whoever you
+  send one to needs `kokodir.exe` (one small file, nothing to install) and
+  the password, which you give them some other way than with the file. For a
+  locked file that anyone can open with what they have, 7-Zip is still the
+  way (see the examples below).
+- Use plain letters, digits and signs in a password that has to work on
+  another PC. A letter with an accent can be typed in two ways that look the
+  same, and only the one you used opens the file.
+
+The form of a `.klock` file is in `docs/SPEC.md` (5.14), and
+`tests/klock-example.py` opens one with Python and OpenSSL, without Kokodir.
 
 ## Where to put your tools
 

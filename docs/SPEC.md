@@ -2744,6 +2744,22 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   base64. 2026-12-25, Windows 11 build 26300, GNU base64 9.0, Python 3.12:
   all the same, but that certutil reads no empty file. With these words the
   exe went from 479,232 to 488,960 bytes.
+- The words' lock (5.14) against another program: `tests\klock-example.py`
+  makes and opens a `.klock` file with none of Kokodir's code and without
+  Monocypher (Argon2id, ChaCha20 and Poly1305 by OpenSSL, BLAKE2b by
+  Python); run with no file it makes the form's worked example, an empty
+  file's, and files of one whole piece, a piece and a byte, two whole pieces,
+  and three and a part, and prints EQUAL when all are the bytes the unit
+  tests hold `lock.c` to. Files of 0, 1, 11, 65,535,
+  65,536, 65,537, 100,001, 131,072, 200,000 and 3,000,000 bytes are locked
+  by kokodir.exe, with `:lockwith` and one with `:lock`, on a desktop of its
+  own, where its password box is seen by nobody and filled in by the check;
+  the script opens each to the same SHA-256, each has the length the form
+  gives it, and `:unlock` gives the same bytes back. The script refuses a
+  wrong password. 2026-12-25, OpenSSL 4.1.0 and Python 3.12: all the same.
+  At each new Monocypher the script's example is made again, as the locked
+  text's is. With these four words the exe went from 488,960 to 495,104
+  bytes.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.
@@ -2765,6 +2781,23 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   this wiped what a held close had just said, that a close the notes held
   stopped the run, and a CR without its LF. One has no check, as no Windows
   disk lets a file grow while it is read: a short piece is the last one read.
+  2026-12-25, the words that lock: 21 rules of the locked file by the unit
+  tests and 49 of the app by scenario 81, each caught. Not at first: a locked
+  file whose name lacks the ending (now checked). Found by a second reading
+  of the code, and then given checks that failed: the box for the files left
+  came over a name being typed in the list, and over another box; Cancel at a
+  word's first box took the typed word from the address bar; a word's hidden
+  check box could change whether the master password is kept; and a file
+  whose pieces open, with a number of its own that is not its bytes', was
+  opened. Three have no check. What the worker does with a file that reads
+  differently the second time: nothing on a Windows disk changes a file that
+  is open shared for reading only (with a view mapped to write through, or a
+  write in a transaction not yet committed, the open itself is refused), so
+  a copy was built to read another first byte the second time, and every
+  file but an empty one ended as "changed while it was read", with no locked
+  file and no unfinished one left. That a locked piece is compared once it
+  is opened again, and that the sum of a file's number is wiped with the
+  key: neither shows in anything a test can see.
 - Daily use and hostile cases (7.2, 70 to 76): each step seen failing when what
   it guards is broken (2026-12-05: 25 of 26 by their own step). Real writes come
   as a few notices a second, so the simulated burst (10) is what catches a read
@@ -2868,6 +2901,18 @@ Write down what goes wrong, with the step:
     back, still brings Windows' warning when it is started. On a USB stick
     formatted FAT32 or exFAT, where no file has a download mark, and on a
     share, both words work.
+22. Words that lock (5.14): `:lockwith` on a photo asks twice for a password
+    of 14 characters or more, shown as dots, in a box with no check box, and
+    makes `photo.jpg.klock`; `:unlock` on that file in another folder asks
+    once and gives a photo that opens, and a wrong password says that it
+    does not open it and makes nothing. `:lock` asks for the master password
+    only while the window holds none; a file locked so opens on a second PC
+    with the same master password, and `:check` there says it is whole.
+    `tests\klock-example.py` opens one of the files. On a file of a few GB
+    the status bar counts up through both readings and `:stop` leaves no
+    `.part`. A locked copy of a downloaded program, unlocked, still brings
+    Windows' warning. Security software on the PC lets a run through, or
+    stops Kokodir with nothing lost.
 
 ## 8. Build order
 
