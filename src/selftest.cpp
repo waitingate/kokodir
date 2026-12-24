@@ -398,6 +398,11 @@ long long binnedSize(const std::wstring& path, FILETIME since) {
     return -1;
 }
 
+// What a run makes beside its folder: removed as the next run starts, and as a run ends where a step left one (one that
+// failed before it took it away, or whose folder could not be moved in).
+const wchar_t* const kBeside[] = {L"-many", L"-race", L"-icons", L"-stale", L"-named", L"-linked", L"-ends",
+                                  L"-gone", L"-late", L"-big", L"-inner", L"-link", L"-junction", L"-tools"};
+
 }  // namespace
 
 std::wstring App::prepareSelfTest() {
@@ -417,10 +422,7 @@ std::wstring App::prepareSelfTest() {
         DeleteFileW(mark.c_str());
     }
     deleteTree(root);
-    // What a run that stopped left beside it.
-    for (const wchar_t* beside : {L"-many", L"-race", L"-icons", L"-stale", L"-named", L"-linked", L"-ends", L"-gone", L"-late",
-                                  L"-big", L"-inner", L"-link", L"-junction"})
-        deleteTree(root + beside);
+    for (const wchar_t* beside : kBeside) deleteTree(root + beside);   // what a run that stopped left there
     // And a drive letter it made for a folder of the test, as subst does: Windows keeps it until the user signs out.
     for (wchar_t d = L'A'; d <= L'Z'; ++d) {
         const wchar_t letter[] = {d, L':', 0};
@@ -10763,7 +10765,7 @@ void App::selfTestTick() {
     else {
         CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));   // the notes' file goes with the folder
         DeleteFileW((t.dir + L"-notes.txt").c_str());
-        deleteTree(t.dir + L"-tools");   // left by a step that failed before it took it away
+        for (const wchar_t* beside : kBeside) deleteTree(t.dir + beside);
         deleteTree(t.dir);
     }
     exitCode_ = t.failures ? 1 : 0;
