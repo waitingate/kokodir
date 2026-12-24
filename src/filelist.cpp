@@ -4,7 +4,6 @@
 #include "shell.h"
 
 #include <commoncontrols.h>
-#include <vsstyle.h>
 #include <windowsx.h>
 
 #include <algorithm>
