@@ -2309,14 +2309,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"(the test folder)", [=, this] { open(dir, Nav::New); }, [=, this] { return at(dir); });
     // Its menu acts on the folder shown as it opened (here `sub`): a load can land while it is up.
     add(L"\"Make this folder Home\" makes the folder Home's menu opened on Home, not one shown since (5.1)",
-        [=, this] { homeChoice(1, path(L"sub")); }, [=, this] { return samePath(home(), path(L"sub")) && at(dir); });
+        [=, this] {
+            chosenHome_.clear();   // sub is Home since the step before: the menu's choice has to make it so
+            homeChoice(1, path(L"sub"));
+        },
+        [=, this] { return samePath(home(), path(L"sub")) && at(dir); });
     add(L"the Home button opens Home",
         [=, this] { SendMessageW(wnd_, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(home_), BN_CLICKED), LPARAM(home_)); },
         [=, this] { return at(path(L"sub")); });
     add(L"(the test folder again)", [=, this] { open(dir, Nav::New); }, [=, this] { return at(dir); });
     add(L"Alt+Home opens Home", [=, this] { selfTestKey(VK_HOME, false, false, true); },
         [=, this] { return at(path(L"sub")); });
-    add(L"\"Reset Home to user folder\" makes the user folder Home again, and says so", [=, this] { setHome(L""); },
+    add(L"\"Reset Home to user folder\" makes the user folder Home again, and says so",
+        [=, this] { homeChoice(2, tab().path); },   // as its menu picks it
         [=, this] { return samePath(home(), user) && statusMessage() == L"Home is your user folder again"; });
     // kokodir.ini is made UTF-16 before Home is written to it, its keys kept: in the code page, a folder name with
     // letters outside it would come back as question marks (5.11). Files of the test's own: a self-test has none.
