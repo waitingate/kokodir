@@ -7536,19 +7536,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return text.starts_with(toUtf8(path(L"sub")) + "\n") && text.ends_with(" -d .");
         }, 20000);
     // cmd can't stay in a network folder: Ctrl+`'s, where there is no Windows Terminal, would go on in C:\Windows (5.3).
-    // A cmd.exe that isn't there, so that nothing starts whatever the answer; nothing answers at 192.0.2.1.
+    // A cmd.exe that isn't there, so that nothing starts whatever the answer. Nothing answers at 192.0.2.18, which no
+    // step before asked: a question to it would wait for Windows to give up, far longer than the 2 s allowed.
     auto cmdOnShare = std::make_shared<Ran>(Ran::yes);
     add(L"Ctrl+`'s cmd is not started in a network folder, before anything is asked of the share, and the status bar "
         L"says why (5.3)",
         [=, this] {
-            ULONGLONG startedAt = GetTickCount64();
-            *cmdOnShare = startTerminal(wnd_, Terminal{path(L"none\\cmd.exe"), L""}, L"\\\\192.0.2.1\\share");
-            selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - startedAt) + L" ms";
+            t0 = timerStart();
+            *cmdOnShare = startTerminal(wnd_, Terminal{path(L"none\\cmd.exe"), L""}, L"\\\\192.0.2.18\\share");
+            keyMs = timedMs(t0);
+            selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
             setMessage(L"");
             PostMessageW(wnd_, WM_APP_TERMINAL, WPARAM(*cmdOnShare), kFromWorker);
         },
         [=, this] {
-            return *cmdOnShare == Ran::network &&
+            return *cmdOnShare == Ran::network && keyMs < 2000 &&
                    message() == L"No terminal: cmd can't start in a network folder; open it through a drive letter";
         });
     // A symbolic link on a drive of this PC's can lead to a share: a path through it is asked about on a worker first,
@@ -8019,21 +8021,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     // cmd, and a .cmd file it runs found on the PATH by its name ("npm"), can't stay in a network folder: refused once
     // found, before anything is asked of the share (5.3); so is a line with codes for any shell, which may start cmd
-    // there (powershell -c npm ...). Nothing answers at 192.0.2.1.
+    // there (powershell -c npm ...). Nothing answers at 192.0.2.20, asked by no step before, and the three take under
+    // 2 s together.
     auto onShare = std::make_shared<std::array<Ran, 3>>();
     add(L"a line for cmd, or for a .cmd file found on the PATH by its name, is not run in a network folder, nor a line "
         L"with codes for PowerShell (5.3)",
         [=, this] {
             writeFile(path(L"kokodir-tool.cmd"), "@rem");
-            const std::wstring share = L"\\\\192.0.2.1\\share";
-            ULONGLONG refusedAt = GetTickCount64();
+            const std::wstring share = L"\\\\192.0.2.20\\share";
+            t0 = timerStart();
             *onShare = {runFilled(wnd_, L"kokodir-tool x", share, Filled{}), runCommand(wnd_, L"cmd /c rem x", share),
                         runFilled(wnd_, L"powershell -c rem x", share, Filled{})};
-            selfTest_->note = L"took " + std::to_wstring(GetTickCount64() - refusedAt) + L" ms";
+            keyMs = timedMs(t0);
+            selfTest_->note = L"took " + std::to_wstring(int(keyMs)) + L" ms";
             DeleteFileW(path(L"kokodir-tool.cmd").c_str());
         },
         [=, this] {
-            return *onShare == std::array<Ran, 3>{Ran::network, Ran::network, Ran::network} && idle() &&
+            return *onShare == std::array<Ran, 3>{Ran::network, Ran::network, Ran::network} && keyMs < 2000 && idle() &&
                    !listed(L"kokodir-tool.cmd");
         });
     // A command's codes (5.12), filled in with the list's selection: here files with a blank, a "-" and an "&" in their
