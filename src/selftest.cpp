@@ -11425,10 +11425,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             writeFile(inWords(L"head.klock"), four.substr(0, 20));
             writeFile(inWords(L"odd.klock"), klockOdd);
             writeFile(inWords(L"plain.locked"), klockSun);   // a locked file by its bytes, but not by its name
+            std::string shutSun = klockSun;
+            shutSun.back() ^= 1;   // in the check value of its one piece
+            writeFile(inWords(L"shut.klock"), shutSun);
             lockPass_ = master;
         },
         [=, this] {
-            return idle() && listed(L"bit.klock") && listed(L"head.klock") && listed(L"cutat.klock") && listed(L"plain.locked");
+            return idle() && listed(L"bit.klock") && listed(L"head.klock") && listed(L"cutat.klock") &&
+                   listed(L"plain.locked") && listed(L"shut.klock");
         }, 20000);
     add(L":check tells what is wrong with each: changed or cut short, also where every piece opens and the file's own "
         L"number is not its bytes'; no locked file, by its bytes or by its name alone; a newer Kokodir's; and for a "
@@ -11473,6 +11477,77 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 if (exists(inWords(name))) return false;
             return partsLeft() == onePart;
         }, 30000);
+    // A file's key, the sum of its own number, which begins as the key's second half, and the worker's copy of the
+    // password are the worker's for the time they are used only. A run of :check on one file is looked through byte
+    // by byte as the worker posted it, before the window has it, for two secrets: 1 the first is in it, 2 the second,
+    // 3 both; -1 no run came. The key is that of the form's worked example, as tests\klock-example.py makes it; a
+    // first piece that does not open ends the file before a byte went into the sum.
+    const std::string keySun = unhex("c948a1912c7c128e9156e3a94722a5366e6c62f33a082f77f46eb57bc1bad034"
+                                     "420feff9f780f2b13b889f7a6dcf263da5a4310898aa51ff4de932e6a0adcd11");
+    const std::wstring shortPass = L"Qz7!x";   // short enough to lie in the text object itself, where the run has it
+    auto leftInRun = [=, this](const std::wstring& name, const std::string& secretA, const std::string& secretB) {
+        typeWord({name}, L":check");
+        MSG m;
+        for (ULONGLONG from = GetTickCount64(); GetTickCount64() - from < 3000;) {
+            if (!PeekMessageW(&m, wnd_, WM_APP_WORD, WM_APP_WORD, PM_REMOVE)) {
+                Sleep(1);
+                continue;
+            }
+            int left = -1;
+            if (m.lParam != kFromWorker) {
+                void* run = reinterpret_cast<void*>(m.lParam);
+                const std::string_view all(static_cast<const char*>(run), _msize(run));
+                left = int(all.find(secretA) != all.npos) + 2 * int(all.find(secretB) != all.npos);
+            }
+            DispatchMessageW(&m);
+            if (left >= 0) return left;
+        }
+        return -1;
+    };
+    add(L"the worker's copy of a typed password is wiped at the end of its go: the run that comes back has none of it "
+        L"(5.14)",
+        [=, this] {
+            forgetLock();
+            handsFor({shortPass});
+            // From its second letter: a text only emptied loses no more than its first.
+            const std::string typed(reinterpret_cast<const char*>(shortPass.data() + 1),
+                                    (shortPass.size() - 1) * sizeof(wchar_t));
+            *wordStep = leftInRun(L"shut.klock", typed, typed);
+        },
+        [=, this] {
+            // What is looked for would be found: a text this short has its letters in the text object itself.
+            const char* letters = reinterpret_cast<const char*>(shortPass.data());
+            const char* object = reinterpret_cast<const char*>(&shortPass);
+            const bool found = letters >= object && letters < object + sizeof shortPass;
+            selfTest_->note = message() + L" / of the password: " + std::to_wstring(*wordStep) +
+                              (found ? L"" : L" / NOT IN THE OBJECT") + L" / " + hands->saw;
+            return found && *wordStep == 0 && message() == L"shut.klock:" + shut && hands->saw == L"[open" + filesBox &&
+                   lockPass_.empty() && partsLeft() == onePart;
+        });
+    add(L"a file's key and the sum of its own number are wiped when the file is through, also one whose first piece "
+        L"did not open: the run that comes back has neither half of the key in it (5.14)",
+        [=, this] {
+            lockPass_ = master;
+            handsFor({master}, true);
+            *wordStep = leftInRun(L"shut.klock", keySun.substr(0, 32), keySun.substr(32));
+        },
+        [=, this] {
+            // What is looked for would be found: a sum just begun holds the key's second half as it is; and the key
+            // is the example's, whose piece its first half opens and whose own number its second half makes.
+            auto in = [](const std::string& text) { return reinterpret_cast<const uint8_t*>(text.data()); };
+            uint8_t text[11];
+            lock_sum sum{};
+            lock_sum_start(&sum, in(keySun));
+            const std::string_view begun(reinterpret_cast<const char*>(&sum), sizeof sum);
+            bool found = begun.find(keySun.substr(32)) != begun.npos;
+            lock_sum_add(&sum, in("Sunflower88"), 11);
+            found = found && lock_head_same(in(klockSun), &sum) &&
+                    lock_piece_open(text, in(keySun), in(klockSun), 0, 1, in(klockSun) + LOCK_HEAD, 27);
+            selfTest_->note = message() + L" / of the key: " + std::to_wstring(*wordStep) +
+                              (found ? L"" : L" / NOT FOUND") + L" / " + hands->saw;
+            return found && *wordStep == 0 && message() == L"shut.klock:" + shut && hands->saw == L"[open" + filesBox &&
+                   lockPass_ == master && partsLeft() == onePart;
+        });
     // A view of the file that another program mapped to write through, before the run opens the file, would let it
     // change the file between :lock's two readings, with no handle left open to see: Windows refuses the run's open.
     add(L"a file another program can write to through a view of it is not locked, in Windows' words (5.14)",
