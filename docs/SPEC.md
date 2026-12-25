@@ -521,7 +521,10 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     folder of its own. A
     document's name (`notes.txt`) still opens the folder's own file. Extensions
     are read as Windows reads them: there's none if a blank follows the period
-    (`Mr. Smith` is a program name). With several words, if the first word names
+    (`Mr. Smith` is a program name). A name with an ending no program has
+    (`python3.12`) is a document's name: Windows adds `.exe` only to a name
+    without an ending, so it runs no `python3.12.exe` put in the folder. With
+    several words, if the first word names
     something (a PATH program, a document), it is that and the rest are its
     arguments (`notepad my notes.txt`). Only otherwise is the whole line one
     name in the folder (`my notes.txt`), and never one containing `\` or `/`,
@@ -2362,7 +2365,10 @@ expected result:
     in quotes with blanks around, named `v1.2 probe.lnk` (also next to a folder
     `v1.2`), or as a `file:///` address with the blank, starts it. Such a
     folder, or a shortcut to it, is not handed to Windows by name, alone, with
-    arguments, or as the program of a line with codes.
+    arguments, or as the program of a line with codes. A copy named
+    `kokodir-probe.12.exe` is not started by `kokodir-probe.12`, typed alone,
+    with arguments, or as the program of a line with codes, as Windows adds
+    `.exe` to no name that has an ending; by its path it starts.
     Ctrl+Enter on a notes line that names the shortcut asks first: with No,
     nothing runs, the status bar says so, and a rename box opened in the
     meantime closes without its new name; with Yes it runs. A line over 500
@@ -2826,6 +2832,17 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   it guards is broken (2026-12-05: 25 of 26 by their own step). Real writes come
   as a few notices a second, so the simulated burst (10) is what catches a read
   at every notice.
+- What is left to Windows, tried once by hand (2026-12-25, Windows 11, build
+  26300), after a reading of all the code for security holes that found none.
+  A name handed to Windows as a document's (5.3) that has an ending no program
+  has, with no file of that name in the folder: beside an `x.12.exe`, an
+  `x.12.com`, an `x.12.lnk` to a program or an `x.txt.exe`, Windows started
+  nothing (file not found), also with arguments. A name with no ending started
+  the `x.exe` beside it, which is why Kokodir hands none over. Scenario 67 has
+  the first as a step, seen failing in a copy made to add `.exe` as Windows
+  would. And the name of a module for the crash log (GetMappedFileName, 4.10):
+  one of 259 letters ends inside the 260 it is given; for a longer one Windows
+  writes nothing and says so, and that frame has an offset but no name.
 
 ### 7.6 By hand, before a release
 What no test can do, because it needs the screen, the keyboard and people.

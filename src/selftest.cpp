@@ -52,6 +52,7 @@ namespace {
 
 constexpr wchar_t kProbe[] = L"kokodir-probe.exe";   // this exe under another name is what a step starts (launchProbe)
 constexpr wchar_t kSpacedProbe[] = L"kokodir probe.exe";   // the same, for a program name with a blank in it
+constexpr wchar_t kVersionedProbe[] = L"kokodir-probe.12.exe";   // the same, which "kokodir-probe.12" must not start
 
 // A drag of one kind of data whose source, broken or hostile, hands it over in memory but says it is another kind of
 // medium (TYMED_NULL), which nothing reads: the memory stays its own.
@@ -463,7 +464,7 @@ std::wstring App::prepareSelfTest() {
 // with its crash log in the folder it was started in (4.10).
 bool App::launchProbe() {
     std::wstring exe = exePath();
-    if (leafName(exe) != kProbe && leafName(exe) != kSpacedProbe) return false;
+    if (leafName(exe) != kProbe && leafName(exe) != kSpacedProbe && leafName(exe) != kVersionedProbe) return false;
     wchar_t folder[MAX_PATH] = {};
     GetCurrentDirectoryW(MAX_PATH, folder);
     std::wstring line = GetCommandLineW();
@@ -7663,6 +7664,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 *strayRan = (runCommand(wnd_, typed, dir) == Ran::yes) || *strayRan;
         },
         [=, this] { return !*strayRan && fileText(said).empty(); });
+    // A name with an ending no program has ("python3.12") goes to Windows as a document's, the folder shown's own.
+    // Windows adds .exe to a name without an ending only, so a program put there under that name with .exe after it is
+    // not run. That is Windows' doing, not Kokodir's: should Windows come to add one, this step says so.
+    const std::wstring versioned = path(kVersionedProbe), versionedSaid = versioned + L".said";
+    add(L"a name typed with an ending no program has starts no program of the folder shown that has .exe after that "
+        L"name, alone, with arguments, or in a line with codes (5.3)",
+        [=, this] {
+            CopyFileW(path(kProbe).c_str(), versioned.c_str(), FALSE);
+            std::wstring name(kVersionedProbe, wcslen(kVersionedProbe) - 4);   // "kokodir-probe.12"
+            *strayRan = !exists(versioned) || runCommand(wnd_, name, dir) != Ran::no ||
+                        runCommand(wnd_, name + L" x", dir) != Ran::no ||
+                        runFilled(wnd_, name + L" x", dir, Filled{}) != Ran::no;
+        },
+        [=, this] { return !*strayRan && !exists(versionedSaid); });
+    // The step above holds for a file Windows can't start, too: this one shows it was a program all along.
+    add(L"...which Windows does start by its path, .exe and all (5.3)",
+        [=, this] {
+            *strayRan = exists(versionedSaid) ||   // said late by a start of the step before
+                        runCommand(wnd_, std::wstring(L".\\") + kVersionedProbe, dir) != Ran::yes;
+        },
+        [=, this] { return !*strayRan && !fileText(versionedSaid).empty(); }, 20000);
+    removeListed(L"(remove what that program said)", std::wstring(kVersionedProbe) + L".said");
+    removeListed(L"(and that program)", kVersionedProbe);
     // A shortcut to that program is a document, and one that opens with no window to show.
     add(L"a document's name of two words, typed with a space after it, still opens (5.3)",
         [=, this] {
