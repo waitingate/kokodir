@@ -1578,8 +1578,11 @@ is on a monitor.
     starts it again on the files left. So that box comes when the worker is
     through, not when the user asked: it does not come while a name is being
     typed in the list, which the file would get as the focus goes (4.2), nor
-    while another box is open. Those files then count as not opened, and the
-    word can be run on them again.
+    while another box is open, nor while the mouse is held in the window: a
+    menu is open, something is being dragged out of it, or a button is down
+    on it. Those files then count as not opened, and the word can be run on
+    them again. Nor does it come after `:stop`, also one that found the last
+    file through and stopped nothing.
   - Cancel at the first box does nothing ("Not locked", "Not unlocked", "Not
     checked"), and a typed word stays in the address bar as one that goes no
     further. At the box for the files left it leaves those unopened, and
@@ -2586,31 +2589,34 @@ expected result:
     password leaves it and counts it, Cancel says it alone; with a name being
     typed in the list, or the window disabled as a box of its own leaves it,
     no box comes, the file is counted and the name typed is still in its box;
-    then its own password opens it, with the mark and the date, and is not
-    held afterwards. With no master password held `:check` asks at once, once,
-    and holds nothing; nor does `:lockwith` then. Cancel at the first box of
-    `:lock`, `:unlock` and `:check` says so and does nothing, the last word
-    left in the address bar. Of a file of three pieces and a part: a bit
-    changed in the third piece, two pieces the other way round, a byte added,
-    the last byte gone and half a head are told as changed or cut short, and
-    so is a file another program made whose piece opens and whose own number
-    is that of other bytes; a text, and a locked file whose name lacks the
-    ending, as no locked file, another form's number as a newer Kokodir's, and
-    a cut after the first piece as not opened by the password; `:unlock` makes
-    no file of any, nor leaves a part of one. The run of a file whose one
-    piece does not open comes back from the worker with neither half of its
-    key in it: the key, and the sum of the file's number, which begins as the
-    key's second half, are wiped when the file is through; nor has the run of
-    one a typed password did not open any of that password, the worker's copy
-    of it being wiped at the end of its go. A file that another program mapped
-    a view of to write through is not locked, in Windows' words. During
-    `:lock` on 256 MB the status bar says how far it is, another word that it
-    is still locking, and `:stop` ends it with no unfinished file; its
-    unfinished file comes when the worker has said between 25% and 75%, the
-    first reading being the half; and `:stop` ends `:unlock` of 64 MB so. From
-    a notes line the word asks as their lines do, and an unfinished locked
-    file left there is not written over. A name ending in a period, and a
-    `.klock` file whose new file would get one, are turned down.
+    nor does it come while the window holds the mouse, as one of its thread's
+    windows does for a menu and for a drag out of the list, nor after a
+    `:stop` typed when the run's end was already on its way; then its own
+    password opens it, with the mark and the date, and is not held afterwards.
+    With no master password held `:check` asks at once, once, and holds
+    nothing; nor does `:lockwith` then. Cancel at the first box of `:lock`,
+    `:unlock` and `:check` says so and does nothing, the last word left in the
+    address bar. Of a file of three pieces and a part: a bit changed in the
+    third piece, two pieces the other way round, a byte added, the last byte
+    gone and half a head are told as changed or cut short, and so is a file
+    another program made whose piece opens and whose own number is that of
+    other bytes; a text, and a locked file whose name lacks the ending, as no
+    locked file, another form's number as a newer Kokodir's, and a cut after
+    the first piece as not opened by the password; `:unlock` makes no file of
+    any, nor leaves a part of one. The run of a file whose one piece does not
+    open comes back from the worker with neither half of its key in it: the
+    key, and the sum of the file's number, which begins as the key's second
+    half, are wiped when the file is through; nor has the run of one a typed
+    password did not open any of that password, the worker's copy of it being
+    wiped at the end of its go. A file that another program mapped a view of
+    to write through is not locked, in Windows' words. During `:lock` on 256
+    MB the status bar says how far it is, another word that it is still
+    locking, and `:stop` ends it with no unfinished file; its unfinished file
+    comes when the worker has said between 25% and 75%, the first reading
+    being the half; and `:stop` ends `:unlock` of 64 MB so. From a notes line
+    the word asks as their lines do, and an unfinished locked file left there
+    is not written over. A name ending in a period, and a `.klock` file whose
+    new file would get one, are turned down.
 82. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
@@ -2788,7 +2794,7 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   stopped the run, and a CR without its LF. One has no check, as no Windows
   disk lets a file grow while it is read: a short piece is the last one read.
   2026-12-25, the words that lock: 21 rules of the locked file by the unit
-  tests and 53 of the app by scenario 81, each caught. Not at first: a locked
+  tests and 56 of the app by scenario 81, each caught. Not at first: a locked
   file whose name lacks the ending (now checked). Found by a second reading of
   the code, and then given checks that failed: the box for the files left came
   over a name being typed in the list, and over another box; Cancel at a
@@ -2801,7 +2807,12 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   worker hands it back, and fails with either wipe out, or with the sum wiped
   only where a file ended well. A third reading, by another reader, found that
   the wipe of the worker's copy of the password had no check: it has one now,
-  of the same kind. Three have no check. What the worker does with a file that
+  of the same kind. It also found, and these got checks that failed before
+  they were put right: the box for the files left came after a `:stop` that
+  found the last file through; and, by reading alone, would have come over a
+  menu or a drag out of the list, whose loops go on handing out the window's
+  messages. The check holds the mouse as those do; a real menu and a real drag
+  are for 7.6. Three have no check. What the worker does with a file that
   reads differently the second time: nothing on a Windows disk changes a file
   that is open shared for reading only (with a view mapped to write through,
   or a write in a transaction not yet committed, the open itself is refused),
@@ -2924,8 +2935,11 @@ Write down what goes wrong, with the step:
     `tests\klock-example.py` opens one of the files. On a file of a few GB
     the status bar counts up through both readings and `:stop` leaves no
     `.part`. A locked copy of a downloaded program, unlocked, still brings
-    Windows' warning. Security software on the PC lets a run through, or
-    stops Kokodir with nothing lost.
+    Windows' warning. With the master password held, `:unlock` on a big file
+    of its own and a small one of another password: a menu left open, or a
+    file held in a drag, when the run ends brings no password box, and the
+    small file is counted as not opened. Security software on the PC lets a
+    run through, or stops Kokodir with nothing lost.
 
 ## 8. Build order
 

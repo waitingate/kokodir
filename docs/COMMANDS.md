@@ -187,9 +187,10 @@ more, typed twice. Kokodir uses it for this run and then forgets it.
 it doesn't open, Kokodir asks once for their password and tries that on them.
 A file that no password opened is left alone, and the status bar counts it.
 A wrong password never makes a file. With a big file that question can come
-a while after you ran the word. It doesn't come while you're renaming a file
-or another question is open: the file is then counted as not opened, and you
-run `:unlock` on it again.
+a while after you ran the word. It doesn't come while you're renaming a file,
+another question or a menu is open, or a mouse button is held down in Kokodir,
+as when you drag a file out of it: the file is then counted as not opened,
+and you run `:unlock` on it again. After `:stop` it doesn't come either.
 
 `:check` reads a `.klock` file the way `:unlock` does and writes nothing.
 "Checked report.pdf.klock" means every piece of it opened. Run it on a locked

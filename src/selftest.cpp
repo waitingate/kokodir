@@ -11357,10 +11357,49 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return message() == L"two2.txt.klock:" + shut && hands->saw.empty() && !list_.renaming() &&
                    !exists(inWords(L"two2.txt"));
         }, 20000);
+    // A menu and a drag out of the list run in a loop of their own with the window enabled, where the run's end would
+    // come too: one of the thread's windows holds the mouse for both. Here the window itself does. Whether it still
+    // did when the run was back is read once: a box takes the mouse too.
+    add(L"...nor while the mouse is held by the window, as it is for a menu and for what is dragged out of it (5.14)",
+        [=, this] {
+            EnableWindow(wnd_, TRUE);   // also if the step before did not get that far
+            handsFor({filesPass}, true);
+            *wordStep = 0;
+            typeWord({L"two2.txt.klock"}, L":unlock");
+            SetCapture(wnd_);
+        },
+        [=, this] {
+            if (!words_.empty()) return false;
+            if (!*wordStep) *wordStep = GetCapture() == wnd_ ? 1 : 2;
+            ReleaseCapture();
+            selfTest_->note = message() + L" / " + hands->saw + (*wordStep == 1 ? L"" : L" / the mouse was let go");
+            return *wordStep == 1 && message() == L"two2.txt.klock:" + shut && hands->saw.empty();
+        }, 20000);
+    // A :stop that finds the last file through stops nothing: the run comes back as one that ended, with the file the
+    // master password did not open. Here the word is typed with the run's end already in the window's queue.
+    add(L"...nor after :stop, also one that came too late to stop a file (5.14)",
+        [=, this] {
+            ReleaseCapture();
+            handsFor({filesPass}, true);
+            typeWord({L"two2.txt.klock"}, L":unlock");
+            MSG m;   // what the worker says of how far it is, is done with; its end stays in the queue
+            *wordStep = 0;
+            for (ULONGLONG from = GetTickCount64(); !*wordStep && GetTickCount64() - from < 3000; Sleep(1)) {
+                if (!PeekMessageW(&m, wnd_, WM_APP_WORD, WM_APP_WORD, PM_NOREMOVE)) continue;
+                if (m.lParam != kFromWorker) *wordStep = 1;
+                else if (PeekMessageW(&m, wnd_, WM_APP_WORD, WM_APP_WORD, PM_REMOVE)) DispatchMessageW(&m);
+            }
+            goTo(L":stop");
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + hands->saw + (*wordStep ? L"" : L" / the run's end did not come in 3 s");
+            return *wordStep && words_.empty() && message() == L"two2.txt.klock:" + shut && hands->saw.empty();
+        }, 20000);
     add(L"...and its own password opens it, with the download mark and the date of the locked file; that password is "
         L"not the one held afterwards (5.14)",
         [=, this] {
-            EnableWindow(wnd_, TRUE);   // also if the step before did not get that far
+            EnableWindow(wnd_, TRUE);   // also if a step before did not get that far
+            ReleaseCapture();
             handsFor({filesPass});
             typeWord({L"two2.txt.klock"}, L":unlock");
         },

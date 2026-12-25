@@ -13,8 +13,8 @@
 
 namespace {
 
-// Set by :stop and as the window goes; a run's worker looks before every item and every piece. One run at a time
-// (words_), so one flag.
+// Set by :stop and as the window goes; a run's worker looks before every item and every piece, and the window when a
+// run is back, before it asks for anything (onWord). One run at a time (words_), so one flag.
 std::atomic<bool> g_stopWord{false};
 
 // The words in this order, and what the status bar says of each but the last: "Locking", "Locked", "Still locking".
@@ -337,7 +337,7 @@ bool App::word(const std::wstring& text, bool notes) {
         SetWindowTextW(address_, path.c_str());
         focusList();
     };
-    if (stop) {   // never asked about; the run's end says that it stopped (onWord)
+    if (stop) {   // never asked about; the run's end says that it stopped, if this still stopped a file (onWord)
         goes();
         g_stopWord = true;
         return true;
@@ -443,9 +443,11 @@ void App::onWord(WPARAM wp, LPARAM lp) {
     std::unique_ptr<WordRun> run(reinterpret_cast<WordRun*>(lp));
     // Files the master password held did not open: one typed for them is tried on those, in a second go. Its box
     // comes when the worker is through, not when the user asked: never over a name being typed in the list, which the
-    // file would get as the focus goes (4.2), nor over another box. Those files then count as not opened.
-    if (!run->left.empty() && !run->stopped && !run->asked && !list_.renaming() && IsWindowEnabled(wnd_) &&
-        wordAsks(run.get()))
+    // file would get as the focus goes (4.2), nor over another box, nor over a menu or a drag out of the list, for
+    // which a window of this thread holds the mouse; and not after :stop, which may have found the last file through.
+    // Those files then count as not opened.
+    if (!run->left.empty() && !g_stopWord && !run->asked && !list_.renaming() && !GetCapture() &&
+        IsWindowEnabled(wnd_) && wordAsks(run.get()))
         return wordStart(std::move(run));
     const std::wstring made = digits(run->made);
     const size_t shut = run->left.size();

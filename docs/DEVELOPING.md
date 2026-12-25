@@ -159,7 +159,8 @@ Threads:
   gets back at the end, so only one of them has it at a time. The worker
   never waits for a box: files that the master password held did not open
   come back in the run, and the window asks once and hands it out again
-  (not over a rename box or another box: `onWord`).
+  (not over a rename box or another box, nor while the thread holds the
+  mouse, as for a menu or a drag; nor after `:stop`: `onWord`).
   The worker shares one thing with the window, `g_stopWord`, which `:stop`
   and the window's end (`WM_DESTROY`) set and the worker reads before each
   file and each piece. It posts `WM_APP_WORD`: with `kFromWorker` how far
