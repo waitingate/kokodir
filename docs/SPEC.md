@@ -1508,8 +1508,9 @@ is on a monitor.
   with a password, `:base64` and `:unbase64` for a file as letters, and
   `:stop`. No program is looked for or started and nothing goes through a
   command line: the lock and the letters are Kokodir's own code (`lock.c`,
-  3), and Windows is called only to read and write the files. The words are
-  on no menu and not in F1's help.
+  3), and Windows is called only to read and write the files, and for the
+  time of day that goes into a locked file's start value. The words are on
+  no menu and not in F1's help.
 - A line is a word only when it is exactly one of them, in small letters,
   blanks at its ends aside, typed in the address bar or run from the notes
   (5.12). Any other line that starts with a colon runs nothing ("Not a word:
@@ -1668,12 +1669,14 @@ is on a monitor.
     Kokodir"); no password is tried on either, and the box for the files
     left is not asked for them. The first piece's check value
     tells whether the password is the file's: where it is wrong nothing is
-    made, not even the unfinished file, and a damaged first piece looks the
-    same. A piece is written only once its check value is right. A later
-    piece that does not open, a head that is cut, a piece that is short and
-    not the last, an empty one after others, or bytes after the last one:
-    "report.pdf.klock is changed or cut short", and the unfinished file is
-    removed. So it is where every piece opened and the file's own number is
+    made, not even the unfinished file. Whatever else keeps the first piece
+    from opening looks the same: a piece that is damaged, a file cut inside
+    it or at its end, bytes after it in a file of one piece. A piece is
+    written only once its check value is right. A head that is cut, or after
+    the first piece one that does not open, one that is short and not the
+    last, an empty one, or bytes after the last one: "report.pdf.klock is
+    changed or cut short", and the unfinished file is removed. So it is
+    where every piece opened and the file's own number is
     not that of the bytes opened: Kokodir makes no such file, and one made
     to open under more than one password has one number, which fits one of
     them at most.
@@ -1685,11 +1688,12 @@ is on a monitor.
     `087800d6fed66f838defb0979ebd55eb` `ce4781833582cf9d18c7709647b5b8c5`.
   - What it is not for: a wrong password and a damaged first piece look the
     same; an older locked copy put in place of a newer one is not noticed;
-    one damaged piece loses the file from there on, so a second copy is the
-    protection, and `:check` tells whether a copy is whole; nothing helps
-    against a forgotten password. A password with an accent can be typed in
-    two forms (one character or two), and only the form it was locked with
-    opens.
+    of a file with one damaged piece Kokodir gives nothing, so a second copy
+    is the protection, and `:check` tells whether a copy is whole (what the
+    other pieces hold, `tests\klock-example.py` can still write out, 7.5);
+    nothing helps against a forgotten password. A password with an accent
+    can be typed in two forms (one character or two), and only the form it
+    was locked with opens.
   - The form, the words and the endings are final from the first release
     that has them: every later Kokodir reads a form a release had, and
     writes the newest only.
@@ -2778,6 +2782,21 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   At each new Monocypher the script's example is made again, as the locked
   text's is. With these four words the exe went from 488,960 to 495,104
   bytes.
+- The same script as the way into a locked file without Kokodir. It opens
+  one piece by piece, so a big file takes little memory, and of a damaged
+  file it gives nothing, as Kokodir gives nothing. With `rescue` after the
+  new file's name it writes what the other pieces hold, with 0 bytes in
+  place of each piece that does not open, and says which those are; where
+  no piece opens it writes nothing. Run with no file it holds itself to
+  this, on a file of four pieces: a changed piece, a changed first piece, a
+  cut, another password, a number of its own that is not the bytes', an
+  empty piece after a whole one. Seven rules of its reading, each taken out
+  of a copy of the script, made that copy print DIFFERENT or stop. Tried
+  2026-12-26: a file of 64 MB made by `lock.c` opened in 68 seconds with
+  16 MB of memory; with one bit of it changed, all came back but that
+  piece's 65,536 bytes, and so with a bit changed in two pieces of the
+  3,000,000-byte file kokodir.exe had locked; the ten files above opened to
+  the same SHA-256.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.

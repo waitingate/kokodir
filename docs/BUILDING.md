@@ -306,9 +306,11 @@ for Windows brings an `openssl.exe`) and Python, and prints EQUAL:
 python tests\lock-example.py (Get-ChildItem "$env:ProgramFiles\Git\*\bin\openssl.exe")[0].FullName
 ```
 
-`tests\klock-example.py` does the same for a locked file (SPEC 5.14), and
-with a `.klock` file and its password after the path it opens that file and
-prints the SHA-256 of what was locked:
+`tests\klock-example.py` does the same for a locked file (SPEC 5.14). With a
+`.klock` file and its password after the path it opens that file and prints
+the SHA-256 of what was locked; with a new file's name after those it writes
+the bytes there, and with `rescue` after that name, what is left of a
+damaged file:
 
 ```powershell
 python tests\klock-example.py (Get-ChildItem "$env:ProgramFiles\Git\*\bin\openssl.exe")[0].FullName

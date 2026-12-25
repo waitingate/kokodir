@@ -206,8 +206,8 @@ What locking doesn't do:
 - It doesn't hide a file's name, its size or its date.
 - Nobody opens the file without the password, and that includes you. There's
   no way around a forgotten password.
-- If a `.klock` file gets damaged, the file is lost from the damaged piece
-  on. Keep a second copy of anything that matters.
+- If a `.klock` file gets damaged, Kokodir opens none of it. Keep a second
+  copy of anything that matters, and run `:check` on that copy.
 - It can't tell when someone puts an older locked copy in place of a newer
   one.
 - Only Kokodir opens a `.klock` file; 7-Zip and others don't. Whoever you
@@ -221,6 +221,8 @@ What locking doesn't do:
 
 The form of a `.klock` file is in `docs/SPEC.md` (5.14), and
 `tests/klock-example.py` opens one with Python and OpenSSL, without Kokodir.
+Of a damaged file it can still write out the pieces that are whole: its
+first lines say how.
 
 ## Where to put your tools
 
