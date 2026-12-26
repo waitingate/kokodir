@@ -1421,7 +1421,8 @@ place, if that is on a monitor.
   notes saves at once, says "Notes saved", and doesn't save tabs (5.7). A
   window closed while its notes can't be saved stays open once: "Can't save the
   notes: closing again loses what was typed in them". It stays once more if
-  something was typed since.
+  something was typed since, a title too, and once when a title still typed
+  at the close is undone because another window changed the notes.
 - Shown read-only, never written: a notes file that isn't UTF-8 text or contains
   a NUL ("The notes' file is not UTF-8 text: here it can only be read"); one
   with characters the box would change (U+2028, U+2029 and a vertical tab into

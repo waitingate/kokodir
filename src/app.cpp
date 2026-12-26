@@ -1007,7 +1007,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         list_.dropRename();
         // A note's title being typed is kept, as when the focus goes elsewhere (5.12), and saved with the notes below.
         // The notes get the focus its box had: a window that stays would have it on their strip, its parent (4.6).
-        endNoteTitle(true, true);
+        // One that is undone, as another window changed the notes, holds the close: nobody would see why.
+        if (!endNoteTitle(true, true) && notesFile_ == INVALID_HANDLE_VALUE) return 0;
         // Notes that can't be saved would go with the window: it stays, once, and says so (5.12). Asked before the
         // tabs are, so that a Yes to saving those is not asked for, and done, again at the next close.
         saveNotes();

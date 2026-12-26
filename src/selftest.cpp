@@ -9954,7 +9954,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     add(L"...and with a note's title being typed then, the title is kept and the notes get the focus, not their strip "
         L"(4.6, 5.12)",
         [=, this] {
-            lossTold_ = false;   // as at a first close
+            lossTold_ = true;   // told of the text by the close before: the title typed since is held for once more
             openTitleBox();
             SetWindowTextW(titleBox_, L"Held");
             SendMessageW(wnd_, WM_CLOSE, 0, 0);
@@ -9987,6 +9987,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=] { return notesFile().empty(); });
+    // A title typed as another window changes the notes can't be kept: the close waits, so that the reason is seen.
+    add(L"a note's title still typed at the close, which another window's change of the notes undoes, holds it once and "
+        L"the status bar says why (5.12)",
+        [=, this] {
+            openTitleBox();
+            *other = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                                 nullptr);
+            SetWindowTextW(titleBox_, L"Late");
+            SendMessageW(wnd_, WM_CLOSE, 0, 0);
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return IsWindow(wnd_) && !titleBox_ && label(0) == L"1" &&
+                   message() == L"The notes are being changed elsewhere: try again in a moment";
+        });
+    add(L"(that window done)",
+        [=, this] {
+            CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);
+        },
+        [=, this] { return !readOnly() && notesFile().empty(); });
     // Read again after another window saved them, the notes keep each one's place while their number is the same.
     add(L"the notes read again after another window's save keep where each other note's caret was (5.12)",
         [=, this] {

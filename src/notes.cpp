@@ -363,6 +363,7 @@ bool App::endNoteTitle(bool keep, bool focusNotes) {
     if (titled) {
         notePages_[size_t(notePage_)].title = std::move(title);
         SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);   // saved now, with the text
+        lossTold_ = false;                             // as typed text (EN_CHANGE, which this does not send)
         saved = saveNotes();
     }
     if (focusNotes) SetFocus(notes_);
