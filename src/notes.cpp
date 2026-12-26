@@ -231,6 +231,15 @@ void App::editNotes(WORD item) {
     SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());
 }
 
+// Word wrap on the notes' menu (5.12): off, a line is as long as its text, and the box has a scroll bar along the bottom
+// while one is wider than it. The box keeps the text, the selection, the undo list and the line at its top.
+void App::switchNotesWrap() {
+    SendMessageW(notes_, EM_SETOPTIONS, ECOOP_XOR, ECO_AUTOHSCROLL);
+    bool wrap = notesWrap(notes_);
+    SendMessageW(notes_, EM_SETTARGETDEVICE, 0, !wrap);
+    SendMessageW(notes_, EM_SHOWSCROLLBAR, SB_HORZ, !wrap);
+}
+
 // Two seconds after the last change (kNotesTimer), at once after a change that couldn't hold their file (EN_CHANGE),
 // every 5 s while one can't be written, and when the window goes (5.12). The file is held to write them and let go once
 // they are as it holds them, for any window to change them then. A change that can't hold it is undone: the notes show

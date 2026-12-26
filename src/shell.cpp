@@ -1566,6 +1566,7 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
     AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, notesWrap(notes) ? MF_CHECKED : MF_STRING, kWrapNotes, L"Word wrap");   // read-only too
     AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
     // On a locked text its copy, read-only too; elsewhere a text is locked, which changes the notes.
     if (!lockedIn(notes).empty()) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this locked text");

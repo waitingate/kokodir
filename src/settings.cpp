@@ -167,6 +167,7 @@ void App::saveSettings() {
     number(L"NotesShown", notesShown_ ? 1 : 0);
     number(L"NotesHeight", notesHeight_);
     number(L"NotesBottom", notesBottom_ ? 1 : 0);
+    if (notes_) number(L"NotesWrap", notesWrap(notes_) ? 1 : 0);
     number(L"NotesPage", notePage_ + 1);
     number(L"LockKeep", lockKeep_ ? 1 : 0);
     // Written when it is chosen (mayRun), and here only into a file that has none: a window that still asks would undo

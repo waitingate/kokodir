@@ -989,7 +989,7 @@ Saved when the window closes or Windows shuts down, and loaded at start:
 - tree width, notes height, whether the tree and the notes are shown, and
   whether the notes are at the bottom (`NotesBottom`, 5.12);
 - the note shown (`NotesPage`, from 1; past the last note means the last,
-  5.12);
+  5.12), and whether the notes' long lines wrap (`NotesWrap`);
 - column widths (stored independent of DPI), also when the window closes in
   icon view, which keeps the details' widths; a width of 0 or less means the
   default;
@@ -1477,23 +1477,27 @@ place, if that is on a monitor.
     the text it showed, though its lines wrap anew.
 - In the notes, the keys and the right-click menu are a normal edit box's
   (Undo, Cut, Copy, Paste, Delete, Select All). A right-click outside the
-  selection puts the caret there first, as Notepad does: the menu's items go
-  by the caret, and so by the line, or the locked text, that was clicked. One
-  inside the selection leaves it. The menu then has Run this line
-  (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to
-  A, grayed out while it's empty or read-only; Uppercase and Lowercase, grayed
-  out with nothing selected or read-only; Change note title; Lock a text… or
-  Copy this locked text (above); and Commands and codes, a box that says how to
-  run a line, what each code gives, two examples and where one's own tools go,
-  as a user who never saw the guide needs it (the window's other boxes of its
-  own are F1's and the lock's). A sort takes the lines the selection touches,
-  whole (not a line it only reaches the start of), or all of the note's lines,
-  and orders them as Explorer orders file names (`item2` before `item10`,
-  ignoring case); blank lines last either way; equal lines keep their order.
-  Uppercase and Lowercase change the letters selected, and no others; a locked
-  text (above) stays as it is, or it would never open again. Each of the four
-  is one step that Ctrl+Z undoes, and the text stays selected. Esc goes to the
-  list, Tab moves on (5.9), and the window's keys work here, except Ctrl+S.
+  selection puts the caret there first, as Notepad does: the menu's items go by
+  the caret, and so by the line, or the locked text, that was clicked. One
+  inside the selection leaves it. The menu then has Run this line (Ctrl+Enter),
+  grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
+  while it's empty or read-only; Uppercase and Lowercase, grayed out with
+  nothing selected or read-only; Word wrap, with a check mark while it is on;
+  Change note title; Lock a text… or Copy this locked text (above); and
+  Commands and codes, a box that says how to run a line, what each code gives,
+  two examples and where one's own tools go, as a user who never saw the guide
+  needs it (the window's other boxes of its own are F1's and the lock's). A
+  sort takes the lines the selection touches, whole (not a line it only reaches
+  the start of), or all of the note's lines, and orders them as Explorer orders
+  file names (`item2` before `item10`, ignoring case); blank lines last either
+  way; equal lines keep their order. Uppercase and Lowercase change the letters
+  selected, and no others; a locked text (above) stays as it is, or it would
+  never open again. Each of the four is one step that Ctrl+Z undoes, and the
+  text stays selected. Word wrap is on to start with and counts for every note.
+  Off, a line runs on past the edge, with a scroll bar along the bottom while
+  one is wider than the notes; switching it changes no text, and the selection,
+  what Ctrl+Z undoes and the line at the top stay. Esc goes to the list, Tab
+  moves on (5.9), and the window's keys work here, except Ctrl+S.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -2276,13 +2280,17 @@ expected result:
     lines sorts only those. Uppercase changes only the selected part of two
     lines, but for a locked text in it, leaves it selected, and one Undo takes
     it back; with nothing selected it changes nothing; Lowercase with all
-    selected changes all. After typing, "+" shows a new empty note with
-    nothing to undo; the strip reads 1, 2, + and the file holds the first note
-    and a page break right away. The current note's tab is white down to the
-    strip's bottom, the other gray. The wheel over the strip and Ctrl+PgUp/PgDn
-    show the note before and after, each with its text; Ctrl+PgDn past the last
-    shows a new one, and on that empty one makes none and writes nothing. A note
-    left empty is removed when another is shown, and the next moves up. Change
+    selected changes all. With Word wrap off, a long line is one line, the bar
+    along the bottom is there, the text, the selection and Undo are as before,
+    and typing at the line's end scrolls to it; a short note has no bar; on
+    again, the line wraps and the bar is gone. After typing, "+" shows a new
+    empty note with nothing to undo; the strip reads 1, 2, + and the file holds
+    the first note and a page break right away. The current note's tab is white
+    down to the strip's bottom, the other gray. The wheel over the strip and
+    Ctrl+PgUp/PgDn show the note before and after, each with its text;
+    Ctrl+PgDn past the last shows a new one, and on that empty one makes none
+    and writes nothing. A note left empty is removed when another is shown, and
+    the next moves up. Change
     note title (sent the way the menu sends it) opens a box over the note's tab
     with the focus, the title, and room for 20 characters; Enter keeps "Shopping
     & more", which the tab shows instead of its number, the note's text
@@ -2989,6 +2997,8 @@ Write down what goes wrong, with the step:
     empty note and in a second window; on a few lines picked with the mouse,
     each sorts them and Ctrl+Z undoes it. Uppercase and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
+    Word wrap has its check mark; clicked, long lines run on and the scroll bar
+    at the bottom moves them, and the next start keeps it so.
     Change note title opens the box over
     the tab, and typing a title there and pressing Enter shows it on the tab.
     Commands and codes opens its box, which the command-line checks open too.

@@ -282,6 +282,7 @@ private:
     bool notesReadOnly() const { return GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY; }
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
     void editNotes(WORD item);   // the menu's Sort A to Z or Z to A (the selected lines, or all), Uppercase, Lowercase
+    void switchNotesWrap();      // the menu's Word wrap: long lines wrap, or run on past the edge
     std::wstring notesText() const;   // every note, the one shown as the box has it now, as the file keeps them
     void showNote(int note);          // another note in the box (5.12): past the last, a new one
     void showNotesBar();              // the strip over them: a title or number for each, "+" last, the one shown chosen

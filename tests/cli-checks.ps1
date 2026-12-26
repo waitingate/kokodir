@@ -435,23 +435,23 @@ $sw = [KokodirHelp]::Scaled(900, 130, 100); $sh = [KokodirHelp]::Scaled(620, 130
 $states = @(
   @{ Name = 'details, the tree and the notes shown, on the second note, hidden files shown, Home chosen, by size'
      Ini = [ordered]@{ X = 130; Y = 100; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 260; TreeShown = 1
-                       IconView = 0; NotesShown = 1; NotesHeight = 150; NotesBottom = 0; NotesPage = 2; AskNotes = 0
+                       IconView = 0; NotesShown = 1; NotesHeight = 150; NotesBottom = 0; NotesPage = 2; NotesWrap = 1; AskNotes = 0
                        ShowHidden = 1; LockKeep = 1
                        SortColumn = 3; SortAscending = 0; Column0 = 300; Column1 = 170; Column2 = 140; Column3 = 90
                        Home = $round } },
   @{ Name = 'icons, the tree hidden and the notes shown at the bottom, Maximized=1, by type'
      Ini = [ordered]@{ X = 140; Y = 110; Width = $sw; Height = $sh; Maximized = 1; TreeWidth = 300; TreeShown = 0
-                       IconView = 1; NotesShown = 1; NotesHeight = 220; NotesBottom = 1; NotesPage = 1; AskNotes = 1
+                       IconView = 1; NotesShown = 1; NotesHeight = 220; NotesBottom = 1; NotesPage = 1; NotesWrap = 0; AskNotes = 1
                        ShowHidden = 0; LockKeep = 0
                        SortColumn = 2; SortAscending = 1; Column0 = 350; Column1 = 180; Column2 = 150; Column3 = 100 } },
   @{ Name = 'details, the tree hidden and with it the notes (on the second), by name'
      Ini = [ordered]@{ X = 150; Y = 120; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 240; TreeShown = 0
-                       IconView = 0; NotesShown = 1; NotesHeight = 170; NotesBottom = 0; NotesPage = 2; AskNotes = 0
+                       IconView = 0; NotesShown = 1; NotesHeight = 170; NotesBottom = 0; NotesPage = 2; NotesWrap = 0; AskNotes = 0
                        ShowHidden = 0; LockKeep = 1
                        SortColumn = 0; SortAscending = 1; Column0 = 330; Column1 = 160; Column2 = 130; Column3 = 80 } },
   @{ Name = 'icons, the tree shown and the notes (at the bottom) hidden, hidden files shown, Home chosen, newest first'
      Ini = [ordered]@{ X = 160; Y = 130; Width = $sw; Height = $sh; Maximized = 0; TreeWidth = 280; TreeShown = 1
-                       IconView = 1; NotesShown = 0; NotesHeight = 200; NotesBottom = 1; NotesPage = 1; AskNotes = 1
+                       IconView = 1; NotesShown = 0; NotesHeight = 200; NotesBottom = 1; NotesPage = 1; NotesWrap = 1; AskNotes = 1
                        ShowHidden = 1; LockKeep = 0
                        SortColumn = 1; SortAscending = 0; Column0 = 310; Column1 = 190; Column2 = 160; Column3 = 110
                        Home = $round } }

@@ -241,11 +241,14 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
 // that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, Uppercase,
-// Lowercase and Change note title as these, Commands and codes, the help for running a line, and Lock a text or
+// Lowercase, Word wrap and Change note title as these, Commands and codes, the help for running a line, and Lock a text or
 // Copy this locked text.
 constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,   // editNotes
-               kNotesHelp = 204, kRunNoteLine = 205, kNoteTitle = 206, kLockText = 207, kCopyLocked = 208;
+               kNotesHelp = 204, kRunNoteLine = 205, kNoteTitle = 206, kLockText = 207, kCopyLocked = 208,
+               kWrapNotes = 209;
 void serveNotes(HWND notes);
+// Whether the notes' long lines wrap (5.12): the box itself knows, by the style that lets it scroll sideways.
+inline bool notesWrap(HWND notes) { return !(GetWindowLongPtrW(notes, GWL_STYLE) & ES_AUTOHSCROLL); }
 // The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
 HMENU notesMenu(HWND notes, bool selected);
 // The locked text the notes' caret or selection is inside (5.12): its letters from "lock:" up to its "}"; empty for

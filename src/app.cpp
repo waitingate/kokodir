@@ -255,6 +255,7 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
         SendMessageW(notes_, EM_SETTEXTMODE, TM_PLAINTEXT, 0);   // no fonts, colours or pictures, typed or pasted
         SendMessageW(notes_, EM_EXLIMITTEXT, 0, 1 << 20);
         serveNotes(notes_);
+        if (!iniNumber(L"NotesWrap", 1)) switchNotesWrap();
         // Over them a strip of tabs, a title or number for each note and "+" for a new one. The note shown last is
         // shown again (5.11), or the last there is.
         notesBar_ = make(WC_TABCONTROLW, L"", TCS_FOCUSNEVER | WS_CLIPCHILDREN, 0, ID_NOTESBAR);
@@ -708,6 +709,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (!lp && id == kRunNoteLine) {
             openNoteLine();
+            return 0;
+        }
+        if (!lp && id == kWrapNotes) {
+            switchNotesWrap();
             return 0;
         }
         if (!lp && id == kNoteTitle) {

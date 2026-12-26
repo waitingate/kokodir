@@ -1598,19 +1598,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return notesFile() == "x" && message() == L"Notes saved" && !exists(path(L"Bookmarks\\Tabs")); });
     // The notes' own menu, as their box asks for it on a right-click: what can't be done is gray. Cut, Copy, Delete,
-    // Run this line, Sort, Change note title and Uppercase, + or - each.
+    // Run this line, Sort, Change note title, Uppercase and Word wrap, + or - each.
     auto notesMenuOf = [this](bool selected) {
         HMENU m = notesMenu(notes_, selected);
         std::wstring states;
         for (UINT id : {UINT(WM_CUT), UINT(WM_COPY), UINT(WM_CLEAR), UINT(kRunNoteLine), UINT(kSortNotes),
-                        UINT(kNoteTitle), UINT(kUpperNotes)})
+                        UINT(kNoteTitle), UINT(kUpperNotes), UINT(kWrapNotes)})
             states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
     };
     static std::wstring notesMenus;
     add(L"the notes' menu grays Cut, Copy, Delete and Uppercase with nothing selected, and in notes that can only be "
-        L"read Cut, Delete, Sort, Change note title and Uppercase, but not Run this line (5.12)",
+        L"read Cut, Delete, Sort, Change note title and Uppercase, but not Run this line or Word wrap (5.12)",
         [=, this] {
             notesMenus = notesMenuOf(false) + L" " + notesMenuOf(true);
             SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
@@ -1619,11 +1619,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = notesMenus;
-            return notesMenus == L"---+++- +++++++ -+-+---";
+            return notesMenus == L"---+++-+ ++++++++ -+-+---+";
         });
     emptyNotes(L"(and empty them)");
     add(L"...and in empty notes Run this line and Sort as well (5.12)", nullptr,
-        [=, this] { return notesMenuOf(false) == L"-----+-"; });
+        [=, this] { return notesMenuOf(false) == L"-----+-+"; });
     add(L"text dropped on the address bar is put there, its first line only, with the focus, ready for Enter (5.3)",
         [=, this] {
             Com<IDataObject> data = textDrag(L"D:\\logs\r\nmore");
@@ -1784,6 +1784,60 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *sortSeen + L" / " + windowText(notes_);
             return *sortSeen == L"oNE\r\nTWO %{lock:Ab} THree 1-21 / one\r\ntwo %{lock:Ab} three / same" &&
                    windowText(notes_) == L"one two" && SendMessageW(notes_, EM_GETMODIFY, 0, 0);
+        });
+    // Word wrap (5.12): the lines the box has, its bottom scroll bar ("bar"), and the menu's check mark ("on").
+    auto wrapSeen = std::make_shared<std::wstring>();
+    auto wrapState = [this] {
+        HMENU m = notesMenu(notes_, false);
+        bool on = GetMenuState(m, kWrapNotes, MF_BYCOMMAND) & MF_CHECKED;
+        DestroyMenu(m);
+        return std::to_wstring(SendMessageW(notes_, EM_GETLINECOUNT, 0, 0)) + (on ? L" on" : L" off") +
+               (GetWindowLongPtrW(notes_, GWL_STYLE) & WS_HSCROLL ? L" bar" : L"");
+    };
+    add(L"Word wrap on the notes' menu, off, leaves a long line one line with a scroll bar at the bottom, shown to the "
+        L"caret as it is typed on; the text, the selection, what Undo has and the saved state stay (5.12)",
+        [=, this] {
+            std::wstring words = L"first\r\n";
+            for (int i = 0; i < 60; ++i) words += L"word ";
+            SetWindowTextW(notes_, words.c_str());
+            SendMessageW(notes_, EM_SETSEL, 0, 5);
+            SendMessageW(notes_, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L"start"));
+            SendMessageW(notes_, EM_SETSEL, 1, 3);
+            SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
+            std::wstring text = windowText(notes_);
+            bool wrapped = SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) > 2 && wrapState().ends_with(L" on");
+            sortNotesBy(kWrapNotes);
+            *wrapSeen = (wrapped ? L"wrapped, " : L"not wrapped, ") + wrapState() + L" " + selection();
+            if (windowText(notes_) != text || SendMessageW(notes_, EM_GETMODIFY, 0, 0)) *wrapSeen += L" changed";
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+            if (!windowText(notes_).starts_with(L"first\r")) *wrapSeen += L" not undone";
+            SetFocus(notes_);
+            SendMessageW(notes_, EM_SETSEL, WPARAM(-1), -1);
+            selfTestType(L"end");
+        },
+        [=, this] {
+            POINT place{};
+            SendMessageW(notes_, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&place));
+            selfTest_->note = *wrapSeen + L", then " + std::to_wstring(place.x) + L" to the right";
+            return *wrapSeen == L"wrapped, 2 off bar 1-3" && place.x > 0 && windowText(notes_).ends_with(L"word end");
+        });
+    add(L"...a short note has no such bar, another note's long line has it, and on again, the lines wrap without it (5.12)",
+        [=, this] {
+            std::wstring text = windowText(notes_);
+            SetWindowTextW(notes_, L"short");
+            UpdateWindow(notes_);
+            *wrapSeen = wrapState();
+            SetWindowTextW(notes_, text.c_str());
+            UpdateWindow(notes_);
+            *wrapSeen += L", " + wrapState();
+            sortNotesBy(kWrapNotes);
+        },
+        [=, this] {
+            POINT place{};
+            SendMessageW(notes_, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&place));
+            selfTest_->note = *wrapSeen + L", " + wrapState();
+            return *wrapSeen == L"1 off, 2 off bar" && wrapState().ends_with(L" on") && place.x == 0 &&
+                   SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) > 2;
         });
     emptyNotes(L"(empty the notes again)");
     // Several notes (5.12): the strip over them has a tab for each and "+" last, the one shown chosen.

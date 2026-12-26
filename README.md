@@ -149,7 +149,8 @@ above the box; Change note title on the right-click menu names one. Sort A to
 Z and Z to A sort the lines, and Uppercase and Lowercase change the selected
 text. Ctrl+M hides the notes. For long lines,
 Ctrl+Shift+M puts the notes across the bottom of the window, and back under
-the tree. For a font whose letters are all as wide, put `NotesFont=Consolas`
+the tree; without Word wrap (on the right-click menu) they run on past the
+edge. For a font whose letters are all as wide, put `NotesFont=Consolas`
 under `[Window]` in `kokodir.ini` and start Kokodir again. With
 `NotesFont=MingLiU`, if your Windows has it, Chinese text lines up too.
 
