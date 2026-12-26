@@ -1598,19 +1598,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return notesFile() == "x" && message() == L"Notes saved" && !exists(path(L"Bookmarks\\Tabs")); });
     // The notes' own menu, as their box asks for it on a right-click: what can't be done is gray. Cut, Copy, Delete,
-    // Run this line, Sort and Change note title, + or - each.
+    // Run this line, Sort, Change note title and Uppercase, + or - each.
     auto notesMenuOf = [this](bool selected) {
         HMENU m = notesMenu(notes_, selected);
         std::wstring states;
         for (UINT id : {UINT(WM_CUT), UINT(WM_COPY), UINT(WM_CLEAR), UINT(kRunNoteLine), UINT(kSortNotes),
-                        UINT(kNoteTitle)})
+                        UINT(kNoteTitle), UINT(kUpperNotes)})
             states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
     };
     static std::wstring notesMenus;
-    add(L"the notes' menu grays Cut, Copy and Delete with nothing selected, and in notes that can only be read Cut, "
-        L"Delete, Sort and Change note title, but not Run this line (5.12)",
+    add(L"the notes' menu grays Cut, Copy, Delete and Uppercase with nothing selected, and in notes that can only be "
+        L"read Cut, Delete, Sort, Change note title and Uppercase, but not Run this line (5.12)",
         [=, this] {
             notesMenus = notesMenuOf(false) + L" " + notesMenuOf(true);
             SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
@@ -1619,11 +1619,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = notesMenus;
-            return notesMenus == L"---+++ ++++++ -+-+--";
+            return notesMenus == L"---+++- +++++++ -+-+---";
         });
     emptyNotes(L"(and empty them)");
     add(L"...and in empty notes Run this line and Sort as well (5.12)", nullptr,
-        [=, this] { return notesMenuOf(false) == L"-----+"; });
+        [=, this] { return notesMenuOf(false) == L"-----+-"; });
     add(L"text dropped on the address bar is put there, its first line only, with the focus, ready for Enter (5.3)",
         [=, this] {
             Com<IDataObject> data = textDrag(L"D:\\logs\r\nmore");
@@ -1764,6 +1764,27 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             sortNotesBy(kSortNotesDown);
         },
         [=, this] { return windowText(notes_) == L"a\r\nc\r\nb\r\nz" && selection() == L"2-5"; });
+    add(L"Uppercase and Lowercase on the notes' menu change the selected text alone and leave it selected, a locked text "
+        L"in it as it is, and one Undo takes it back; with nothing selected they change nothing (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"one\r\ntwo %{lock:Ab} three");
+            SendMessageW(notes_, EM_SETSEL, 1, 21);
+            sortNotesBy(kUpperNotes);
+            *sortSeen = windowText(notes_) + L" " + selection();
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+            *sortSeen += L" / " + windowText(notes_);
+            SendMessageW(notes_, EM_SETSEL, 2, 2);
+            sortNotesBy(kUpperNotes);
+            *sortSeen += windowText(notes_) == L"one\r\ntwo %{lock:Ab} three" ? L" / same" : L" / changed";
+            SetWindowTextW(notes_, L"ONE Two");
+            SendMessageW(notes_, EM_SETSEL, 0, -1);   // as Select All does
+            sortNotesBy(kLowerNotes);
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen + L" / " + windowText(notes_);
+            return *sortSeen == L"oNE\r\nTWO %{lock:Ab} THree 1-21 / one\r\ntwo %{lock:Ab} three / same" &&
+                   windowText(notes_) == L"one two" && SendMessageW(notes_, EM_GETMODIFY, 0, 0);
+        });
     emptyNotes(L"(empty the notes again)");
     // Several notes (5.12): the strip over them has a tab for each and "+" last, the one shown chosen.
     auto strip = [this](int notes, int shown) {

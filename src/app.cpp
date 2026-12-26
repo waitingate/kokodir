@@ -694,8 +694,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(notes_, UINT(id), 0, id == EM_SETSEL ? -1 : 0);
             return 0;
         }
-        if (!lp && (id == kSortNotes || id == kSortNotesDown)) {
-            sortNotes(id == kSortNotesDown);
+        if (!lp && id >= kSortNotes && id <= kLowerNotes) {
+            editNotes(WORD(id));
             return 0;
         }
         if (!lp && id == kRunNoteLine) {

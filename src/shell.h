@@ -240,10 +240,11 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // What the notes' rich edit box asks its owner is answered from here on (5.12): files dragged onto it, or pasted,
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
-// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A and Change note
-// title as these, Commands and codes, the help for running a line, and Lock a text or Copy this locked text.
-constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kRunNoteLine = 202, kNoteTitle = 203, kNotesHelp = 204,
-               kLockText = 205, kCopyLocked = 206;
+// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, Uppercase,
+// Lowercase and Change note title as these, Commands and codes, the help for running a line, and Lock a text or
+// Copy this locked text.
+constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,   // editNotes
+               kNotesHelp = 204, kRunNoteLine = 205, kNoteTitle = 206, kLockText = 207, kCopyLocked = 208;
 void serveNotes(HWND notes);
 // The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
 HMENU notesMenu(HWND notes, bool selected);

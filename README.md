@@ -146,7 +146,8 @@ undo a rename, move or delete, click the desktop and press Ctrl+Z.
 The notes are a plain text box under the tree. Drag files onto it to get
 their paths. You can keep several notes and switch between them with the tabs
 above the box; Change note title on the right-click menu names one. Sort A to
-Z and Z to A sort the lines. Ctrl+M hides the notes. For long lines,
+Z and Z to A sort the lines, and Uppercase and Lowercase change the selected
+text. Ctrl+M hides the notes. For long lines,
 Ctrl+Shift+M puts the notes across the bottom of the window, and back under
 the tree.
 

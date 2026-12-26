@@ -1606,7 +1606,7 @@ int main(int argc, char** argv) {
     // aside, blank lines last; Z to A the other way round, blank lines still last. Lines that sort alike keep their
     // order. Selected, only the lines the selection touches, whole.
     auto lineSort = [](std::wstring_view text, size_t from, size_t to, bool descending) {
-        SortedLines s = sortLines(text, from, to, descending);
+        NoteEdit s = sortLines(text, from, to, descending);
         return std::to_wstring(s.from) + L"-" + std::to_wstring(s.to) + L" " + s.text;
     };
     CHECK_EQ(lineSort(L"b\r10\ra\r\r9\rB", 0, 0, false), L"0-11 9\r10\ra\rb\rB\r");
@@ -1619,6 +1619,22 @@ int main(int argc, char** argv) {
     CHECK_EQ(lineSort(L"c\rb\ra\rz", 2, 6, false), L"2-5 a\rb");   // up to z's start: z stays
     CHECK_EQ(lineSort(L"b\ra", 0, 99, false), L"0-3 a\rb");
     CHECK_EQ(lineSort(L"", 0, 0, true), L"0-0 ");
+    // Capital and small letters (5.12), of the selection alone and as long as it was; letters without the two stay.
+    auto inCase = [](std::wstring_view text, size_t from, size_t to, bool upper) {
+        NoteEdit s = changeCase(text, from, to, upper);
+        return std::to_wstring(s.from) + L"-" + std::to_wstring(s.to) + L" " + s.text;
+    };
+    CHECK_EQ(inCase(L"one two\rthree", 4, 10, true), L"4-10 TWO\rTH");
+    CHECK_EQ(inCase(L"One TWO", 0, 7, false), L"0-7 one two");
+    CHECK_EQ(inCase(L"\u00E9\u03B4\u0436 \u5831\u544A \U0001F600 \u00DF1", 0, 99, true),
+             L"0-12 \u00C9\u0394\u0416 \u5831\u544A \U0001F600 \u00DF1");
+    CHECK_EQ(inCase(L"a", 1, 1, true), L"1-1 ");
+    CHECK_EQ(inCase(L"", 0, 1, true), L"0-0 ");
+    // A locked text keeps its letters, whole or partly selected; one with no end on its line is none.
+    CHECK_EQ(inCase(L"pw %{lock:AbC_d} x %{lock:Ef}", 0, 99, true), L"0-29 PW %{lock:AbC_d} X %{lock:Ef}");
+    CHECK_EQ(inCase(L"pw %{lock:AbC_d} x", 11, 18, false), L"11-18 bC_d} x");
+    CHECK_EQ(inCase(L"pw %{lock:AbC_d} X", 0, 12, true), L"0-12 PW %{lock:Ab");
+    CHECK_EQ(inCase(L"%{lock:ab\rc}", 0, 99, true), L"0-12 %{LOCK:AB\rC}");
 
     // A library error that would throw stops the program with exit code 3, and the crash log names it, as an
     // exception nothing caught (4.10).

@@ -1563,6 +1563,8 @@ HMENU notesMenu(HWND notes, bool selected) {
     UINT sort = readOnly || !text ? MF_GRAYED : MF_STRING;
     AppendMenuW(menu, sort, kSortNotes, L"Sort A to Z");
     AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
+    AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
+    AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
     // On a locked text its copy, read-only too; elsewhere a text is locked, which changes the notes.

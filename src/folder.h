@@ -156,11 +156,14 @@ const wchar_t* extPtr(const std::wstring& name);
 // end in CR, as the notes' box keeps them. A to Z as Explorer orders names (StrCmpLogicalW: numbers in them by value,
 // case aside), blank lines last; Z to A the other way round, blank lines still last. Lines that sort alike keep their
 // order.
-struct SortedLines {
-    size_t from = 0, to = 0;   // the lines' place in `text`, their last line end left out
+struct NoteEdit {   // what takes the place of a part of a note
+    size_t from = 0, to = 0;   // the part's place in `text`; sorted lines' last line end is left out
     std::wstring text;
 };
-SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool descending);
+NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending);
+// [from, to) of a note in capital or small letters (5.12), as long as before. A locked text in it, or partly in it,
+// stays as it is: in other letters it would never open again.
+NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper);
 
 // ---------------------------------------------------------------- reading a folder
 

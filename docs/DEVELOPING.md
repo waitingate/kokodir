@@ -263,7 +263,8 @@ The notes (5.12):
   `shell.cpp` answers what the box asks its owner (`serveNotes`): dropped files
   become paths, every drag is a copy, and a right click gets an edit menu whose
   items come back as `WM_COMMAND` numbered as the messages that do them, plus
-  `kSortNotes`, `kSortNotesDown`, `kRunNoteLine` and `kNoteTitle`. A drop with
+  `kSortNotes`, `kUpperNotes`, `kRunNoteLine` and the others by them in
+  `shell.h`. A drop with
   the right button gets no menu.
 - The notes lie under the tree or across the bottom of the window
   (`notesBottom_`, Ctrl+Shift+M). It is one `layout` for both: only the notes'

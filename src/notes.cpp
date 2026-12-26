@@ -217,14 +217,15 @@ void App::fitNotesBar() {
     SetWindowPos(titleBox_, nullptr, left, tab.top, width, tab.bottom - tab.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort. One step
-// that Ctrl+Z takes back, and the lines are left selected.
-void App::sortNotes(bool descending) {
+// Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort; and
+// Uppercase or Lowercase: the selection. One step that Ctrl+Z takes back, and the text is left selected.
+void App::editNotes(WORD item) {
     std::wstring text = windowText(notes_);
     std::erase(text, L'\n');   // a line then ends in one character, as the box itself counts them
     DWORD from = 0, to = 0;
     SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
-    SortedLines s = sortLines(text, from, to, descending);
+    NoteEdit s = item <= kSortNotesDown ? sortLines(text, from, to, item == kSortNotesDown)
+                                        : changeCase(text, from, to, item == kUpperNotes);
     SendMessageW(notes_, EM_SETSEL, s.from, s.to);
     if (text.compare(s.from, s.to - s.from, s.text)) SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(s.text.c_str()));
     SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());

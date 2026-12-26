@@ -410,9 +410,9 @@ std::wstring titled(std::wstring title, const std::wstring& text) {
     return std::wstring(kTitleLine) + title + L"\r\n" + text;
 }
 
-SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
+NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
     to = std::min(to, text.size());
-    SortedLines s{0, text.size(), {}};
+    NoteEdit s{0, text.size(), {}};
     if (from < to) {   // whole lines, from the first one touched; one that the selection only reaches the start of is left
         s.from = from ? text.rfind(L'\r', from - 1) + 1 : 0;   // npos + 1: the first line
         s.to = text[to - 1] == L'\r' ? to - 1 : std::min(text.find(L'\r', to), text.size());
@@ -430,6 +430,18 @@ SortedLines sortLines(std::wstring_view text, size_t from, size_t to, bool desce
     });
     for (size_t i = 0; i < lines.size(); ++i) (s.text += i ? L"\r" : L"") += lines[i];
     return s;
+}
+
+NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper) {
+    to = std::min(to, text.size());   // all selected, the box counts one more
+    from = std::min(from, to);
+    std::wstring s(text);   // all of it, so that a place in it is the same in `text`
+    (upper ? CharUpperBuffW : CharLowerBuffW)(s.data() + from, DWORD(to - from));
+    for (size_t at = 0; (at = text.find(L"%{lock:", at)) < to; ++at) {
+        size_t end = text.find_first_of(L"}\r\n", at);
+        if (end != text.npos && text[end] == L'}') std::copy(&text[at], &text[end], &s[at]);
+    }
+    return {from, to, s.substr(from, to - from)};
 }
 
 bool windowsFileSystem(const std::wstring& name) {

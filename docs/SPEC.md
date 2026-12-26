@@ -1469,18 +1469,20 @@ is on a monitor.
   selection puts the caret there first, as Notepad does: the menu's items go
   by the caret, and so by the line, or the locked text, that was clicked. One
   inside the selection leaves it. The menu then has Run this line
-  (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to A,
-  grayed out while it's empty or read-only; Change note title; Lock a text… or
-  Copy this locked text (above); and Commands and codes, a box that says how
-  to run a line, what each code gives, two examples and where one's own tools
-  go, as a user who never saw the guide needs it (the window's other boxes of
-  its own are F1's and the lock's). A sort takes
-  the lines the selection touches, whole (not a line it only reaches the start
-  of), or all of the note's lines, and orders them as Explorer orders file names
-  (`item2` before `item10`, ignoring case); blank lines last either way; equal
-  lines keep their order. It's one step that Ctrl+Z undoes, and the lines stay
-  selected. Esc goes to the list, Tab moves on (5.9), and the window's keys
-  work here, except Ctrl+S.
+  (Ctrl+Enter), grayed out while the note is empty; Sort A to Z and Sort Z to
+  A, grayed out while it's empty or read-only; Uppercase and Lowercase, grayed
+  out with nothing selected or read-only; Change note title; Lock a text… or
+  Copy this locked text (above); and Commands and codes, a box that says how to
+  run a line, what each code gives, two examples and where one's own tools go,
+  as a user who never saw the guide needs it (the window's other boxes of its
+  own are F1's and the lock's). A sort takes the lines the selection touches,
+  whole (not a line it only reaches the start of), or all of the note's lines,
+  and orders them as Explorer orders file names (`item2` before `item10`,
+  ignoring case); blank lines last either way; equal lines keep their order.
+  Uppercase and Lowercase change the letters selected, and no others; a locked
+  text (above) stays as it is, or it would never open again. Each of the four
+  is one step that Ctrl+Z undoes, and the text stays selected. Esc goes to the
+  list, Tab moves on (5.9), and the window's keys work here, except Ctrl+S.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -2256,7 +2258,10 @@ expected result:
     WM_ENDSESSION saves the notes before it returns. Sort A to Z with nothing
     selected sorts all lines, numbers first and the blank one last, selects
     them, and one Undo takes it back; Sort Z to A with a selection across two
-    lines sorts only those. After typing, "+" shows a new empty note with
+    lines sorts only those. Uppercase changes only the selected part of two
+    lines, but for a locked text in it, leaves it selected, and one Undo takes
+    it back; with nothing selected it changes nothing; Lowercase with all
+    selected changes all. After typing, "+" shows a new empty note with
     nothing to undo; the strip reads 1, 2, + and the file holds the first note
     and a page break right away. The current note's tab is white down to the
     strip's bottom, the other gray. The wheel over the strip and Ctrl+PgUp/PgDn
@@ -2967,7 +2972,9 @@ Write down what goes wrong, with the step:
 16. The notes' menu (5.12): Run this line, grayed out only on an empty note,
     does what Ctrl+Enter does. Sort A to Z and Sort Z to A are grayed out on an
     empty note and in a second window; on a few lines picked with the mouse,
-    each sorts them and Ctrl+Z undoes it. Change note title opens the box over
+    each sorts them and Ctrl+Z undoes it. Uppercase and Lowercase are grayed
+    out with nothing selected; on a word picked with the mouse each changes it.
+    Change note title opens the box over
     the tab, and typing a title there and pressing Enter shows it on the tab.
     Commands and codes opens its box, which the command-line checks open too.
 17. The tabs in the title bar (Windows 11, 5.1): a drag on the row's empty part
