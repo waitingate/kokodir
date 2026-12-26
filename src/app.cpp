@@ -108,16 +108,11 @@ LRESULT CALLBACK middleClickProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
 // (`notes` set) say their name the same way, in the address bar's font, where their text will start (5.12).
 LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR notes) {
     // Notes whose lines don't wrap go sideways with Shift and the wheel, or with a wheel or touchpad moved sideways,
-    // which the box itself doesn't take (5.12): as far as its scroll bar goes, for it would go past the end.
+    // which the box itself doesn't take (5.12).
     bool across = msg == WM_MOUSEHWHEEL || (msg == WM_MOUSEWHEEL && (wp & (MK_SHIFT | MK_CONTROL)) == MK_SHIFT);
     if (notes && across && !notesWrap(h)) {
-        SCROLLINFO bar{sizeof bar, SIF_RANGE | SIF_PAGE, 0, 0, 0, 0, 0};
-        GetScrollInfo(h, SB_HORZ, &bar);
-        POINT at{};
-        SendMessageW(h, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
         int step = scale(GET_WHEEL_DELTA_WPARAM(wp), GetDpiForWindow(h));
-        at.x = std::max(std::min(at.x + (msg == WM_MOUSEHWHEEL ? step : -step), bar.nMax - LONG(bar.nPage)), 0L);
-        SendMessageW(h, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
+        scrollAcross(h, notesAcross(h) + (msg == WM_MOUSEHWHEEL ? step : -step));
         return 0;
     }
     LRESULT r = DefSubclassProc(h, msg, wp, lp);

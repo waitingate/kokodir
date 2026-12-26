@@ -93,6 +93,7 @@ bool App::readNotes(bool again) {
     CHARRANGE sel{};
     SendMessageW(notes_, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
     LRESULT top = SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
+    LONG across = notesAcross(notes_);
     // Not a byte order mark, which some editors put in front: unseen, it would be the start of the first line.
     std::string_view utf8 = bytes;
     if (utf8.starts_with("\xEF\xBB\xBF")) utf8.remove_prefix(3);
@@ -131,11 +132,13 @@ bool App::readNotes(bool again) {
             notePages_[i].from = was[i].from;
             notePages_[i].to = was[i].to;
             notePages_[i].top = was[i].top;
+            notePages_[i].across = was[i].across;
         }
     notePage_ = std::min(notePage_, int(notePages_.size()) - 1);
     SetWindowTextW(notes_, notePages_[size_t(notePage_)].text.c_str());
     SendMessageW(notes_, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&sel));
     SendMessageW(notes_, EM_LINESCROLL, 0, top - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+    scrollAcross(notes_, across);
     showNotesBar();
     SendMessageW(notes_, EM_SETMODIFY, FALSE, 0);
     notesRead_ = std::move(bytes);
@@ -173,6 +176,7 @@ void App::showNote(int note) {
     // The view as the character its first line starts with: lines are counted as they wrap, and the notes may have
     // another width when this one is shown again (5.12).
     left.top = SendMessageW(notes_, EM_LINEINDEX, WPARAM(SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0)), 0);
+    left.across = notesAcross(notes_);
     if (note == int(notePages_.size())) notePages_.emplace_back();   // `left` goes with a vector that grows
     if (!notesReadOnly() && notePages_[size_t(notePage_)].text.empty() && notePages_[size_t(notePage_)].title.empty()) {
         notePages_.erase(notePages_.begin() + notePage_);
@@ -185,6 +189,7 @@ void App::showNote(int note) {
     SendMessageW(notes_, EM_SETSEL, shown.from, shown.to);
     SendMessageW(notes_, EM_LINESCROLL, 0, SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, shown.top) -
                                                SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+    scrollAcross(notes_, shown.across);
     SendMessageW(notes_, EM_SETMODIFY, changed, 0);
     // Saved if anything changed, and only then: saveNotes would end the read that the window coming to the front asked
     // for, two and a half seconds on (its timer).

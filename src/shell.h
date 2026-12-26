@@ -249,6 +249,10 @@ constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLower
 void serveNotes(HWND notes);
 // Whether the notes' long lines wrap (5.12): the box itself knows, by the style that lets it scroll sideways.
 inline bool notesWrap(HWND notes) { return !(GetWindowLongPtrW(notes, GWL_STYLE) & ES_AUTOHSCROLL); }
+// How far lines that don't wrap are scrolled sideways, and there, but no further than the box's scroll bar goes: the box
+// itself would go past the lines' end.
+LONG notesAcross(HWND notes);
+void scrollAcross(HWND notes, LONG x);
 // The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
 HMENU notesMenu(HWND notes, bool selected);
 // The locked text the notes' caret or selection is inside (5.12): its letters from "lock:" up to its "}"; empty for

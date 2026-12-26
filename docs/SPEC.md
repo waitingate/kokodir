@@ -1066,8 +1066,8 @@ place, if that is on a monitor.
   - A note left empty, with no title, is removed when another is shown, and the
     next ones move up; the only note stays. A note's text is saved when another
     is shown, and Undo starts fresh there. A note shown again has its caret and
-    scroll position as before, while the window is open. The note shown is
-    remembered (5.11). At most 1000 notes: "+" makes no more.
+    scroll position as before, sideways too, while the window is open. The note
+    shown is remembered (5.11). At most 1000 notes: "+" makes no more.
 - Text can be dragged in from another program, out to one, and within the
   notes. Files and folders dragged in (from the list or Explorer) leave their
   full paths, one per line, where dropped; after text on a line they start a
@@ -2315,13 +2315,16 @@ expected result:
     back to the notes. A title with U+2028 and a bell is kept as the notes' box
     keeps them, and the notes read again stay writable; so do notes with a lone
     half of a surrogate pair, saved as "?". A note shown again has
-    its caret and first visible line
-    as before. Ctrl+Enter on a line of a second note goes there too. Picked
-    items (5.13): files picked by Pick, one of them twice, make two, "2 items
-    picked" at the right end of the status bar, the files where they were; in
-    the narrowest window the messages still have a part of their own. A Move or
-    Copy that Windows' copy engine gave up (its worker's reply, simulated)
-    leaves them picked. Copy picked items here copies both, from two
+    its caret and first visible line as before; without Word wrap its place
+    sideways too, which another note with long lines doesn't take over, and
+    which stays when the notes are read again with the focus in them, or goes to
+    the lines' new end if another window made them shorter. Ctrl+Enter on a
+    line of a second note goes there too. Picked items (5.13): files picked by
+    Pick, one of them twice, make two, "2 items picked" at the right end of the
+    status bar, the files where they were; in the narrowest window the messages
+    still have a part of their own. A Move or Copy that Windows' copy engine
+    gave up (its worker's reply, simulated) leaves them picked. Copy picked
+    items here copies both, from two
     folders, into the folder shown, on a worker; then none are picked and the
     part goes away. Their menu's Copy here, opened on a folder no longer shown,
     copies nothing there. Move picked items here moves them. Through Windows'

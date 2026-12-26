@@ -1576,6 +1576,22 @@ HMENU notesMenu(HWND notes, bool selected) {
     return menu;
 }
 
+LONG notesAcross(HWND notes) {
+    POINT at{};
+    SendMessageW(notes, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
+    return at.x;
+}
+
+void scrollAcross(HWND notes, LONG x) {
+    if (notesWrap(notes)) return;
+    SCROLLINFO bar{sizeof bar, SIF_RANGE | SIF_PAGE, 0, 0, 0, 0, 0};
+    GetScrollInfo(notes, SB_HORZ, &bar);
+    POINT at{};
+    SendMessageW(notes, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
+    at.x = std::max(std::min(x, bar.nMax - LONG(bar.nPage)), 0L);
+    SendMessageW(notes, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
+}
+
 std::wstring lockedIn(HWND notes) {
     std::wstring text = windowText(notes);
     std::erase(text, L'\n');   // a line then ends in one character, as the box itself counts them

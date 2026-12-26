@@ -397,6 +397,7 @@ private:
         std::wstring title, text;
         DWORD from = 0, to = 0;   // the selection, as EM_GETSEL gives it
         LRESULT top = 0;          // the character the first line in view starts with
+        LONG across = 0;          // how far its lines are scrolled sideways, where they don't wrap
     };
     std::vector<Note> notePages_{Note{}};
     int notePage_ = 0;              // the one shown, which kokodir.ini keeps (NotesPage, from 1)

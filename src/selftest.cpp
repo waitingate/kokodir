@@ -2161,6 +2161,47 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return notePlace->first == 100 && notePlace->second >= 30 && caret == notePlace->first &&
                    SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0) == notePlace->second && strip(1, 0);
         });
+    add(L"...without Word wrap, its place sideways too, which no other note takes over, and which stays as the notes are "
+        L"read again, or ends where the lines do if they got shorter (5.12)",
+        [=, this] {
+            std::wstring lines;
+            for (int i = 0; i < 80; ++i) lines += std::wstring(300, L'w') + L"\r\n";
+            sortNotesBy(kWrapNotes);
+            chooseNote(1);
+            SetWindowTextW(notes_, lines.c_str());
+            chooseNote(0);
+            SetWindowTextW(notes_, lines.c_str());
+            SetFocus(notes_);
+            SendMessageW(notes_, EM_LINESCROLL, 0, 40);
+            for (int i = 0; i < 5; ++i) SendMessageW(notes_, WM_MOUSEHWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
+            auto place = [&] { return std::to_wstring(across().first) + L"," + std::to_wstring(across().second) + L" "; };
+            std::wstring first = place(), seen;
+            chooseNote(1);
+            seen = place();
+            chooseNote(0);
+            seen += place();
+            SendMessageW(notes_, EM_SETMODIFY, TRUE, 0);   // a text set by a message isn't, and wouldn't be saved
+            saveNotes();
+            readNotes(true);
+            seen += place();
+            bool ok = across().first > 0 && seen == L"0,0 " + first + first;
+            std::string shorter = std::string(40, 'w') + "\f" + std::string(40, 'w');   // as another window saves them
+            HANDLE file = CreateFileW((dir + L"-notes.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                      nullptr, TRUNCATE_EXISTING, 0, nullptr);
+            DWORD wrote = 0;
+            WriteFile(file, shorter.data(), DWORD(shorter.size()), &wrote, nullptr);
+            CloseHandle(file);
+            readNotes(false);
+            SCROLLINFO bar{sizeof bar, SIF_RANGE | SIF_PAGE, 0, 0, 0, 0, 0};
+            GetScrollInfo(notes_, SB_HORZ, &bar);
+            ok = ok && across().first > 0 && across().first == bar.nMax - LONG(bar.nPage);
+            selfTest_->note = L"first " + first + L"then " + seen + place() + (ok ? L"right" : L"wrong");
+            chooseNote(1);   // emptied, it goes
+            SetWindowTextW(notes_, L"");
+            chooseNote(0);
+            sortNotesBy(kWrapNotes);
+        },
+        [=, this] { return selfTest_->note.ends_with(L"right") && strip(1, 0); });
     add(L"Ctrl+Enter on a line of a second note goes there as well (5.12)",
         [=, this] {
             chooseNote(1);
