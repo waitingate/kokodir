@@ -2654,6 +2654,38 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    list_.selectedNames() == std::vector<std::wstring>{L"trimmed.txt"};
         });
     removeListed(L"(remove the renamed file)", L"trimmed.txt");
+    // Listed still, but gone: a share can answer from Windows' cache for minutes (4.5). Windows finds nothing to work
+    // on, and shows no box.
+    auto notThere = [=, this] {
+        Listing shown;
+        shown.path = dir;
+        Item file;
+        file.name = L"not there.txt";
+        shown.items.push_back(file);
+        list_.setListing(std::move(shown));
+        focusRow(L"not there.txt");
+        setMessage(L"");
+    };
+    add(L"a rename of a file that is gone says so (4.4)",
+        [=, this] {
+            notThere();
+            selfTestKey(VK_F2);
+            renameTo(L"other.txt");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Not renamed: Windows can't find \"not there.txt\"; F5 reads the folder again";
+        });
+    add(L"...and so does a Delete of one (4.4)",
+        [=, this] {
+            notThere();
+            selfTestKey(VK_DELETE);
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Not deleted: Windows can't find what was selected; F5 reads the folder again";
+        });
+    add(L"(the folder read again)", [=, this] { refresh(); }, [=, this] { return idle() && listed(L"file1.txt"); });
     // What the Recycle Bin of the test folder's drive holds: one more after a Delete, which must not delete for good.
     // Counted on a thread of the test's own: Windows reads every deleted item's record for it, which took 0.3 s with
     // 900 in the bin, and once 5 s while a delete was writing there, on the window's thread, whose waits steps measure.

@@ -191,7 +191,12 @@ What the user sees. Each rule must hold in every situation.
   these questions: before closing a window with four or more tabs (5.7), before
   opening many files (5.4), before a line of the notes runs a command or opens
   a file, and before any line runs more than 15 times or works on a whole drive
-  (5.12).
+  (5.12); and the lock's boxes: the text to lock, the master password (5.12) and
+  a password for files (5.14).
+- When Windows finds nothing to rename or delete (a file gone, but listed still
+  from a share's cache, 4.5), it shows no window: the status bar says so ("Not
+  renamed: Windows can't find ...", "Not deleted: Windows can't find what was
+  selected").
 - An unreachable place never brings up a Windows "can't access" window. For
   example, a shortcut to a folder on a server that is off gives the status
   message and is not handed to Windows.

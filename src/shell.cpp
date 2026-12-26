@@ -437,18 +437,21 @@ bool canPaste() {
 }
 
 // One IFileOperation: Windows shows progress, conflict and error dialogs, and records undo.
-bool deleteItems(HWND owner, const std::wstring& dir, const std::vector<Item>& items, bool permanently) {
+DeleteEnd deleteItems(HWND owner, const std::wstring& dir, const std::vector<Item>& items, bool permanently) {
     Com<IDataObject> obj = shellObject<IDataObject>(owner, dir, items);
     Com<IFileOperation> op;
-    if (!obj || FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(op.put()))))
-        return false;
+    if (!obj) return DeleteEnd::missing;
+    if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(op.put()))))
+        return DeleteEnd::no;
     // FOF_WANTNUKEWARNING always: Windows still asks before deleting what it cannot recycle (a share, a USB stick).
     DWORD flags = FOF_WANTNUKEWARNING | (permanently ? 0 : FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION);
     op->SetOwnerWindow(owner);
     op->SetOperationFlags(flags);
     BOOL aborted = FALSE;   // the user answered No or Cancel: nothing (or not everything) was done
     return SUCCEEDED(op->DeleteItems(obj.get())) && SUCCEEDED(op->PerformOperations()) &&
-           !(SUCCEEDED(op->GetAnyOperationsAborted(&aborted)) && aborted);
+                   !(SUCCEEDED(op->GetAnyOperationsAborted(&aborted)) && aborted)
+               ? DeleteEnd::done
+               : DeleteEnd::no;
 }
 
 std::optional<std::wstring> renameItem(HWND owner, const std::wstring& path, const std::wstring& newName) {

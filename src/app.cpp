@@ -818,8 +818,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         std::unique_ptr<Deleted> d(reinterpret_cast<Deleted*>(lp));
         // A tree node's (deleteNode): its folder's nodes are read again. Nothing deleted (No, or it failed): the
         // selection was already cleared.
+        if (wp == WPARAM(DeleteEnd::missing))
+            warn(L"Not deleted: Windows can't find what was selected; F5 reads the folder again");
         if (!d->node.empty()) tree_.refreshFolder(d->node);
-        else if (wp) onDeleted(d->visit, std::move(d->view));
+        else if (wp == WPARAM(DeleteEnd::done)) onDeleted(d->visit, std::move(d->view));
         return 0;
     }
     case WM_APP_PUT: {   // Move or Copy picked items here, done on its worker (putPicked): what it put is picked no more
@@ -974,6 +976,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         std::optional<std::wstring> made = renameItem(wnd_, r.path, r.name);
         // Closing the box can be a tab switch's doing: the folder's watch sees the change if it is shown again.
         if (made && r.visit == list_.visit()) refresh(ViewState::selecting(*made));
+        // No to Windows' question says nothing; an item Windows does not find it had no question about (4.4).
+        if (!made && !pidlFromPath(r.path))
+            warn(L"Not renamed: Windows can't find \"" + leafName(r.path) + L"\"; F5 reads the folder again");
         return 0;
     }
     case WM_TIMER:
@@ -2164,8 +2169,8 @@ void App::deleteSelection(bool permanently) {
     ++deletesStarted_;
     inBackground([wnd = wnd_, dir, items, permanently, visit = list_.visit(), v = std::move(v),
                   hold = holdProcess()]() mutable {
-        bool ok = deleteItems(wnd, dir, items, permanently);
-        post(wnd, WM_APP_DELETED, ok, std::make_unique<Deleted>(Deleted{visit, std::move(v)}));
+        DeleteEnd end = deleteItems(wnd, dir, items, permanently);
+        post(wnd, WM_APP_DELETED, WPARAM(end), std::make_unique<Deleted>(Deleted{visit, std::move(v)}));
     });
 }
 
@@ -2177,8 +2182,8 @@ void App::deleteNode(const std::wstring& path, bool permanently) {
     Item item;
     item.name = leafName(path);
     inBackground([wnd = wnd_, dir, item, permanently, hold = holdProcess()] {
-        bool ok = deleteItems(wnd, dir, {item}, permanently);
-        post(wnd, WM_APP_DELETED, ok, std::make_unique<Deleted>(Deleted{0, {}, dir}));
+        DeleteEnd end = deleteItems(wnd, dir, {item}, permanently);
+        post(wnd, WM_APP_DELETED, WPARAM(end), std::make_unique<Deleted>(Deleted{0, {}, dir}));
     });
 }
 
