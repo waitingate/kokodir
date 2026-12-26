@@ -241,7 +241,8 @@ private:
     // item for a device's name ("CON"): true, with the status bar saying why, when the path, or one of the items in
     // it, has one. Such a name is not handed on (5.4).
     bool refused(const std::wstring& path, const std::vector<Item>& items = {});
-    bool reaches(const std::wstring& dir);   // its server answers within 1 s (or it is on this PC); says when not
+    // Its server answers within 1 s (or it is on this PC); says when not. On This PC (""): each drive's, among `items`.
+    bool reaches(const std::wstring& dir, const std::vector<Item>& items = {});
     void deleteSelection(bool permanently);
     void deleteNode(const std::wstring& path, bool permanently);   // a tree node's Delete, on its menu
     void newFolder();

@@ -108,7 +108,8 @@ What the user sees. Each rule must hold in every situation.
 - Paste, Copy, Cut, the menus, Properties, a drag out and the end of a rename
   talk to the shell on the window thread. For a folder not on this PC's drives,
   a worker asks its server first, 1 s at most; if it's late, the status bar
-  says "Can't reach \\server\share" and the command isn't done.
+  says "Can't reach \\server\share" and the command isn't done. On This PC the
+  selected drives' servers are asked the same way ("Can't reach Z:\").
 - Yes to "Save these tabs?" (5.7) first asks each network tab's server and the
   Tabs folder's, on workers, 3 s at most (Windows calls a window not responding
   after 5). One that is silent by then keeps the window open and is named.

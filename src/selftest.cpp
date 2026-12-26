@@ -4499,10 +4499,35 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         SetFocus(list_.hwnd());
         waitsFrom();
     };
+    auto pathWas = std::make_shared<std::wstring>();
     auto answeredSoon = [=, this](const std::wstring& share) {
         int stall = noteWaited();
         return GetTickCount64() - selfTest_->startTick >= 1500 && stall < 1450 && message() == L"Can't reach " + share;
     };
+    // A drive of This PC's is no folder's item: its own server is asked. The test's drive has a share's name, as it
+    // maps none.
+    for (bool copy : {true, false})
+        add(copy ? L"Ctrl+C on a network drive in This PC asks that drive's server first, 1 s at most (4.1)"
+                 : L"...and so does Alt+Enter on one (4.1)",
+            [=, this] {
+                const std::wstring drive = copy ? L"\\\\192.0.2.21\\share" : L"\\\\192.0.2.22\\share";
+                Listing pc;
+                Item item;
+                item.name = drive;
+                item.attrs = FILE_ATTRIBUTE_DIRECTORY;
+                pc.items.push_back(item);
+                tab().path.swap(*pathWas);
+                tab().path.clear();
+                list_.setListing(std::move(pc));
+                list_.select({drive}, drive);
+                setMessage(L"");
+                SetFocus(list_.hwnd());
+                waitsFrom();
+                if (copy) selfTestKey('C', true);
+                else selfTestKey(VK_RETURN, false, false, true);
+                tab().path.swap(*pathWas);
+            },
+            [=] { return answeredSoon(copy ? L"\\\\192.0.2.21\\share" : L"\\\\192.0.2.22\\share"); });
     add(L"Ctrl+V in a network folder that stopped answering asks its server first, 1 s at most (4.1)",
         [=, this] {
             deadShare(L"\\\\192.0.2.7\\share", false);

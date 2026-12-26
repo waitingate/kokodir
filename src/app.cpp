@@ -1188,7 +1188,8 @@ LRESULT App::onNotify(NMHDR* nm) {
         case LVN_BEGINDRAG:
         case LVN_BEGINRDRAG: {
             std::vector<Item> items = list_.selectedItems();
-            if (!items.empty() && !refused(list_.dir(), items) && reaches(list_.dir())) dragOut(wnd_, list_.dir(), items);
+            if (!items.empty() && !refused(list_.dir(), items) && reaches(list_.dir(), items))
+                dragOut(wnd_, list_.dir(), items);
             break;
         }
         }
@@ -1271,7 +1272,7 @@ void App::onContextMenu(HWND from, POINT pt) {
             return;
         }
         std::vector<Item> items = list_.selectedItems();
-        if (refused(m.dir, items) || !reaches(m.dir)) return;
+        if (refused(m.dir, items) || !reaches(m.dir, items)) return;
         showMenu(wnd_, itemMenu(wnd_, m.dir, items).get(), pt, m.dir, [&](const std::wstring& verb) {
             if (itemVerb(verb, m)) return true;
             if (list_.shows(m.dir) && !isOpenVerb(verb)) ranCommand();   // a document opened makes a lock file
@@ -1474,7 +1475,7 @@ bool App::onKey(const Key& key) {
         // A tab not available (4.3) or still switching shows a cleared list, which shows no folder, not This PC.
         if (!list_.shows(tab().path)) return true;
         std::vector<Item> items = list_.selectedItems();
-        if (refused(list_.dir(), items) || !reaches(list_.dir())) return true;
+        if (refused(list_.dir(), items) || !reaches(list_.dir(), items)) return true;
         Com<IContextMenu> menu = items.empty() ? itemMenu(wnd_, list_.dir()) : itemMenu(wnd_, list_.dir(), items);
         ++propertiesAsked_;
         invokeVerb(wnd_, menu.get(), "properties", list_.dir());
@@ -1549,7 +1550,7 @@ bool App::onKey(const Key& key) {
                 setMessage(L"Drives can't be cut here");
                 return true;
             }
-            if (items.empty() || refused(list_.dir(), items) || !reaches(list_.dir())) return true;
+            if (items.empty() || refused(list_.dir(), items) || !reaches(list_.dir(), items)) return true;
             if (copyToClipboard(wnd_, list_.dir(), items, k == 'X')) {
                 setMessage(digits(items.size()) + (k == 'X' ? L" item(s) cut" : L" item(s) copied"));
             } else {
@@ -2143,8 +2144,11 @@ bool App::refused(const std::wstring& path, const std::vector<Item>& items) {
 // A command on a folder's items asks the shell about the folder on this thread: in a network folder whose server
 // stopped answering after it was read, the shell would wait for Windows' timeout (20 s and more), and the window with
 // it. So its server is asked first, on a worker, 1 s at most (4.1). Nothing is asked on a drive of this PC's own.
-bool App::reaches(const std::wstring& dir) {
-    if (std::vector<std::wstring> late = unanswered({dir}, 1000); !late.empty()) {
+bool App::reaches(const std::wstring& dir, const std::vector<Item>& items) {
+    std::vector<std::wstring> asked{dir};
+    if (dir.empty())   // This PC: its items are the drives
+        for (const Item& it : items) asked.push_back(it.name);
+    if (std::vector<std::wstring> late = unanswered(asked, 1000); !late.empty()) {
         warn(L"Can't reach " + late[0]);
         return false;
     }
