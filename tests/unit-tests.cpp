@@ -684,6 +684,10 @@ int main(int argc, char** argv) {
     // another item ("data").
     CHECK_EQ(normalizePath(L"\\\\?\\C:\\data."), L"\\\\?\\C:\\data.");
     CHECK_EQ(normalizePath(L"\\\\?\\C:\\a \\b"), L"\\\\?\\C:\\a \\b");
+    CHECK_EQ(verbatim(L"C:\\a:b"), L"\\\\?\\C:\\a:b");
+    CHECK_EQ(verbatim(L"\\\\server\\share\\a"), L"\\\\?\\UNC\\server\\share\\a");
+    CHECK_EQ(verbatim(L"\\\\?\\C:\\a "), L"\\\\?\\C:\\a ");
+    CHECK_EQ(normalizePath(L"\\\\?\\C:\\a "), L"\\\\?\\C:\\a ");   // the blank is the name's own there
     CHECK_EQ(normalizePath(L"\\\\?\\C:\\data.\\.."), L"C:\\");   // that name gone, the plain way again
     // Behind "\\.\" too, "." and ".." go by name, typed alone or in a tab there.
     CHECK_EQ(normalizePath(L"\\\\.\\Volume{0}\\a\\.."), L"\\\\.\\Volume{0}");

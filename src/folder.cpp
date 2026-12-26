@@ -212,10 +212,12 @@ bool losesNameEnd(const std::wstring& path) {
     return false;
 }
 
-std::wstring asNamed(const std::wstring& path) {
-    if (isVerbatim(path) || !losesNameEnd(path)) return path;
+std::wstring verbatim(const std::wstring& path) {
+    if (isVerbatim(path)) return path;
     return isUnc(path) ? L"\\\\?\\UNC\\" + path.substr(2) : L"\\\\?\\" + path;
 }
+
+std::wstring asNamed(const std::wstring& path) { return losesNameEnd(path) ? verbatim(path) : path; }
 
 std::vector<std::wstring> deviceLikeNames(const std::wstring& path) {
     std::vector<std::wstring> found;

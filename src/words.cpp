@@ -237,13 +237,15 @@ struct App::WordRun {
     // The item's download mark and its date, onto the unfinished file, which is whole.
     int ends(const Item& it) {
         // The mark, as it is. A disk without streams has none to carry; one that is there and can't be read, or
-        // written, leaves no new file: without it Windows would not warn about that one.
-        HANDLE mark = CreateFileW((from + kZone).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        // written, leaves no new file: without it Windows would not warn about that one. Its path is longer than the
+        // file's, and can be too long for Windows where the file's is not (verbatim).
+        HANDLE mark = CreateFileW(verbatim(from + kZone).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                                  nullptr);
         if (mark == INVALID_HANDLE_VALUE) {
             failed(kItsError);
             if (error == ERROR_SHARING_VIOLATION || error == ERROR_ACCESS_DENIED) return kItsError;
         } else {
-            HANDLE copy = CreateFileW((part + kZone).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+            HANDLE copy = CreateFileW(verbatim(part + kZone).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
             int how = copy == INVALID_HANDLE_VALUE ? failed(kNewError) : kMade;
             for (DWORD got = 1; how == kMade && got;) {
                 if (!readPiece(mark, in.data(), kPiece, got)) how = failed(kItsError);

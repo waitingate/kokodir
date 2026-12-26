@@ -36,6 +36,8 @@ bool losesNameEnd(const std::wstring& path);
 // The path with "\\?\" in front when a name in it ends so, as a folder is read by: there Windows takes each name as it
 // is, and "." and ".." go by name (normalizePath, joinPath). Otherwise as it is.
 std::wstring asNamed(const std::wstring& path);
+// Any full path with "\\?\" in front, which Windows takes past its 260 letters, whatever the PC's setting for long paths.
+std::wstring verbatim(const std::wstring& path);
 // The names in the path that some Windows take for a device ("CON", "com1", "COM0", "nul.txt"), in order. Its shell
 // has no item for a file or folder of such a name, which WSL or a checkout made on Linux can give one; which of them
 // this Windows takes so is its shell's to say (takenForDevice).

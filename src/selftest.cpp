@@ -11344,6 +11344,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    fileText(inWords(L"marked.txt:Zone.Identifier")) == zoneMark && partsLeft() == onePart &&
                    idle() && listed(L"marked.txt.b64");
         }, 20000);
+    // The mark's own path is 16 letters longer than the file's: past the 260 Windows takes where long paths are off.
+    const std::wstring farName = std::wstring(std::max<size_t>(247 - std::min<size_t>(wordsDir.size(), 240), 1), L'f');
+    add(L"...also of a file whose path ends just short of Windows' 260 letters (5.14)",
+        [=, this] {
+            writeFile(inWords(farName), "far");
+            writeFile(L"\\\\?\\" + inWords(farName) + L":Zone.Identifier", zoneMark);
+            refresh();
+        },
+        [=, this] { return idle() && listed(farName); });
+    add(L"...its mark goes with it too (5.14)", [=, this] { typeWord({farName}, L":base64"); },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Encoded " + farName &&
+                   fileText(L"\\\\?\\" + inWords(farName) + L".b64:Zone.Identifier") == zoneMark;
+        }, 20000);
+    add(L"(remove them)",
+        [=, this] {
+            DeleteFileW(inWords(farName).c_str());
+            DeleteFileW(inWords(farName + L".b64").c_str());
+            refresh();
+        },
+        [=, this] { return idle() && !listed(farName) && !listed(farName + L".b64"); });
     add(L"...and with Don't ask again chosen it runs unasked (5.14)",
         [=, this] {
             askNotes_ = false;
