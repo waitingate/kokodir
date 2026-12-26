@@ -1821,6 +1821,37 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *wrapSeen + L", then " + std::to_wstring(place.x) + L" to the right";
             return *wrapSeen == L"wrapped, 2 off bar 1-3" && place.x > 0 && windowText(notes_).ends_with(L"word end");
         });
+    auto across = [this] {   // how far the notes are scrolled to the right, and down
+        POINT place{};
+        SendMessageW(notes_, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&place));
+        return std::pair(place.x, place.y);
+    };
+    add(L"...Shift and the wheel, or a wheel moved sideways, scrolls them sideways, small steps too, no further than the "
+        L"longest line's end, and changes no text (5.12)",
+        [=, this] {
+            RECT box = rectOf(notes_);
+            auto wheel = [=, this](UINT msg, int keys, int delta) {
+                SendMessageW(notes_, msg, MAKEWPARAM(keys, delta), MAKELPARAM(box.left + 5, box.top + 5));
+                return across().first;
+            };
+            std::wstring text = windowText(notes_);
+            SendMessageW(notes_, WM_HSCROLL, SB_LEFT, 0);
+            LONG step = scale(WHEEL_DELTA, dpi_), y = across().second;
+            bool ok = across().first == 0 && wheel(WM_MOUSEWHEEL, MK_SHIFT, WHEEL_DELTA) == 0;   // at the left already
+            ok = ok && wheel(WM_MOUSEWHEEL, MK_SHIFT, -WHEEL_DELTA) == step;
+            ok = ok && wheel(WM_MOUSEHWHEEL, 0, WHEEL_DELTA) == 2 * step;
+            for (int i = 0; i < 4; ++i) wheel(WM_MOUSEHWHEEL, 0, -WHEEL_DELTA / 4);   // as a touchpad sends it
+            ok = ok && across().first == step;
+            LONG end = 0;
+            for (int i = 0; i < 200; ++i) end = wheel(WM_MOUSEHWHEEL, 0, WHEEL_DELTA);
+            POINTL last{};   // the text's end is in view, not passed
+            SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&last), GetWindowTextLengthW(notes_) - 1);
+            ok = ok && last.x > 0 && last.x < box.right - box.left && wheel(WM_MOUSEWHEEL, MK_SHIFT, WHEEL_DELTA) == end - step;
+            ok = ok && across().second == y && windowText(notes_) == text;
+            selfTest_->note = std::to_wstring(end) + L" at the end, its text at " + std::to_wstring(last.x) +
+                              (ok ? L", as it should" : L", wrong");
+        },
+        [=, this] { return selfTest_->note.ends_with(L"should"); });
     add(L"...a short note has no such bar, another note's long line has it, and on again, the lines wrap without it (5.12)",
         [=, this] {
             std::wstring text = windowText(notes_);

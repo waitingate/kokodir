@@ -144,15 +144,16 @@ undo a rename, move or delete, click the desktop and press Ctrl+Z.
 ## Notes
 
 The notes are a plain text box under the tree. Drag files onto it to get
-their paths. You can keep several notes and switch between them with the tabs
-above the box; Change note title on the right-click menu names one. Sort A to
-Z and Z to A sort the lines, and Uppercase and Lowercase change the selected
-text. Ctrl+M hides the notes. For long lines,
-Ctrl+Shift+M puts the notes across the bottom of the window, and back under
-the tree; without Word wrap (on the right-click menu) they run on past the
-edge. For a font whose letters are all as wide, put `NotesFont=Consolas`
-under `[Window]` in `kokodir.ini` and start Kokodir again. With
-`NotesFont=MingLiU`, if your Windows has it, Chinese text lines up too.
+their paths. You can keep several notes and switch between them with the
+tabs above the box; Change note title on the right-click menu names one.
+Sort A to Z and Z to A sort the lines, and Uppercase and Lowercase change
+the selected text. Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts
+the notes across the bottom of the window, and back under the tree; without
+Word wrap (on the right-click menu) they run on past the edge, and Shift and
+the mouse wheel scrolls sideways. For a font whose letters are all as wide,
+put `NotesFont=Consolas` under `[Window]` in `kokodir.ini` and start Kokodir
+again. With `NotesFont=MingLiU`, if your Windows has it, Chinese text lines
+up too.
 
 Ctrl+Enter on a line does the same as typing it in the address bar: a folder
 opens, a command runs. Kokodir asks before it runs a command or opens a file,

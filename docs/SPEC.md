@@ -1498,9 +1498,11 @@ place, if that is on a monitor.
   never open again. Each of the four is one step that Ctrl+Z undoes, and the
   text stays selected. Word wrap is on to start with and counts for every note.
   Off, a line runs on past the edge, with a scroll bar along the bottom while
-  one is wider than the notes; switching it changes no text, and the selection,
-  what Ctrl+Z undoes and the line at the top stay. Esc goes to the list, Tab
-  moves on (5.9), and the window's keys work here, except Ctrl+S.
+  one is wider than the notes; Shift and the wheel, or a wheel or touchpad
+  moved sideways, scrolls them sideways, down going right. Switching it changes
+  no text, and the selection, what Ctrl+Z undoes and the line at the top stay.
+  Esc goes to the list, Tab moves on (5.9), and the window's keys work here,
+  except Ctrl+S.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -2285,15 +2287,16 @@ expected result:
     it back; with nothing selected it changes nothing; Lowercase with all
     selected changes all. With Word wrap off, a long line is one line, the bar
     along the bottom is there, the text, the selection and Undo are as before,
-    and typing at the line's end scrolls to it; a short note has no bar; on
-    again, the line wraps and the bar is gone. After typing, "+" shows a new
-    empty note with nothing to undo; the strip reads 1, 2, + and the file holds
-    the first note and a page break right away. The current note's tab is white
-    down to the strip's bottom, the other gray. The wheel over the strip and
-    Ctrl+PgUp/PgDn show the note before and after, each with its text;
-    Ctrl+PgDn past the last shows a new one, and on that empty one makes none
-    and writes nothing. A note left empty is removed when another is shown, and
-    the next moves up. Change
+    and typing at the line's end scrolls to it; Shift and the wheel and a
+    sideways wheel scroll to the longest line's end and no further; a short
+    note has no bar; on again, the line wraps and the bar is gone. After
+    typing, "+" shows a new empty note with nothing to undo; the strip reads 1,
+    2, + and the file holds the first note and a page break right away. The
+    current note's tab is white down to the strip's bottom, the other gray. The
+    wheel over the strip and Ctrl+PgUp/PgDn show the note before and after,
+    each with its text; Ctrl+PgDn past the last shows a new one, and on that
+    empty one makes none and writes nothing. A note left empty is removed when
+    another is shown, and the next moves up. Change
     note title (sent the way the menu sends it) opens a box over the note's tab
     with the focus, the title, and room for 20 characters; Enter keeps "Shopping
     & more", which the tab shows instead of its number, the note's text
@@ -3000,8 +3003,9 @@ Write down what goes wrong, with the step:
     empty note and in a second window; on a few lines picked with the mouse,
     each sorts them and Ctrl+Z undoes it. Uppercase and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
-    Word wrap has its check mark; clicked, long lines run on and the scroll bar
-    at the bottom moves them, and the next start keeps it so.
+    Word wrap has its check mark; clicked, long lines run on, and the scroll bar
+    at the bottom, Shift and the wheel, and two fingers sideways on a touchpad
+    move them, and the next start keeps it so.
     Change note title opens the box over
     the tab, and typing a title there and pressing Enter shows it on the tab.
     Commands and codes opens its box, which the command-line checks open too.
