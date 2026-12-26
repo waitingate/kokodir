@@ -129,7 +129,7 @@ bool takenFromFolder(const std::wstring& dir, const std::wstring& name);
 struct Terminal {
     std::wstring program, args;
 };
-std::optional<Terminal> terminalProgram();
+Terminal terminalProgram();
 Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir);
 // The clipboard then holds just this text. `secret`: marked as Windows asks a password to be, so that neither the
 // clipboard's history (Win+V) nor its sync to other devices keeps it; not copied where a mark can't be set.
@@ -255,6 +255,8 @@ LONG notesAcross(HWND notes);
 void scrollAcross(HWND notes, LONG x);
 // The notes' own right-click menu, with or without a selection: what can't be done is gray (5.12). The caller frees it.
 HMENU notesMenu(HWND notes, bool selected);
+// The notes' text, each line ended by one character as the box itself counts them, and where its selection is in it.
+std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to);
 // The locked text the notes' caret or selection is inside (5.12): its letters from "lock:" up to its "}"; empty for
 // none.
 std::wstring lockedIn(HWND notes);

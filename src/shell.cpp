@@ -852,12 +852,12 @@ Ran runFilled(HWND owner, const std::wstring& line, const std::wstring& workDir,
     return start(owner, *program, space == line.npos ? nullptr : rest.c_str(), workDir, started);
 }
 
-std::optional<Terminal> terminalProgram() {
+Terminal terminalProgram() {
     // Kokodir's own choice, so never from kokodir-tools, and cmd from where Windows keeps it, whatever the PATH holds.
     // Windows Terminal is told "." for the folder: the one it is started in.
-    if (std::optional<std::wstring> wt = commandProgram(L"wt", false)) return Terminal{*wt, L"-d ."};
+    if (std::optional<std::wstring> wt = commandProgram(L"wt", false)) return {*wt, L"-d ."};
     wchar_t sys[MAX_PATH];
-    return Terminal{joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe"), L""};
+    return {joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe"), L""};
 }
 
 Ran startTerminal(HWND owner, const Terminal& terminal, const std::wstring& dir) {
@@ -1592,11 +1592,16 @@ void scrollAcross(HWND notes, LONG x) {
     SendMessageW(notes, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&at));
 }
 
-std::wstring lockedIn(HWND notes) {
+std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to) {
     std::wstring text = windowText(notes);
-    std::erase(text, L'\n');   // a line then ends in one character, as the box itself counts them
-    DWORD from = 0, to = 0;
+    std::erase(text, L'\n');
     SendMessageW(notes, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+    return text;
+}
+
+std::wstring lockedIn(HWND notes) {
+    DWORD from = 0, to = 0;
+    std::wstring text = notesPicked(notes, from, to);
     auto [at, size] = lockedAt(text, from, to);
     return size ? text.substr(at + 2, size - 3) : std::wstring();
 }

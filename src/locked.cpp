@@ -229,10 +229,8 @@ std::optional<std::wstring> App::unlock(std::wstring_view code, const wchar_t* c
 
 void App::lockText() {
     if (notesReadOnly()) return;
-    std::wstring note = windowText(notes_);
-    std::erase(note, L'\n');   // a line then ends in one character, as the box itself counts them
     DWORD from = 0, to = 0;
-    SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+    std::wstring note = notesPicked(notes_, from, to);
     // What is selected within one line fills the box in, without the blanks at its ends, and is what the locked text
     // takes the place of; with nothing so selected it goes in where the caret or the selection starts. A line's end
     // selected with the line, as three clicks select it, is no part of it: the box would start empty for that line.

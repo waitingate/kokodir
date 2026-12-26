@@ -4,8 +4,6 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
-#include <numeric>
-#include <unordered_map>
 
 namespace {
 

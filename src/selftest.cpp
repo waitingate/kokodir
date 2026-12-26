@@ -7628,15 +7628,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { open(dir, Nav::New); },
         [=, this] {
             if (!at(dir)) return false;
-            std::optional<Terminal> term = terminalProgram();
+            Terminal term = terminalProgram();
             std::optional<std::wstring> wt = commandProgram(L"wt", false);
             // The name only: the path of wt.exe has the user name in it.
-            selfTest_->note = term ? leafName(term->program) : L"(none)";
+            selfTest_->note = leafName(term.program);
             auto isCmd = [](const std::wstring& exe) {
                 return exe.size() > 8 && _wcsicmp(exe.substr(exe.size() - 8).c_str(), L"\\cmd.exe") == 0;
             };
-            bool program = term && (wt ? term->program == *wt && term->args == L"-d ."
-                                       : isCmd(term->program) && term->args.empty());
+            bool program = wt ? term.program == *wt && term.args == L"-d ." : isCmd(term.program) && term.args.empty();
             return program && samePath(terminalFolder(), dir);
         });
     add(L"(on This PC, in the home folder)", [=, this] { open(L"", Nav::New); },
@@ -8373,9 +8372,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=] {
             wchar_t sys[MAX_PATH] = {};
             std::wstring cmd = joinPath(std::wstring(sys, GetSystemDirectoryW(sys, MAX_PATH)), L"cmd.exe");
-            std::optional<Terminal> term = terminalProgram();
-            return term && !samePath(parentPath(term->program), tools) &&
-                   (toLower(leafName(term->program)) == L"wt.exe" || samePath(term->program, cmd)) &&
+            Terminal term = terminalProgram();
+            return !samePath(parentPath(term.program), tools) &&
+                   (toLower(leafName(term.program)) == L"wt.exe" || samePath(term.program, cmd)) &&
                    !commandProgram(probe, false) && samePath(commandProgram(probe).value_or(L""), kept);
         });
     add(L"(the tools folder taken away, the test folder back on the PATH, and the four files)",

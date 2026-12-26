@@ -244,8 +244,7 @@ void App::openTerminal() {
     std::wstring dir = terminalFolder();
     if (refused(dir)) return;   // it would open in another folder (5.4)
     inBackground([wnd = wnd_, dir, hold = holdProcess()] {   // a close doesn't stop it (4.9)
-        std::optional<Terminal> t = terminalProgram();
-        PostMessageW(wnd, WM_APP_TERMINAL, WPARAM(t ? startTerminal(wnd, *t, dir) : Ran::no), kFromWorker);
+        PostMessageW(wnd, WM_APP_TERMINAL, WPARAM(startTerminal(wnd, terminalProgram(), dir)), kFromWorker);
     });
 }
 
@@ -297,10 +296,8 @@ void App::openInNewWindow(const std::wstring& dir) {
 
 // Ctrl+Enter in the notes (5.12): the line the caret is in goes into the address bar and on from there, as if typed.
 void App::openNoteLine() {
-    std::wstring text = windowText(notes_);
-    std::erase(text, L'\n');   // a line then ends in one character, as the box itself counts them
-    DWORD caret = 0;
-    SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
+    DWORD caret = 0, to = 0;
+    std::wstring text = notesPicked(notes_, caret, to);
     size_t at = std::min<size_t>(caret, text.size());
     size_t start = at ? text.rfind(L'\r', at - 1) + 1 : 0;   // after the line end before the caret (none: 0)
     std::wstring line = text.substr(start, text.find(L'\r', at) - start);
