@@ -49,6 +49,7 @@ bool unicodeIni(const std::wstring& ini) {
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD n = 0, size = DWORD(text.size() * sizeof(wchar_t));
     bool written = WriteFile(f, text.data(), size, &n, nullptr) && n == size;
+    if (written) FlushFileBuffers(f);   // on the disk before it takes the old one's place; not every server can
     CloseHandle(f);
     if (written && MoveFileExW(temp.c_str(), ini.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         return true;
