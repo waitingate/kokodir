@@ -268,7 +268,7 @@ private:
     int iniNumber(const std::wstring& key, int fallback) const;   // a window number from kokodir.ini, bounded
     std::pair<SortKey, bool> savedSort() const;   // the list's sort as saved: column, and whether ascending
     void saveSettings();
-    bool takeNotes();   // their file to write, unless another window holds it
+    bool takeNotes(DWORD how);   // their file to write, unless another window holds it
     const wchar_t* holdNotes();   // takes it for a change, if it is as last read: else why not
     bool followNotes(bool tell, bool again = false);   // reads them again, and says if they can be changed here
     bool readNotes(bool again);   // from their file: whether it could be read
@@ -417,7 +417,7 @@ private:
     bool asking_ = false;          // the "Save these tabs?" box is up: a second WM_CLOSE is ignored (5.7)
     bool saveFailed_ = false;      // the notes couldn't be written: tried again by themselves (5.12)
     bool retrying_ = false;        // ...kNotesTimer is that try, which says nothing new; a change since makes it a save
-    bool lossTold_ = false;        // a close was held back once: the notes can't be saved (5.12)
+    bool lossTold_ = false;        // a close was held back once since the last change: the notes can't be saved (5.12)
     bool keepMaximized_ = false;   // a start with no focus showed not maximized what is saved so: it stays saved (5.11)
     bool filterEmpty_ = true;       // the filter box is empty, so it shows its funnel (hintProc)
     bool refreshQueued_ = false;

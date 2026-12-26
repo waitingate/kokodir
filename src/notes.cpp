@@ -13,8 +13,13 @@ static bool keepsText(const std::string& bytes) {
            (bytes.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()), nullptr, 0));
 }
 
-bool App::takeNotes() {
-    notesFile_ = CreateFileW(notesPath_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0,
+// Deleted while the window is open, it is not made anew: read then as empty, it would empty the box, which holds the
+// last copy of the notes. Only a start makes one (create).
+constexpr wchar_t kNotesGone[] = L"The notes' file is gone: here they can only be read; copy them, then start Kokodir "
+                                 L"again for a new one";
+
+bool App::takeNotes(DWORD how) {
+    notesFile_ = CreateFileW(notesPath_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, how, 0,
                              nullptr);
     return notesFile_ != INVALID_HANDLE_VALUE;
 }
@@ -25,9 +30,11 @@ bool App::takeNotes() {
 // held, else why it can't be.
 const wchar_t* App::holdNotes() {
     if (notesFile_ != INVALID_HANDLE_VALUE) return nullptr;
-    if (!takeNotes())
+    if (!takeNotes(OPEN_EXISTING))
         return GetLastError() == ERROR_SHARING_VIOLATION
                    ? L"The notes are being changed elsewhere: try again in a moment"
+               : GetLastError() == ERROR_FILE_NOT_FOUND
+                   ? kNotesGone
                    : L"Can't write the notes' file: the change is undone; check that its folder can be written to";
     std::string now;
     bool read = readAll(notesFile_, now);
@@ -49,18 +56,20 @@ const wchar_t* App::holdNotes() {
 // would turn away a change another window starts right then. Elsewhere the first change finds out (holdNotes).
 bool App::followNotes(bool tell, bool again) {
     if (notesFile_ != INVALID_HANDLE_VALUE || (titleBox_ && !again)) return true;
-    bool writes = true;
+    bool writes = true, gone = false;
     if (again || notesReadOnly()) {
         HANDLE file = CreateFileW(notesPath_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                  nullptr, OPEN_ALWAYS, 0, nullptr);
+                                  nullptr, OPEN_EXISTING, 0, nullptr);
         writes = file != INVALID_HANDLE_VALUE || GetLastError() == ERROR_SHARING_VIOLATION;
+        gone = !writes && GetLastError() == ERROR_FILE_NOT_FOUND;
         if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }
     bool read = readNotes(again), utf8 = keepsText(notesRead_), kept = utf8 && notesKept_;
     bool may = writes && read && kept;
     SendMessageW(notes_, EM_SETREADONLY, !may, 0);
     if (!may && tell)
-        setMessage(!read  ? L"The notes' file can't be read: here they can't be changed"
+        setMessage(gone   ? kNotesGone
+                   : !read ? L"The notes' file can't be read: here they can't be changed"
                    : !utf8 ? L"The notes' file is not UTF-8 text: here it can only be read; save it as UTF-8 to "
                              L"change it"
                    : !kept ? L"The notes' file has characters the notes can't keep: here it can only be read; fix it "
@@ -252,9 +261,21 @@ bool App::writeNotes(bool quiet) {
     std::string bytes = toUtf8(pairedOnly(notesText()));
     auto write = [&] {
         DWORD n = 0;
+        // Room for more than the file has is asked for first: on a full disk it stays as it was, not half written over.
+        FILE_ALLOCATION_INFO room{};
+        room.AllocationSize.QuadPart = LONGLONG(bytes.size());
+        if (bytes.size() > notesRead_.size() &&
+            !SetFileInformationByHandle(notesFile_, FileAllocationInfo, &room, sizeof room) &&
+            GetLastError() == ERROR_DISK_FULL)
+            return false;
         SetFilePointer(notesFile_, 0, nullptr, FILE_BEGIN);
-        return WriteFile(notesFile_, bytes.data(), DWORD(bytes.size()), &n, nullptr) && n == bytes.size() &&
-               SetEndOfFile(notesFile_);
+        if (!WriteFile(notesFile_, bytes.data(), DWORD(bytes.size()), &n, nullptr) || n != bytes.size() ||
+            !SetEndOfFile(notesFile_))
+            return false;
+        // On the disk now, not some seconds later: a power cut then finds them whole. A server that can't do that has
+        // the notes all the same.
+        FlushFileBuffers(notesFile_);
+        return true;
     };
     bool saved = write(), changed = false;
     // A file that can't be written any more (its share or stick went and came back) is opened afresh, once, and written
@@ -262,7 +283,7 @@ bool App::writeNotes(bool quiet) {
     // The start of these very notes over that is this window's own too: as far as the write that failed got them there.
     if (HANDLE dead = notesFile_; !saved) {
         std::string now;
-        bool taken = takeNotes(), read = taken && readAll(notesFile_, now);
+        bool taken = takeNotes(OPEN_EXISTING), read = taken && readAll(notesFile_, now);
         size_t own = size_t(std::mismatch(now.begin(), now.end(), bytes.begin(), bytes.end()).first - now.begin());
         changed = taken && !(read && !now.compare(own, now.npos, notesRead_, std::min(own, notesRead_.size())));
         if (changed) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
@@ -277,7 +298,8 @@ bool App::writeNotes(bool quiet) {
         if (std::exchange(saveFailed_, false)) setMessage(L"Notes saved");   // the failure the status bar told is over
     } else if (changed) {
         saveFailed_ = false;   // not tried again by itself: what the file holds now is another window's
-        warn(L"The notes' file changed elsewhere: not saved over it");
+        warn(L"The notes' file changed elsewhere: not saved over it; copy what you typed, then close this window "
+             L"twice");
     } else {
         saveFailed_ = true;
         if (!quiet) warn(L"Can't save the notes");

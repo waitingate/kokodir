@@ -1386,17 +1386,20 @@ is on a monitor.
   only if it still holds what this window last read or saved, or the start of
   the text being saved over that, as a save that failed half-way leaves it; if
   another window saved there meanwhile, that stays ("The notes' file changed
-  elsewhere: not saved over it"). A save that still fails says "Can't save the
-  notes" (Ctrl+S says it again). On this PC's own drives it is tried again
-  every 5 s, quietly, and "Notes saved" says when it is done; on a share,
-  where each try could wait for Windows' timeout, the next change, Ctrl+S or
-  the close tries again. A write Windows reports as shorter than asked is a
-  failed save. A
-  file of 2 GB or more can't be read. A lone half of a surrogate pair, which
-  UTF-8 can't hold, is saved as "?". Ctrl+S in the notes saves at once,
-  says "Notes saved", and doesn't save tabs (5.7). A window closed while its
-  notes can't be saved stays open once: "Can't save the notes: closing again
-  loses what was typed in them".
+  elsewhere: not saved over it; copy what you typed, then close this window
+  twice"). A save that still fails says "Can't save the notes" (Ctrl+S says it
+  again). On this PC's own drives it is tried again every 5 s, quietly, and
+  "Notes saved" says when it is done; on a share, where each try could wait for
+  Windows' timeout, the next change, Ctrl+S or the close tries again. A write
+  Windows reports as shorter than asked is a failed save. Room for longer notes
+  is asked for before anything is written, so a full disk leaves the file as it
+  was, and once written they are put on the disk at once, so that a power cut
+  later finds them whole. A file of 2 GB or more can't be read. A lone half of
+  a surrogate pair, which UTF-8 can't hold, is saved as "?". Ctrl+S in the
+  notes saves at once, says "Notes saved", and doesn't save tabs (5.7). A
+  window closed while its notes can't be saved stays open once: "Can't save the
+  notes: closing again loses what was typed in them". It stays once more if
+  something was typed since.
 - Shown read-only, never written: a notes file that isn't UTF-8 text or contains
   a NUL ("The notes' file is not UTF-8 text: here it can only be read"); one
   with characters the box would change (U+2028, U+2029 and a vertical tab into
@@ -1404,12 +1407,15 @@ is on a monitor.
   blanks), or with more than 1000 notes, the first 1000 shown ("The notes' file
   has characters the notes can't keep: here it can only be read"); one that
   opens but can't be read ("The notes' file can't be read: here they can't be
-  changed"); one that can't be written, as in a folder the window can't write
-  to ("The notes' file can't be written: here it can only be read"), as found
-  at the start or by the first change, which is undone (below). There
-  copy, drag out, Ctrl+Enter and switching notes work; typing, dropping and "+"
-  don't. Each message shows when the notes get the focus, or on Ctrl+S or "+".
-  Nothing is written then, so an editor can fix the file, and the notes can be
+  changed"); one deleted since the start, whose notes stay in the box ("The
+  notes' file is gone: here they can only be read"), as no empty one is made in
+  its place before the next start; one that can't be written, as in a folder
+  the window can't write to ("The notes' file can't be written: here it can
+  only be read"), as found at the start or by the first change, which is undone
+  (below). There copy, drag out, Ctrl+Enter and switching notes work; typing,
+  dropping and "+" don't. Each message shows when the notes get the focus, or
+  on Ctrl+S or "+". Nothing is written then, so an editor can fix the file, and
+  the notes can be
   changed again once it is. In a folder it can't write to, a window without a
   notes file has no notes ("No notes here: this folder can't be written to").
 - Any window can change the notes, and so can a window on another PC that runs

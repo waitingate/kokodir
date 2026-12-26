@@ -245,7 +245,7 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     std::wstring toolsDir = cmd.selfTest ? cmd.folders.at(0) + L"-tools" : toolsFolderFor(parentPath(exe));
     toolsUnused_ = toolsDir.empty();
     setToolsFolder(toolsDir);
-    bool notesMade = takeNotes();
+    bool notesMade = takeNotes(OPEN_ALWAYS);
     if (notesMade) CloseHandle(std::exchange(notesFile_, INVALID_HANDLE_VALUE));
     if ((notesMade || exists(notesPath_)) && LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         // Read-only to start with where their file couldn't be opened to write, so that followNotes asks why.
@@ -691,7 +691,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             // (holdNotes); one that can't is undone by a save posted now, which comes before the next key: not here,
             // inside the box's own change. A text set by the code is no change (its modified flag is clear), and notes
             // that can only be read never hold it.
-            if (SendMessageW(notes_, EM_GETMODIFY, 0, 0) && !notesReadOnly() && holdNotes())
+            bool modified = SendMessageW(notes_, EM_GETMODIFY, 0, 0) != 0;
+            if (modified) lossTold_ = false;   // a close was told of what was typed until then, not of this
+            if (modified && !notesReadOnly() && holdNotes())
                 PostMessageW(wnd_, WM_TIMER, kNotesTimer, 0);
             else SetTimer(wnd_, kNotesTimer, 2000, nullptr);
             retrying_ = false;   // a save of a new change that fails says so

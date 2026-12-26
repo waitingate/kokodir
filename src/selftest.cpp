@@ -9431,6 +9431,38 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetFocus(notes_);
         },
         [=, this] { return !readOnly() && windowText(notes_) == L"milk"; });
+    // Deleted while the window is open, by the user or a sync program: the box holds the last copy of the notes.
+    const std::wstring goneNotes = L"The notes' file is gone: here they can only be read; copy them, then start "
+                                   L"Kokodir again for a new one";
+    add(L"notes whose file was deleted stay in the box, only to read, and the status bar says why; no empty file takes "
+        L"its place (5.12)",
+        [=, this] {
+            DeleteFileW(notesAt.c_str());
+            for (int i = 0; i < 2; ++i) {   // the second read finds them read-only already
+                SetFocus(list_.hwnd());
+                SetFocus(notes_);
+            }
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == goneNotes && readOnly() && windowText(notes_) == L"milk" && !exists(notesAt);
+        });
+    add(L"...and a file put back there is read, and the notes can be changed again (5.12)",
+        [=] { readAgain("oat milk"); },
+        [=, this] { return !readOnly() && windowText(notes_) == L"oat milk"; });
+    add(L"...a key typed when the file has gone since it was read is undone, and the notes stay too (5.12)",
+        [=, this] {
+            DeleteFileW(notesAt.c_str());
+            setMessage(L"");
+            selfTestType(L"!");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return tells(goneNotes) && readOnly() && windowText(notes_) == L"oat milk" && !modified() &&
+                   !exists(notesAt);
+        });
+    add(L"(their file back)", [=] { readAgain("milk"); },
+        [=, this] { return !readOnly() && windowText(notes_) == L"milk"; });
     // Their file can't be written any more, as a share's that went and came back: it is swapped for one that only reads.
     // `meanwhile`: what another window that had the file while it was gone saved there.
     auto unwritable = [=, this](const std::string& meanwhile = "") {
@@ -9523,12 +9555,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             return notesFile() == "other window" && SendMessageW(notes_, EM_GETMODIFY, 0, 0) &&
-                   message() == L"The notes' file changed elsewhere: not saved over it";
+                   message() == L"The notes' file changed elsewhere: not saved over it; copy what you typed, then "
+                                L"close this window twice";
         });
     // A close that can't save them: the file is held elsewhere as well, and can't be opened afresh. A rename box open
     // in the list then is closed as Esc closes it, before anything else (4.2): whatever follows, no question can give
     // its half-typed name to the file.
     auto closingBox = std::make_shared<bool>(false);
+    static bool lossHeld = false;
     add(L"a window whose notes can't be saved stays when it is closed, once, and says so, and a rename box open then "
         L"is closed with its name dropped (5.12, 4.2)",
         [=, this] {
@@ -9561,6 +9595,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             selfTest_->note = GetFocus() == notesBar_ ? L"the focus is on the strip" : L"";
             return IsWindow(wnd_) && !titleBox_ && label(0) == L"Held" && GetFocus() == notes_ &&
+                   message() == L"Can't save the notes: closing again loses what was typed in them";
+        });
+    add(L"...a second close would lose them, but not what was typed since the first: that is held for once more (5.12)",
+        [=, this] {
+            selfTestType(L"more");
+            setMessage(L"");
+            lossHeld = !lossTold_;
+            if (lossHeld) SendMessageW(wnd_, WM_CLOSE, 0, 0);   // else it would end the test
+        },
+        [=, this] {
+            return lossHeld && IsWindow(wnd_) &&
                    message() == L"Can't save the notes: closing again loses what was typed in them";
         });
     add(L"(their file back, and the notes empty)",
