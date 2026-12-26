@@ -234,6 +234,7 @@ void App::editNotes(WORD item) {
 // Word wrap on the notes' menu (5.12): off, a line is as long as its text, and the box has a scroll bar along the bottom
 // while one is wider than it. The box keeps the text, the selection, the undo list and the line at its top.
 void App::switchNotesWrap() {
+    SendMessageW(notes_, WM_HSCROLL, SB_LEFT, 0);   // or a note taller than the box would wrap and stay scrolled sideways
     SendMessageW(notes_, EM_SETOPTIONS, ECOOP_XOR, ECO_AUTOHSCROLL);
     bool wrap = notesWrap(notes_);
     SendMessageW(notes_, EM_SETTARGETDEVICE, 0, !wrap);

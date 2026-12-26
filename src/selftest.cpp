@@ -1852,7 +1852,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                               (ok ? L", as it should" : L", wrong");
         },
         [=, this] { return selfTest_->note.ends_with(L"should"); });
-    add(L"...a short note has no such bar, another note's long line has it, and on again, the lines wrap without it (5.12)",
+    add(L"...a short note has no such bar, another note's long line has it, and on again, while scrolled sideways, the "
+        L"lines wrap from their start without it, and Shift and the wheel moves nothing sideways (5.12)",
         [=, this] {
             std::wstring text = windowText(notes_);
             SetWindowTextW(notes_, L"short");
@@ -1861,13 +1862,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SetWindowTextW(notes_, text.c_str());
             UpdateWindow(notes_);
             *wrapSeen += L", " + wrapState();
+            for (int i = 0; i < 6; ++i) text += L"\r\n" + text;   // taller than the box: a short one puts itself right
+            SetWindowTextW(notes_, text.c_str());
+            UpdateWindow(notes_);
+            SendMessageW(notes_, WM_MOUSEHWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
+            if (across().first == 0) *wrapSeen += L" not scrolled";
             sortNotesBy(kWrapNotes);
+            *wrapSeen += L", then " + std::to_wstring(across().first);
+            SendMessageW(notes_, WM_MOUSEHWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
         },
         [=, this] {
-            POINT place{};
-            SendMessageW(notes_, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&place));
             selfTest_->note = *wrapSeen + L", " + wrapState();
-            return *wrapSeen == L"1 off, 2 off bar" && wrapState().ends_with(L" on") && place.x == 0 &&
+            return *wrapSeen == L"1 off, 2 off bar, then 0" && wrapState().ends_with(L" on") && across().first == 0 &&
                    SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) > 2;
         });
     emptyNotes(L"(empty the notes again)");
