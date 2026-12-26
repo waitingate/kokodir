@@ -9801,18 +9801,21 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // Deleted while the window is open, by the user or a sync program: the box holds the last copy of the notes.
     const std::wstring goneNotes = L"The notes' file is gone: here they can only be read; copy them, then start "
                                    L"Kokodir again for a new one";
+    auto goneTold = std::make_shared<std::wstring>();
     add(L"notes whose file was deleted stay in the box, only to read, and the status bar says why; no empty file takes "
         L"its place (5.12)",
         [=, this] {
             DeleteFileW(notesAt.c_str());
-            for (int i = 0; i < 2; ++i) {   // the second read finds them read-only already
+            goneTold->clear();
+            for (int i = 0; i < 2; ++i) {   // the first read finds them gone, the second only to read already
                 SetFocus(list_.hwnd());
                 SetFocus(notes_);
+                *goneTold += message() == goneNotes ? L"gone " : message() + L" ";
             }
         },
         [=, this] {
-            selfTest_->note = message();
-            return message() == goneNotes && readOnly() && windowText(notes_) == L"milk" && !exists(notesAt);
+            selfTest_->note = *goneTold;
+            return *goneTold == L"gone gone " && readOnly() && windowText(notes_) == L"milk" && !exists(notesAt);
         });
     add(L"...and a file put back there is read, and the notes can be changed again (5.12)",
         [=] { readAgain("oat milk"); },

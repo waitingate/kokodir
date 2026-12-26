@@ -56,19 +56,20 @@ const wchar_t* App::holdNotes() {
 // would turn away a change another window starts right then. Elsewhere the first change finds out (holdNotes).
 bool App::followNotes(bool tell, bool again) {
     if (notesFile_ != INVALID_HANDLE_VALUE || (titleBox_ && !again)) return true;
-    bool writes = true, gone = false;
+    bool writes = true;
     if (again || notesReadOnly()) {
         HANDLE file = CreateFileW(notesPath_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                   nullptr, OPEN_EXISTING, 0, nullptr);
         writes = file != INVALID_HANDLE_VALUE || GetLastError() == ERROR_SHARING_VIOLATION;
-        gone = !writes && GetLastError() == ERROR_FILE_NOT_FOUND;
         if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }
     bool read = readNotes(again), utf8 = keepsText(notesRead_), kept = utf8 && notesKept_;
     bool may = writes && read && kept;
     SendMessageW(notes_, EM_SETREADONLY, !may, 0);
+    bool gone = !read && GetFileAttributesW(notesPath_.c_str()) == INVALID_FILE_ATTRIBUTES &&
+                GetLastError() == ERROR_FILE_NOT_FOUND;
     if (!may && tell)
-        setMessage(gone   ? kNotesGone
+        setMessage(gone    ? kNotesGone
                    : !read ? L"The notes' file can't be read: here they can't be changed"
                    : !utf8 ? L"The notes' file is not UTF-8 text: here it can only be read; save it as UTF-8 to "
                              L"change it"
