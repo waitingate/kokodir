@@ -54,6 +54,7 @@ $exe = "$work\kokodir.exe"
 strip -o $exe "$work\build\kokodir.exe"; Check 'strip'
 RunScript "$tests\exe-checks.ps1" -Exe $exe; Check 'exe checks'
 RunScript "$tests\cli-checks.ps1" -Exe $exe; Check 'CLI checks'
+RunScript "$tests\menu-checks.ps1" -Exe $exe; Check 'menu checks'
 RunScript "$tests\watch-windows.ps1" -Exe "$work\build\kokodir-test.exe"; Check 'self-test'
 
 # The zip holds a kokodir folder, so that Kokodir gets a folder of its own wherever it is unpacked (none of its

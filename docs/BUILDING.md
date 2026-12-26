@@ -134,7 +134,7 @@ powershell -File scripts\build.ps1 -Test
 After the build it runs, stopping at the first failure:
 
 1. the unit tests and the exe checks;
-2. the command-line checks;
+2. the command-line checks and the menu checks;
 3. the self-test, with the popup watch.
 
 About six minutes, mostly the self-test.
@@ -157,6 +157,9 @@ About six minutes, mostly the self-test.
   various command lines, broken and missing settings, This PC, a folder it
   can't write to, and a PATH and Home on servers that never answer (those wait
   10 to 30 s for Windows to give up).
+- `tests\menu-checks.ps1` opens Kokodir's real menus and questions, chooses in
+  them, and checks what that left behind. All of it runs on a desktop of its
+  own (a Windows desktop nobody sees), so nothing shows on the screen.
 - `tests\watch-windows.ps1` runs the self-test and lists every window that
   pops up meanwhile, from any program. It closes none. A dialog of the
   self-test's own, or a window of a program it started, fails the run; so does
@@ -168,6 +171,7 @@ By hand:
 build\unit_tests.exe
 powershell -File tests\exe-checks.ps1 -Exe build\kokodir.exe
 powershell -File tests\cli-checks.ps1 -Exe build\kokodir.exe
+powershell -File tests\menu-checks.ps1 -Exe build\kokodir.exe
 powershell -File tests\watch-windows.ps1 -Exe build\kokodir-test.exe
 ```
 
@@ -221,6 +225,7 @@ cmake -S . -B build-cov -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS=--c
 cmake --build build-cov
 build-cov\unit_tests.exe
 powershell -File tests\cli-checks.ps1 -Exe build-cov\kokodir.exe
+powershell -File tests\menu-checks.ps1 -Exe build-cov\kokodir.exe
 powershell -File tests\watch-windows.ps1 -Exe build-cov\kokodir-test.exe
 Get-ChildItem build-cov -Recurse -Filter *.gcda | ForEach-Object { gcov -n $_.FullName } | Select-String -Context 0,1 "src[\\/]\w+\.cpp'$"
 ```
@@ -246,6 +251,7 @@ $env:ASAN_OPTIONS = "log_path='$PWD\build-asan\asan'"
 $env:UBSAN_OPTIONS = "print_stacktrace=1:log_path='$PWD\build-asan\ubsan'"
 build-asan\unit_tests.exe
 powershell -File tests\cli-checks.ps1 -Exe build-asan\kokodir.exe
+powershell -File tests\menu-checks.ps1 -Exe build-asan\kokodir.exe
 powershell -File tests\watch-windows.ps1 -Exe build-asan\kokodir-test.exe
 Get-ChildItem build-asan -Filter *san.*
 ```
@@ -365,9 +371,9 @@ It refuses if there are uncommitted changes, the two lines of `version.h`
 disagree, the version is already in `release\` or tagged on another commit, a
 build variable like `CXXFLAGS` is set, or the repository path has a space.
 Otherwise it builds the last commit in a clean copy, runs the unit tests, exe
-checks and command-line checks on the exe that ships and the self-test on
-`kokodir-test.exe`, and leaves the three files in `release\` (about seven
-minutes). Delete them to build the same version again.
+checks, command-line checks and menu checks on the exe that ships and the
+self-test on `kokodir-test.exe`, and leaves the three files in `release\`
+(about seven minutes). Delete them to build the same version again.
 
 ### Not done yet: signing, and VirusTotal
 

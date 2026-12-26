@@ -1,0 +1,277 @@
+# Checks of the menus and questions of kokodir.exe as they really come up (7.3), on a desktop of their own: nothing
+# shows on the screen, and the keyboard, the mouse and the focus stay with whoever uses the PC. Uses a private copy of
+# the exe in a temp folder. What a choice does is checked by what it leaves: a file, a window, a line in kokodir.ini.
+#
+#   powershell -File tests\menu-checks.ps1 -Exe build\kokodir.exe
+param([Parameter(Mandatory)][string]$Exe, [string]$Inside)   # -Inside: the folder, for the part on the other desktop
+. "$PSScriptRoot\check.ps1"
+
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Ui {
+  delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr menu);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr menu, uint item, StringBuilder s, int n, uint flags);
+  [DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr devmode, int flags, uint access, IntPtr sa);
+  [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr h);
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct STARTUPINFO { public int cb; public string lpReserved, lpDesktop, lpTitle; public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags; public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError; }
+  [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int pid, tid; }
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, int flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+  [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+  [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, int code);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  // Runs a command line on a desktop of its own, for ms at most. False: it did not start, or was ended.
+  public static bool OnOwnDesktop(string desktop, string cmd, uint ms) {
+    IntPtr d = CreateDesktopW(desktop, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);   // GENERIC_ALL
+    if (d == IntPtr.Zero) return false;
+    var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(si); si.lpDesktop = "WinSta0\\" + desktop; PROCESS_INFORMATION pi;
+    bool ok = CreateProcessW(null, new StringBuilder(cmd), IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref si, out pi);   // CREATE_NO_WINDOW
+    if (ok) {
+      ok = WaitForSingleObject(pi.hProcess, ms) == 0;
+      if (!ok) TerminateProcess(pi.hProcess, 1);
+      CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    CloseDesktop(d);
+    return ok;
+  }
+  // This desktop's visible windows of a class, of one process or (0) any.
+  public static IntPtr[] Windows(uint pid, string cls) {
+    var found = new List<IntPtr>();
+    EnumWindows((h, p) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      var c = new StringBuilder(64); GetClassName(h, c, 64);
+      if ((pid == 0 || owner == pid) && IsWindowVisible(h) && c.ToString() == cls) found.Add(h);
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+  // Sizes and places as Kokodir has them: else Windows scales those in a message, the -1, -1 of the menu key among them.
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+  public static int Width(IntPtr h) { RECT r; GetClientRect(h, out r); return r.Right; }
+  public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
+  public static string Class(IntPtr h) { var s = new StringBuilder(64); GetClassName(h, s, 64); return s.ToString(); }
+  // An open menu's lines, "" for a separator, without what follows a tab or marks a letter.
+  public static string[] Lines(IntPtr menuWindow) {
+    IntPtr menu = SendMessage(menuWindow, 0x01E1, IntPtr.Zero, IntPtr.Zero);   // MN_GETHMENU
+    var lines = new List<string>();
+    for (uint i = 0; i < GetMenuItemCount(menu); i++) {
+      var s = new StringBuilder(256); GetMenuString(menu, i, s, 256, 0x400);   // MF_BYPOSITION
+      lines.Add(s.ToString().Split('\t')[0].Replace("&", ""));
+    }
+    return lines.ToArray();
+  }
+}
+'@
+
+function WaitFor([scriptblock]$what, [int]$ms = 10000) {   # asks every 50 ms until $what gives something, for $ms at most
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($true) {
+    $got = & $what
+    if ($got -or $clock.ElapsedMilliseconds -ge $ms) { return $got }
+    Start-Sleep -Milliseconds 50
+  }
+}
+
+if (-not $Inside) {
+  $dir = Join-Path $env:TEMP 'kokodir-menu-checks'
+  function StopMine {   # the copies a run left open, by where their exe is
+    Get-CimInstance Win32_Process -Filter "Name like 'kokodir%'" |
+      Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$dir\", 'OrdinalIgnoreCase') } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+  # By cmd and with \\?\ in front: PowerShell can't remove the folder below whose name ends in a blank.
+  function Clear-Dir { if (Test-Path $dir) { cmd /c "rd /s /q `"\\?\$dir`"" } }
+  StopMine
+  Clear-Dir
+  if (Test-Path $dir) { "can't remove $dir (a copy from an earlier run still open?)"; exit 1 }
+  foreach ($d in 'app\kokodir-tools', 'temp', 'files\sub', 'files\t1', 'files\t2', 'files\t3') { New-Item -ItemType Directory (Join-Path $dir $d) | Out-Null }
+  Copy-Item $Exe (Join-Path $dir 'app\kokodir.exe')
+  Copy-Item $Exe (Join-Path $dir 'app\kokodir-tools\second.exe')
+  foreach ($f in 'one.txt', 'two.txt') { [IO.File]::WriteAllText((Join-Path $dir "files\$f"), $f) }
+  $log = Join-Path $dir 'log.txt'
+  $ended = [Ui]::OnOwnDesktop('kokodir-menu-checks', ("powershell.exe -NoProfile -ExecutionPolicy Bypass -Command " +
+    "`"& '$PSCommandPath' -Exe '$Exe' -Inside '$dir' *> '$log'; exit `$LASTEXITCODE`""), 180000)
+  StopMine
+  $said = if (Test-Path $log) { @(Get-Content $log) } else { @() }
+  $said | Where-Object { $_ -match '^(ok|FAIL) ' }
+  $failures = @($said -match '^FAIL ').Count
+  Check ($ended -and $said -contains 'the end') 'the checks on their own desktop ran to their end'
+  if (-not $failures) { Clear-Dir } else { $said | Where-Object { $_ -notmatch '^(ok|FAIL) ' } }
+  FinishChecks
+  exit 0
+}
+
+# From here on: on the other desktop. An error ends it before its last line, which fails the run.
+$ErrorActionPreference = 'Stop'
+[void][Ui]::SetThreadDpiAwarenessContext([IntPtr](-4))   # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+$app = Join-Path $Inside 'app'; $files = Join-Path $Inside 'files'; $ini = Join-Path $app 'kokodir.ini'
+$env:TEMP = $env:TMP = Join-Path $Inside 'temp'   # a copy's crash log
+function Post($h, [uint32]$m, [long]$w = 0, [long]$l = 0) { [void][Ui]::PostMessage($h, $m, [IntPtr]$w, [IntPtr]$l) }
+function Ask($id, [uint32]$m, [long]$w = 0) { [Ui]::SendMessage([Ui]::GetDlgItem($win, $id), $m, [IntPtr]$w, [IntPtr]::Zero).ToInt64() }
+function Start-Copy([string]$arguments, [string]$title) {   # $p and $win: the copy, once it shows that folder
+  $with = if ($arguments) { @{ ArgumentList = $arguments } } else { @{} }
+  $script:p = Start-Process (Join-Path $app 'kokodir.exe') @with -PassThru
+  [void]$p.Handle
+  $script:win = WaitFor { [Ui]::Windows($p.Id, $class) | Where-Object { [Ui]::Title($_) -eq $title } | Select-Object -First 1 }
+}
+function Boxes { [Ui]::Windows($p.Id, '#32770') }
+function Open-Menu($control) { Post $win 0x7B ([Ui]::GetDlgItem($win, $control).ToInt64()) -1 }   # WM_CONTEXTMENU, by its key
+# Waits for a menu, reads its lines, and chooses one as the arrow keys and Enter do, or none (Esc). Gives the lines.
+function Choose([string]$line) {
+  $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Select-Object -First 1 }
+  if (-not $menu) { return @() }
+  $lines = [Ui]::Lines($menu)
+  $at = if ($line) { [Array]::IndexOf($lines, $line) } else { -1 }
+  if ($at -ge 0) {
+    [void][Ui]::SendMessage($menu, 0x1E5, [IntPtr]$at, [IntPtr]::Zero)   # MN_SELECTITEM
+    Post $menu 0x100 0x0D   # WM_KEYDOWN, VK_RETURN
+  } else { Post $menu 0x100 0x1B }   # VK_ESCAPE
+  [void](WaitFor { -not [Ui]::Windows($p.Id, '#32768') } 5000)
+  "menu: $($lines -join '|')" | Write-Host   # shown when a check failed
+  $lines
+}
+function Go([string]$typed) {   # typed in the address bar, with Enter
+  [void][Ui]::SendMessage([Ui]::GetDlgItem($win, 103), 0xC, [IntPtr]::Zero, $typed)   # WM_SETTEXT
+  Post ([Ui]::GetDlgItem($win, 103)) 0x100 0x0D
+}
+function Close-Copy {
+  Post $win 0x10   # WM_CLOSE
+  if (-not $p.WaitForExit(10000)) { $p.Kill(); return $false }
+  $p.ExitCode -eq 0
+}
+$class = 'Kokodir'   # of its main window
+$list = 108; $tree = 107; $homeButton = 113; $more = 115; $notes = 111
+
+# The empty space's menu: Kokodir's own lines first, then Windows' (5.8). Open in new window: a second window.
+Start-Copy "--tab=`"$files`"" 'files'
+[void](WaitFor { (Ask $list 0x1004) -eq 6 })   # LVM_GETITEMCOUNT
+Open-Menu $list
+$lines = @(Choose 'Open in new window')
+Check (($lines[0..4] -join '|') -eq 'Paste|Paste shortcut|Open in new window|Open in Explorer|Search in Explorer' -and $lines.Count -gt 7) `
+  "the empty space's menu has Kokodir's lines, then Windows'"
+$second = WaitFor { [Ui]::Windows(0, $class) | Where-Object { $_ -ne $win -and [Ui]::Title($_) -eq 'files' } | Select-Object -First 1 }
+Check ([bool]$second) 'Open in new window opens the folder in a second window'
+if ($second) { Post $second 0x10; [void](WaitFor { -not [Ui]::IsWindowVisible($second) }) }
+
+# The "..." menu: a line does what its key does (5.1).
+Post $win 0x111 $more   # WM_COMMAND
+$was = [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree))
+$lines = @(Choose 'Folder tree')
+$gone = WaitFor { -not [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree)) } 5000
+Post $win 0x111 $more
+[void](Choose 'Folder tree')
+$back = WaitFor { [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree)) } 5000
+Check ($was -and $gone -and $back) "the ... menu hides the folder tree and shows it again"
+
+# Home's menu: this folder as Home, saved at once (5.1).
+Open-Menu $homeButton
+$lines = @(Choose 'Make this folder Home')
+$saved = WaitFor { (Test-Path $ini) -and (Select-String -LiteralPath $ini -SimpleMatch "Home=$files" -Quiet) } 5000
+Check $saved "Home's menu makes the folder shown Home, in kokodir.ini at once"
+
+# The tree's menu is Windows' own, for the node picked (TVM_SELECTITEM, TVGN_CARET; its first, TVM_GETNEXTITEM).
+[void][Ui]::SendMessage([Ui]::GetDlgItem($win, $tree), 0x110B, [IntPtr]9, [IntPtr](Ask $tree 0x110A 0))
+Open-Menu $tree
+$lines = @(Choose '')
+Check ($lines -contains 'Properties') "a tree folder's menu is Windows'"
+Check (Close-Copy) 'after these the window closes, with exit code 0'
+
+# An item's menu, on the file the start selected: Rename opens the box in the list, Properties Windows' own window, Pick
+# keeps the file for Copy picked items here in another folder (5.13).
+Start-Copy "`"$files\one.txt`"" 'files'
+[void](WaitFor { (Ask $list 0x1032) -eq 1 })   # LVM_GETSELECTEDCOUNT
+Open-Menu $list
+$lines = @(Choose 'Rename')
+$edit = WaitFor { (Ask $list 0x1018) -ne 0 } 5000   # LVM_GETEDITCONTROL
+Check $edit "a file's menu renames it in the list"
+[void](Ask $list 0x10B3)   # LVM_CANCELEDITLABEL
+Open-Menu $list
+[void](Choose 'Properties')
+$box = WaitFor { Boxes | Where-Object { [Ui]::Title($_) -like '*one*' } | Select-Object -First 1 } 15000
+Check ([bool]$box) "a file's menu shows Windows' Properties for it"
+if ($box) { Post $box 0x10; [void](WaitFor { -not (Boxes) }) }
+Open-Menu $list
+[void](Choose 'Pick')
+[void](WaitFor { -not (Boxes) })
+$status = [Ui]::GetDlgItem($win, 109)   # "1 item picked" at the status bar's right end, clicked once it is there
+[void](WaitFor { (Ask 109 0x406) -eq 3 })   # SB_GETPARTS
+Post $status 0x202 0 ([Ui]::Width($status) - 60 + (4 -shl 16))   # WM_LBUTTONUP, left of the grip
+$lines = @(Choose '')
+Check (($lines -join '|') -eq 'Move here|Copy here|Clear picked items') "a click on the status bar's picked items gives their menu"
+Go "$files\sub"
+[void](WaitFor { [Ui]::Title($win) -eq 'sub' })
+Open-Menu $list
+$lines = @(Choose 'Copy picked items here')
+$copied = WaitFor { Test-Path "$files\sub\one.txt" }
+Check ($copied -and (Test-Path "$files\one.txt")) "a picked file is copied by the menu of the folder shown"
+
+# The notes' question (5.12): a held Enter does not answer it, Cancel runs nothing, Run runs the line, and Don't ask
+# again is in kokodir.ini at once. The line starts a second Kokodir, from kokodir-tools: a console program's window would
+# come up on the screen, where Windows Terminal is what Windows opens for one.
+function Second { [Ui]::Windows(0, $class) | Where-Object { [Ui]::Title($_) -eq 't1' } | Select-Object -First 1 }
+function Ask-Run {   # the note's line run, as the notes' menu does it (kRunNoteLine); its question
+  Post $win 0x111 205
+  WaitFor { Boxes | Select-Object -First 1 } 5000
+}
+[void][Ui]::SendMessage([Ui]::GetDlgItem($win, $notes), 0xC, [IntPtr]::Zero, "second --tab=`"$files\t1`"")
+$box = Ask-Run
+if ($box) { Post $box 0x100 0x0D 0x40000001; Start-Sleep -Milliseconds 500 }   # WM_KEYDOWN, a repeat of a key held
+$held = $box -and [Ui]::IsWindowVisible($box)
+if ($box) { Post $box 0x466 2; [void](WaitFor { -not (Boxes) }) }   # TDM_CLICK_BUTTON, IDCANCEL
+Start-Sleep -Milliseconds 500
+$none = -not (Second)
+Check ($box -and $held -and $none) "the notes ask before a line runs; a held Enter doesn't answer, and Cancel runs nothing (asked: $([bool]$box), stayed: $held, nothing ran: $none)"
+$box = Ask-Run
+if ($box) { Post $box 0x471 1; Post $box 0x466 1 }   # TDM_CLICK_VERIFICATION, then IDOK
+$ran = WaitFor { Second }
+if ($ran) { Post $ran 0x10; [void](WaitFor { -not (Second) }) }
+$kept = WaitFor { Select-String -LiteralPath $ini -Pattern '^AskNotes=0$' -Quiet } 5000
+$again = Ask-Run
+$ran2 = WaitFor { Second }
+if ($ran2) { Post $ran2 0x10; [void](WaitFor { -not (Second) }) }
+Check ($ran -and $kept -and $ran2 -and -not $again) "Run runs it, and Don't ask again is kept at once (ran: $([bool]$ran), kept: $([bool]$kept), asked again: $([bool]$again))"
+Check (Close-Copy) 'after these the window closes, with exit code 0'
+
+# Closing with four tabs asks whether to save them (5.7): Cancel leaves the window, Yes saves them and closes it.
+Start-Copy ((@("$files\t1", "$files\t2", "$files\t3", "$files\sub") | ForEach-Object { "--tab=`"$_`"" }) -join ' ') 't1'
+Post $win 0x10
+$box = WaitFor { Boxes | Select-Object -First 1 } 5000
+if ($box) { Post $box 0x111 2; [void](WaitFor { -not (Boxes) }) }   # WM_COMMAND, IDCANCEL
+Start-Sleep -Milliseconds 300
+$stays = [Ui]::IsWindowVisible($win)
+Post $win 0x10
+$box2 = WaitFor { Boxes | Select-Object -First 1 } 5000
+if ($box2) { Post $box2 0x111 6 }   # IDYES
+$closed = $p.WaitForExit(10000)
+$links = @(Get-ChildItem "$app\Bookmarks\Tabs" -Filter *.lnk -ErrorAction SilentlyContinue).Count
+Check ($box -and $stays -and $box2 -and $closed -and $links -eq 4) `
+  "closing with four tabs asks: Cancel stays, Yes saves all four and closes (stayed: $stays, closed: $closed, saved: $links)"
+
+# A folder whose name ends in a blank (WSL makes them) as Home: the next start opens that one (5.1, 5.4).
+$blank = "\\?\$files\blank "
+cmd /c "md `"$blank`""
+Start-Copy "--tab=`"$files`"" 'files'
+Go $blank
+[void](WaitFor { [Ui]::Title($win) -eq 'blank ' })
+Open-Menu $homeButton
+[void](Choose 'Make this folder Home')
+Start-Sleep -Milliseconds 300
+[void](Close-Copy)
+Start-Copy '' 'blank '
+$title = [Ui]::Title($win)
+Check ($title -eq 'blank ') "a Home whose name ends in a blank is opened by the next start ('$title')"
+[void](Close-Copy)
+
+Check (-not (Test-Path "$env:TEMP\kokodir-crash.log")) 'no copy logged a crash or a hang'
+'the end'

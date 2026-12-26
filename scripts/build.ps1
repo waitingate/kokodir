@@ -21,5 +21,6 @@ if (-not $Test) { return }
 Step 'unit tests' { build\unit_tests.exe }
 Step 'exe checks' { RunScript tests\exe-checks.ps1 -Exe build\kokodir.exe }
 Step 'command-line checks' { RunScript tests\cli-checks.ps1 -Exe build\kokodir.exe }
+Step 'menu checks' { RunScript tests\menu-checks.ps1 -Exe build\kokodir.exe }
 Step 'self-test' { RunScript tests\watch-windows.ps1 -Exe build\kokodir-test.exe }
 'all checks passed'

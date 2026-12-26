@@ -2764,6 +2764,25 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
 - From a folder it can't write to (like Program Files), it runs, closes with no
   error box and exit code 0, and writes nothing there.
 
+Menus and questions, on a desktop of their own (`tests\menu-checks.ps1`): a copy
+of the exe runs on a Windows desktop nobody sees, so its real menus come up and
+nothing shows on the screen. Each choice is made as with the keyboard, and
+judged by what it leaves:
+- The empty space's menu has Kokodir's lines, then Windows' (5.8), and Open in
+  new window opens the folder in a second window. A tree folder's menu is
+  Windows' (5.5). The "…" menu hides the folder tree and shows it again (5.1).
+- A file's menu: Rename opens the box in the list, Properties shows Windows'
+  window, and a picked file is copied by Copy picked items here in another
+  folder; the status bar's picked items, clicked, give their menu (5.13).
+- Home's menu makes the folder shown Home, in `kokodir.ini` at once; one whose
+  name ends in a blank is opened by the next start (5.1).
+- The notes' question (5.12): a held Enter doesn't answer it, Cancel runs
+  nothing, Run runs the line, and Don't ask again is kept at once.
+- Closing with four tabs asks: Cancel stays, Yes saves all four and closes (5.7).
+
+No command that opens a console, or a file no program is set up for, is run
+there: Windows shows those windows on the screen all the same.
+
 ### 7.4 Watching for popups
 While the self-test runs, a script lists every new visible window from any
 program, not just Kokodir, so a Windows error window caused by the app gets
