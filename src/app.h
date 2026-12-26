@@ -368,7 +368,7 @@ private:
     bool dragOn_ = false;                     // a drag is over the list or the tab bar
     const wchar_t* treeWhy_ = nullptr;        // why a tree node refused the drag, as the status bar says (5.5)
     int wheel_ = 0;                 // mouse wheel turned over the tab bar, not yet a whole step (WHEEL_DELTA)
-    Font font_, arrowFont_;
+    Font font_, arrowFont_, notesFont_;
     UINT dpi_ = 96;
     int rowHeight_ = 0, tabHeight_ = 0;
     // The tabs in the title bar (applyFrame): the frame over their row, which is captionHeight_ high (layout).

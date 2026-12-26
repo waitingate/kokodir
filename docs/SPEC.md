@@ -1012,21 +1012,32 @@ Saved when the window closes or Windows shuts down, and loaded at start:
 - whether a master password is kept until the window closes (`LockKeep`,
   5.12).
 
-Nothing else: no tabs, and no paths except Home. A saved network path could be
-unavailable at the next start, and a predictable start is better; a Home that
-can't be read gives way to the user folder (5.10). Missing or broken values
-fall back to the defaults, and a missing or read-only file is never an error.
-A saved position must be on a monitor, with its size cut to what a window can
-have: a width far wider than the screens would reach one from anywhere. A
-window started with its own place and size (in its `STARTUPINFO`, as Open in
-new window starts one, 5.8) opens there instead of at the saved place, if that
-is on a monitor.
+Only read, never written: `NotesFont`, the notes' font by its name, for one
+whose letters are all as wide (`NotesFont=Consolas`; with MingLiU a Chinese
+character is as wide as two letters). It counts from the next start. For a
+name Windows doesn't have it takes a font of that kind, Courier New; no name is
+the window's font. Known limit, the box's own: in a font without Chinese, a
+Chinese character that comes in while an English keyboard is active stands too
+close to the next one, until the note is shown anew. Typed with a Chinese
+keyboard, pasted or read from the file it has its width.
+
+Nothing else is saved: no tabs, and no paths except Home. A saved network path
+could be unavailable at the next start, and a predictable start is better; a
+Home that can't be read gives way to the user folder (5.10). Missing or broken
+values fall back to the defaults, and a missing or read-only file is never an
+error. A saved position must be on a monitor, with its size cut to what a
+window can have: a width far wider than the screens would reach one from
+anywhere. A window started with its own place and size (in its `STARTUPINFO`,
+as Open in new window starts one, 5.8) opens there instead of at the saved
+place, if that is on a monitor.
 
 ### 5.12 Notes
 - A plain text board under the folder tree for keeping text and paths:
   Windows' rich edit box in plain text mode (no fonts, colours or pictures,
   typed or pasted). When empty it shows the word "Notes", as pale as the filter
-  box's funnel (5.1).
+  box's funnel (5.1). The text is in the window's font, or in the one
+  `NotesFont` in `kokodir.ini` names (5.11), as large; that word and the
+  strip's names stay in the window's.
 - 190 pixels high at 100% scaling to start, with the strip of its notes at the
   top. The line between the tree and the notes sets the height, which is
   remembered (5.11): at least 60 pixels below the strip, and the tree keeps at
@@ -2191,6 +2202,10 @@ expected result:
     place) rescales the font, the columns, the tabs, the notes' strip (as tall as
     the tab row, with the notes right below it) and the picked items' part of the
     status bar; the message for the old scaling restores them.
+    With `NotesFont` naming Consolas the notes take it, as large as the window's
+    font and `i` as wide as `W`; their text and the other fonts stay. A
+    name that is no font's gives one with `i` as wide as `W` too, and an empty
+    one the window's font again.
 52. A file created in the 10,000-file folder while it's still being read, coming
     from This PC so no watch covers it yet, shows up by itself; a read of the
     folder shown that started before the folder's last change (simulated) is

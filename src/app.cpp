@@ -375,8 +375,15 @@ void App::applyFont() {
     LOGFONTW icons = ncm.lfMessageFont;   // the toolbar buttons: Explorer's icons, as tall as the text
     lstrcpynW(icons.lfFaceName, L"Segoe MDL2 Assets", LF_FACESIZE);
     Font arrows(CreateFontIndirectW(&icons));
-    for (HWND h : {address_, filter_, tabBar_, plus_, tree_.hwnd(), list_.hwnd(), notesBar_, notes_, status_})
+    LOGFONTW own = ncm.lfMessageFont;   // the notes': NotesFont= in kokodir.ini names another (5.12)
+    if (auto found = iniValues_.find(L"notesfont"); found != iniValues_.end() && !found->second.empty()) {
+        lstrcpynW(own.lfFaceName, found->second.c_str(), LF_FACESIZE);
+        own.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;   // for a name Windows doesn't have it takes Courier New
+    }
+    Font notes(CreateFontIndirectW(&own));
+    for (HWND h : {address_, filter_, tabBar_, plus_, tree_.hwnd(), list_.hwnd(), notesBar_, status_})
         SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font.get()), TRUE);
+    SendMessageW(notes_, WM_SETFONT, reinterpret_cast<WPARAM>(notes.get()), TRUE);
     for (HWND h : {back_, forward_, up_, refresh_, home_, view_, more_})
         SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(arrows.get()), TRUE);
     // Rows less tight than Windows makes them, for the new font: the list's, and the tree's from its own height (5.2).
@@ -388,6 +395,7 @@ void App::applyFont() {
     SendMessageW(notes_, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(scale(6, dpi_), scale(6, dpi_)));
     font_ = std::move(font);   // the old fonts are deleted only after no control uses them
     arrowFont_ = std::move(arrows);
+    notesFont_ = std::move(notes);
 
     HDC dc = GetDC(wnd_);
     HGDIOBJ old = SelectObject(dc, font_.get());

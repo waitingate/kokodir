@@ -3550,6 +3550,45 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return dpi_ == dpi0 && rowHeight_ == row0 && column >= -1 && column <= 1 &&
                    tabWidth() == scale(150, dpi0) && picked_.empty();
         });
+    add(L"NotesFont in kokodir.ini gives the notes that font at the window's scaling, their text kept and nothing else "
+        L"changed; a name Windows doesn't have gives one as even; without it, or empty, they have the window's (5.12)",
+        [=, this] {
+            // By the letters' places: the notes' box doesn't tell its font (WM_GETFONT).
+            auto look = [this] {
+                LOGFONTW f{};
+                GetObjectW(notesFont_.get(), sizeof f, &f);
+                POINTL places[3] = {};   // where the two letters of "iW" start, and the second ends
+                for (int i = 0; i < 3; ++i) SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&places[i]), i);
+                LONG first = places[1].x - places[0].x, second = places[2].x - places[1].x;
+                return std::wstring(f.lfFaceName) + L" " + std::to_wstring(-f.lfHeight) +
+                       (first > 0 && first == second ? L" even" : L" uneven");
+            };
+            LOGFONTW window{};
+            GetObjectW(font_.get(), sizeof window, &window);
+            std::wstring size = L" " + std::to_wstring(-window.lfHeight), plain = window.lfFaceName + size + L" uneven";
+            std::wstring before = windowText(notes_);
+            SetWindowTextW(notes_, L"iW");
+            std::wstring seen = look();
+            bool ok = seen == plain;
+            iniValues_[L"notesfont"] = L"Consolas";
+            applyFont();
+            seen += L", " + look();
+            ok = ok && look() == L"Consolas" + size + L" even" && windowText(notes_) == L"iW";
+            for (HWND h : {list_.hwnd(), notesBar_})
+                ok = ok && reinterpret_cast<HFONT>(SendMessageW(h, WM_GETFONT, 0, 0)) == font_.get();
+            iniValues_[L"notesfont"] = L"No such font";
+            applyFont();
+            seen += L", " + look();
+            ok = ok && look().ends_with(L" even");
+            iniValues_[L"notesfont"] = L"";
+            applyFont();
+            seen += L", " + look();
+            ok = ok && look() == plain;
+            iniValues_.erase(L"notesfont");
+            SetWindowTextW(notes_, before.c_str());
+            selfTest_->note = seen + (ok ? L"" : L", not as it should be");
+        },
+        [=, this] { return !selfTest_->note.empty() && !selfTest_->note.ends_with(L"be"); });
     // The test must not switch the user's theme: it applies the colours for one directly. Where the theme in use has a
     // white window, as Explorer's look has, the backgrounds tell nothing: the list's own colours and the window's
     // brush do.
