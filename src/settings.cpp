@@ -64,8 +64,9 @@ void App::setHome(const std::wstring& path) {
     setMessage(path.empty() ? std::wstring(L"Home is your user folder again")
                             : L"Home is now \"" + locationText(path) + L"\"");
     if (selfTest_) return;   // a self-test has no settings file
+    std::wstring value = path.ends_with(L' ') ? L'"' + path + L'"' : path;   // read back without its blank otherwise
     if (!unicodeIni(ini_) ||
-        !WritePrivateProfileStringW(L"Window", L"Home", path.empty() ? nullptr : path.c_str(), ini_.c_str()))
+        !WritePrivateProfileStringW(L"Window", L"Home", path.empty() ? nullptr : value.c_str(), ini_.c_str()))
         warn(L"Can't save Home in " + displayName(ini_) + L": " + errorText(GetLastError()) +
              L"   (this window keeps it)");
 }
