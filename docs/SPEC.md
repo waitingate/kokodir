@@ -1303,13 +1303,16 @@ place, if that is on a monitor.
     history (Win+V) nor its sync to other devices keeps it. Where a mark
     can't be set, nothing is copied ("Not copied").
   - The master password is typed in a box of its own: twice for locking ("The
-    two differ"), where it has at least 8 characters ("At least 8
-    characters"), once for opening; 128 at most. None begins or ends with a
-    blank, and none is left out for the user: behind the field's dots a blank
-    is not seen, and what is typed is the master password. With one at an
-    end, either box stays open and says where ("No blank at the beginning",
-    "No blank at the end"), before it says anything else. Windows turns input
-    methods off in such a field, as at its own sign-in.
+    two differ"), where it has at least 8 characters ("At least 8 characters"),
+    once for opening; 128 at most. Until something is wrong, the box for
+    locking advises a longer one ("Longer is safer: four words that don't
+    belong together") and says that nobody can open what is locked without it.
+    None begins or ends with a blank, and none is left out for the user: behind
+    the field's dots a blank is not seen, and what is typed is the master
+    password. With one at an end, either box stays open and says where ("No
+    blank at the beginning", "No blank at the end"), before it says anything
+    else. Windows turns input methods off in such a field, as at its own
+    sign-in.
     Kokodir asks for it only when the user locks, copies or runs, never by
     itself; not while the window holds one that opens the locked text at
     hand; and not for what is no locked text (below). One that doesn't open

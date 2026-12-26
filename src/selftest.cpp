@@ -10556,6 +10556,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     struct Hands {
         std::wstring saw;                  // each box: the text's with its field and its line ("gray": OK is), "new" or
                                            // "open" for the master password's ("kept": ticked), then each line it said
+        std::wstring advice;               // what the box for a new password says before anything is typed
         std::vector<std::wstring> texts;   // typed into the text's box, one after the other
         std::vector<std::wstring> tries;   // typed as the master password, OK after each; "a|b" repeats it as b
         bool keep = false;                 // the tick to leave in "Keep it until Kokodir closes"
@@ -10579,6 +10580,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         } else {
             if (hands->atPass) hands->atPass();
             hands->saw += GetDlgItem(box, BOX_AGAIN) ? L"[new" : L"[open";
+            if (GetDlgItem(box, BOX_AGAIN)) hands->advice = says();
             // A word's box (5.14) has another title and name for its field, and no check box to see: what a
             // message from anywhere sets in the hidden one must change nothing.
             if (GetWindowLongW(GetDlgItem(box, BOX_KEEP), GWL_STYLE) & WS_VISIBLE)
@@ -10667,7 +10669,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"Lock a text on the notes' menu, on a word selected with the blank after it, fills its box in with the word "
         L"alone and says how long it is; the master password is asked for twice, 8 characters at least, the same "
-        L"both times and with no blank at either end, which the box says before anything else; the locked text takes "
+        L"both times and with no blank at either end, which the box says before anything else; it advises a longer one "
+        L"to start with; the locked text takes "
         L"the word's place, the blank stays (5.12)",
         [=, this] {
             boxes_ = handBoxes;
@@ -10687,6 +10690,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    hands->saw == L"[text 'Sunflower88': 11" + counted + L"][new][At least 8 characters][The two differ]"
                                      L"[No blank at the beginning][No blank at the end][No blank at the beginning]"
                                      L"[The two differ]" &&
+                   hands->advice == L"Longer is safer: four words that don't belong together.\n"
+                                    L"Keep it safe: without it nobody can open what you locked." &&
                    lockPass_ == master && lockTimed();
         });
     add(L"...saved, their file holds the locked text and nowhere the word; Ctrl+Z takes the locked text back in one "

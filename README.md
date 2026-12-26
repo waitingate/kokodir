@@ -173,7 +173,8 @@ and the file then hold `%{lock:` and a run of letters in its place. To
 get the password back, right-click those letters and choose Copy this
 locked text. Kokodir remembers the master password for 10 minutes after
 you last used it, and never writes it to a file. Without it nobody can open
-what you locked, so keep it somewhere safe.
+what you locked, so keep it somewhere safe. It needs 8 characters; a longer one
+is much harder to guess, such as four words that don't belong together.
 
 This protects a password from anyone who can read the notes file: on a shared
 folder, in a backup, in a scan of the drive. It doesn't protect against
