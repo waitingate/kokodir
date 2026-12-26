@@ -1885,7 +1885,7 @@ code 0 only if every step passed. It must:
 - use the documentation address `192.0.2.1` for an unreachable network (nothing
   ever answers there), and start the steps that cancel such a load while it is
   still running. A step that must wait on such a server uses one that no
-  earlier step has asked (`192.0.2.2` to `192.0.2.19`): for half a minute or so
+  earlier step has asked (`192.0.2.2` to `192.0.2.22`): for half a minute or so
   after Windows gives up on a server, it answers for that server at once;
 - give each step a timeout and carry on after a failed step, but stop before a
   step if the list shows the folder the test folder is in: after a failed step
@@ -1929,6 +1929,7 @@ expected result:
    line; with nothing selected, the folder's path.
 6. Backspace goes up and selects `sub`, and says so the first time; Alt+Left
    goes back, Alt+Right forward, and so do a mouse's Back and Forward buttons.
+   A keyboard's Refresh key refreshes.
    A first Backspace that another move takes
    over from says nothing in that move's folder, and the next one says it. Home
    is the user folder until another is
@@ -1949,6 +1950,7 @@ expected result:
 8. F2 on `name.txt` selects only `name`; a new name keeps `.txt`. Rename on
    the item menu, with the focus moved off the selected file, renames the
    selected file, like F2. The same name, or an empty one, renames nothing.
+   A row whose file is gone: its rename and its Delete say so.
 9. Delete sends the file to the Recycle Bin (one more item there) and it leaves
    the list. One done after the tab moved on to `sub` leaves `sub` alone. Its
    reply in a later visit keeps that visit's selection; in its own visit, it
@@ -1999,7 +2001,8 @@ expected result:
     Ctrl+Shift+N keeps the window answering (no tick waits half a second for 1
     s); Ctrl+V, Ctrl+C on a file, the empty-space menu, Alt+Enter, a drag out
     and the end of a rename each ask the server first and give up within 1.5 s,
-    naming it; a file dragged over the list or a folder's row is refused within
+    naming it, and so do Ctrl+C and Alt+Enter on a network drive in This PC;
+    a file dragged over the list or a folder's row is refused within
     100 ms, and the row takes the drop once the server has answered for the
     folder shown and then for the row, in that drag only; once the server says
     the row's folder isn't there, it is asked no more, the row isn't lit and the
@@ -2404,7 +2407,8 @@ expected result:
     ended, but not in a line without one, and for a line run for two items, in
     1 of 2 runs; its two runs of 300 ms go one after the other; the first of
     two ending with 0xC000013A, as one its user stopped, keeps the second from
-    starting and says so; a close while a second run of 1.5 s is to start
+    starting and says so, and so does a program gone before its second run;
+    a close while a second run of 1.5 s is to start
     leaves the window open, once, saying why, and the line then ends as it
     would; not counted as one, it isn't told; cmd.exe and a .cmd file are
     console programs, Explorer and Kokodir are not; Ctrl+`'s terminal is
@@ -2478,9 +2482,12 @@ expected result:
     and writes, also over the start of its own text left over the old, but not
     over what was written there meanwhile, which stays and
     the status bar says so; held elsewhere too, so it can't be opened, a close
-    leaves the window open and says the notes can't be saved, and a rename box
+    leaves the window open and says the notes can't be saved, and so does the
+    next one if something was typed since; a rename box
     open then closes without its name; a note's title being typed then is
-    kept, and the notes get the focus.
+    kept, and the notes get the focus. Deleted by another program, they stay
+    in the box, only to read, saying why, and no empty file is made; put back,
+    they are read again; a key typed when the file has just gone is undone.
 70. A day's work, checked on disk: a file of 70,000 bytes and one named in
     other scripts (with an emoji), each with its own time. Ctrl+C and Ctrl+V in a
     second tab copies both with bytes and times, leaving the originals; Ctrl+X
@@ -2639,7 +2646,11 @@ expected result:
     being the half; and `:stop` ends `:unlock` of 64 MB so. From a notes line
     the word asks as their lines do, and an unfinished locked file left there
     is not written over. A name ending in a period, and a `.klock` file whose
-    new file would get one, are turned down.
+    new file would get one, are turned down. Windows signing out during a run
+    finds no unfinished file left. In a folder that takes no new file `:base64`
+    and `:lock` say so in Windows' words and leave nothing. A folder that loads
+    while `:lockwith` asks is the one in the address bar afterwards, and the
+    file is locked in the folder the word was typed in.
 82. Last, a window thread stuck for 7 s leaves a line in the crash log naming
     where it is, with a frame in the exe; on an ARM64 PC, with Windows' own code
     only.
@@ -2810,6 +2821,21 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   piece's 65,536 bytes, and so with a bit changed in two pieces of the
   3,000,000-byte file kokodir.exe had locked; the ten files above opened to
   the same SHA-256.
+- The words and the notes when the disk or a server gives out, in a copy whose
+  calls to Windows were made to fail. For `:base64`, `:unbase64`, `:lock`,
+  `:unlock` and `:check`: a full disk at the first write, a later one, once,
+  and when the file is put on the disk; a write that gives no reason; a share
+  gone while reading, writing and at the end; the rename, the date and a seek
+  refused. Each time a word met one, the status bar gave Windows' reason, the
+  file read was as before and no part of a new one was left; after a write
+  shorter than asked, the rest was written. Longer notes on a full disk left
+  the old ones whole, and were saved once there was room; without asking for
+  the room first, the file was damaged. Random input, with what must hold of
+  the answers: 14.6 million texts into the readers of `lock.c` and 284,000
+  typed lines, names and notes into `folder.cpp`, under clang's memory checks.
+  No fault was found; a path no folder can have, such as one with three
+  backslashes in front, can come out otherwise when put in order twice.
+  2026-12-26, the exe 496,640 bytes.
 - Release: the zip is the one the release workflow builds on GitHub from the
   version's tag (`scripts\release.ps1`) and attests; its SHA-256 goes in the
   release notes and a file next to it; Defender finds nothing in it.
