@@ -331,8 +331,8 @@ Raise the version in `src\version.h` (both lines), commit and push, then tag
 that commit and push the tag:
 
 ```powershell
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 The release workflow (`.github\workflows\release.yml`) runs
@@ -353,11 +353,11 @@ it with Defender first (no admin rights needed; it should end with "found no
 threats" and exit code 0):
 
 ```powershell
-& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\kokodir-0.4.0.zip" -DisableRemediation
+& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\kokodir-0.5.0.zip" -DisableRemediation
 ```
 
 To check a download: `Get-FileHash` should match the release notes, and
-`gh attestation verify kokodir-0.4.0.zip --repo waitingate/kokodir` shows where
+`gh attestation verify kokodir-0.5.0.zip --repo waitingate/kokodir` shows where
 it was built.
 
 `powershell -File scripts\release.ps1` also works locally, to try a release.
