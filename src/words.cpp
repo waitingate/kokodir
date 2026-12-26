@@ -16,6 +16,7 @@ namespace {
 // Set by :stop and as the window goes; a run's worker looks before every item and every piece, and the window when a
 // run is back, before it asks for anything (onWord). One run at a time (words_), so one flag.
 std::atomic<bool> g_stopWord{false};
+std::atomic<bool> g_wordRuns{false};   // a worker is at a run's files, or yet to remove its unfinished one
 
 // The words in this order, and what the status bar says of each but the last: "Locking", "Locked", "Still locking".
 enum : int { kLock, kLockWith, kUnlock, kCheck, kEncode, kDecode, kStop };
@@ -395,9 +396,11 @@ bool App::wordAsks(WordRun* run) {
 
 // A close meanwhile doesn't end the process before the unfinished file is gone (holdProcess).
 void App::wordStart(std::unique_ptr<WordRun> run) {
+    g_wordRuns = true;
     inBackground([run = run.release(), hold = holdProcess()] {
         std::unique_ptr<WordRun> mine(run);
         mine->work();
+        g_wordRuns = false;
         const HWND wnd = mine->wnd;
         post(wnd, WM_APP_WORD, 0, std::move(mine));
     });
@@ -416,6 +419,13 @@ bool App::wordHoldsClose() {
 // The window goes: a run stops with it as :stop stops it, and not at a close the window outlives (notes that can't be
 // saved, Cancel at the tabs' question). The process stays until the unfinished file is removed (holdProcess).
 void App::stopWord() { g_stopWord = true; }
+
+// Windows ends the process once WM_ENDSESSION returns, and would leave the unfinished file, an unlocked one's text
+// readable: waited for 3 s at most, as a window is called not responding after 5.
+void App::wordEnds() {
+    stopWord();
+    for (int i = 0; g_wordRuns && i < 300; ++i) Sleep(10);
+}
 
 // A run's worker says how far the file at hand is (wParam: the file's place in the run, times 101, and its percent),
 // or that it is through (lParam: the run). Said without a beep: a file skipped is no mistake of the user's.

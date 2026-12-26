@@ -11194,6 +11194,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                                 L"loses what was typed in them" &&
                    message() == L"Stopped: 0 of 1 files done" && !exists(bigPart) && !exists(inWords(L"big.bin.b64"));
         }, 20000);
+    add(L"signing out of Windows during a run stops it, the unfinished file removed before Windows ends the process "
+        L"(5.14)",
+        [=, this] {
+            *wordSaid = bigRun({L"big.bin"}) ? L"" : L"no unfinished file ";
+            SendMessageW(wnd_, WM_ENDSESSION, TRUE, 0);
+            if (exists(bigPart)) *wordSaid += L"left as it returned ";
+            if (!words_.empty()) stopWord();
+        },
+        [=, this] {
+            selfTest_->note = *wordSaid + message();
+            return wordSaid->empty() && message() == L"Stopped: 0 of 1 files done" && !exists(bigPart);
+        }, 20000);
     add(L"(the notes' file back, and the notes empty)",
         [=, this] {
             CloseHandle(std::exchange(*other, INVALID_HANDLE_VALUE));

@@ -1032,6 +1032,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             saveSettings();
             endNoteTitle(true, false);   // a title being typed is kept, and saved with the notes
             saveNotes();
+            wordEnds();
         }
         return 0;
     case WM_CLOSE: {

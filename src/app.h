@@ -347,6 +347,7 @@ private:
     void onWord(WPARAM wp, LPARAM lp);                 // its run's progress, and its end
     bool wordHoldsClose();                             // a close during a run: held once
     void stopWord();                                   // the window goes: the run stops
+    void wordEnds();                                   // ...and Windows with it: its unfinished file goes first
     std::wstring wordAtWork() const;
     std::vector<std::wstring> words_;   // the items of the run that is on, in its order; none while none is
     size_t wordAt_ = 0;                 // ...which of them it is at

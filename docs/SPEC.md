@@ -1559,7 +1559,8 @@ is on a monitor.
     get its name.
     So after a stop, an error, a power cut or a server that went away, a file
     under the real name is whole. Kokodir removes its own `.part` after a
-    stop or an error. One left by a power cut is not written over either
+    stop or an error, and when Windows shuts down or signs out, which waits for
+    that 3 s at most. One left by a power cut is not written over either
     ("report.pdf.b64.part is already here: delete it first").
   - The new file gets the date of the file it was made from, as the list has
     it, and that file's download mark if it has one (the `Zone.Identifier`
