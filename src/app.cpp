@@ -598,25 +598,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
-    case WM_NCHITTEST: {
-        LRESULT hit = DefWindowProcW(wnd_, msg, wp, lp);
-        POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-        ScreenToClient(wnd_, &pt);
-        if (!captionTabs_ || pt.y >= captionHeight_) return hit;
-        // Maximized, Windows still draws its caption buttons but no longer finds them under the mouse: the window
-        // says which one is there, from the screen's top edge to its corner, and Windows does the rest.
-        if (IsZoomed(wnd_)) {
-            RECT b = captionButtons();
-            int third = (b.right - b.left) / 3;
-            if (!IsRectEmpty(&b) && pt.x >= b.left && pt.y < b.bottom)
-                return pt.x < b.left + third ? HTMINBUTTON : pt.x < b.left + 2 * third ? HTMAXBUTTON : HTCLOSE;
-        }
-        // The tab row is the title bar where there is no tab and no button (they answer for themselves): a drag
-        // moves the window, a double-click maximizes it, its top edge and corners size it.
-        bool edge = pt.y < frameHeight() && !IsZoomed(wnd_);
-        if (hit == HTLEFT || hit == HTRIGHT) return edge ? (hit == HTLEFT ? HTTOPLEFT : HTTOPRIGHT) : hit;
-        return hit != HTCLIENT ? hit : edge ? HTTOP : HTCAPTION;
-    }
+    case WM_NCHITTEST:
+        return titleBarHit(wp, lp);
     case WM_NCMBUTTONUP:   // in the title bar right of the tabs, up to Windows' caption buttons, a new tab as "+" (5.1)
         if (RECT bar{}, window{}; wp == HTCAPTION && GetWindowRect(tabBar_, &bar) && GetWindowRect(wnd_, &window)) {
             bar.right = window.right;   // the caption buttons answer for themselves
@@ -869,63 +852,12 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         ++newFoldersDone_;
         return 0;
     }
-    case WM_APP_COMMAND: {   // a typed command was looked up and started on a worker (goToTyped)
-        std::unique_ptr<CommandDone> c(reinterpret_cast<CommandDone*>(lp));
-        ++commandsDone_;
-        if (c->seq != commands_) return 0;   // one typed since decides what the address bar shows
-        bool untouched = windowText(address_) == c->text;
-        if (c->ran != Ran::yes) {
-            // Each with what to do instead.
-            warn(c->ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
-                                            (c->named.empty() ? L"" : L" (" + c->named + L" in the line)") +
-                                            L"; use %n rather than a path, rename the file or its folder, or start "
-                                            L"the program directly, not through a shell"
-                 : c->ran == Ran::network
-                     ? std::wstring(L"Not run: cmd and WSL can't start in a network folder, nor a shell's line with "
-                                    L"codes, which may start them; open it through a drive letter")
-                 : c->ran == Ran::planted
-                     ? L"Not run: \"" + c->named + L"\" is also in the folder shown, where it would be taken first; " +
-                           L"move it away, or write .\\" + c->named + L" to run that one or the full path of the other"
-                 : c->ran == Ran::failed
-                     ? L"Couldn't start \"" + c->text + L"\": " + c->named
-                     : L"Can't find \"" + c->text + L"\": check its name" +
-                           (toolsUnused_ ? L" (kokodir-tools is off while Kokodir is directly in Downloads or on the "
-                                           L"Desktop)"
-                                         : L", or put the program in kokodir-tools"));
-            // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
-            // on the PATH that doesn't answer makes the reply late.
-            if (untouched && GetFocus() == address_) focusEdit(address_);
-        } else if (untouched) {
-            SetWindowTextW(address_, locationText(tab().path).c_str());
-            if (GetFocus() == address_) focusList();
-        }
+    case WM_APP_COMMAND:   // a typed command was looked up and started on a worker (goToTyped)
+        onCommandDone(*std::unique_ptr<CommandDone>(reinterpret_cast<CommandDone*>(lp)));
         return 0;
-    }
-    case WM_APP_ENDED: {   // a line's console runs are over, and something about them is to be told (goToTyped)
-        // Said without a beep: the user made no mistake (4.9). A program may end with 1 when all went well (robocopy).
-        // Errors before a run that stopped the rest are told with it.
-        std::unique_ptr<ProgramsEnded> e(reinterpret_cast<ProgramsEnded*>(lp));
-        auto codeIn = [&](size_t of) {   // the first error's code, and in how many of `of` runs
-            return L"code " + exitCodeText(e->code) +
-                   (of > 1 ? L" in " + digits(e->failed) + L" of " + digits(of) + L" runs" : L"");
-        };
-        std::wstring why = e->why.ends_with(L'.') ? e->why.substr(0, e->why.size() - 1) : e->why;
-        if (e->cut && !e->planted.empty())   // put there by a run before it, as an archive unpacked
-            setMessage(L"Not run from run " + digits(e->cut) + L" of " + digits(e->runs) +
-                       L": \"" + e->planted + L"\" is also in the folder shown, where it would be taken first; " +
-                       L"move it away, or write .\\" + e->planted + L" to run that one or the full path of the other" +
-                       (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
-        else if (e->cut && !e->why.empty())
-            setMessage(L"Run " + digits(e->cut) + L" of " + digits(e->runs) + L" didn't start: " + why +
-                       L"; the rest were not started" + (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
-        else if (e->cut)
-            setMessage(e->program + (e->stopped ? L" was stopped at run " : L" didn't start for run ") + digits(e->cut) +
-                       L" of " + digits(e->runs) + L": the rest were not started" +
-                       (e->failed ? L"; before it, " + codeIn(e->cut - 1) : L""));
-        else
-            setMessage(e->program + L" ended with " + codeIn(e->ran));
+    case WM_APP_ENDED:   // a line's console runs are over, and something about them is to be told (goToTyped)
+        onRunsEnded(*std::unique_ptr<ProgramsEnded>(reinterpret_cast<ProgramsEnded*>(lp)));
         return 0;
-    }
     case WM_APP_QUEUE:   // a line running file by file has started its last run, or ended (goToTyped counted it in)
         if (lp == kFromWorker && queues_ > 0 && !--queues_) queueTold_ = false;
         return 0;

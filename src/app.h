@@ -123,6 +123,7 @@ private:
     void applyColors(bool highContrast);
     void applyFrame();   // the tabs in the title bar where Windows allows it (5.1)
     int frameHeight() const;   // the frame's thickness at the window's top: a maximized window reaches that far past it
+    LRESULT titleBarHit(WPARAM wp, LPARAM lp) const;   // WM_NCHITTEST's answer, the tabs in the title bar
     RECT captionButtons() const;   // Windows' caption buttons in the client area's coordinates; empty if not known
     void layout();
     void drawLines(HDC dc);   // a pale line in each gap between the tree, the notes and the list (5.2)
@@ -247,6 +248,8 @@ private:
     void deleteNode(const std::wstring& path, bool permanently);   // a tree node's Delete, on its menu
     void newFolder();
     void copyPaths();                 // Ctrl+Shift+C (5.4)
+    void onCommandDone(const CommandDone& c);    // a typed command's reply: why it did not start, or the list again
+    void onRunsEnded(const ProgramsEnded& e);    // a line's console runs: what the status bar says of them
     void openTerminal();              // Ctrl+` (5.3)
     std::wstring terminalFolder() const;   // ...the folder it opens in
 

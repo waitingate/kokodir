@@ -302,6 +302,27 @@ RECT App::captionButtons() const {
     return buttons;
 }
 
+// What of the window is under the mouse (WM_NCHITTEST), with the tab row as its title bar (5.1).
+LRESULT App::titleBarHit(WPARAM wp, LPARAM lp) const {
+    LRESULT hit = DefWindowProcW(wnd_, WM_NCHITTEST, wp, lp);
+    POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+    ScreenToClient(wnd_, &pt);
+    if (!captionTabs_ || pt.y >= captionHeight_) return hit;
+    // Maximized, Windows still draws its caption buttons but no longer finds them under the mouse: the window
+    // says which one is there, from the screen's top edge to its corner, and Windows does the rest.
+    if (IsZoomed(wnd_)) {
+        RECT b = captionButtons();
+        int third = (b.right - b.left) / 3;
+        if (!IsRectEmpty(&b) && pt.x >= b.left && pt.y < b.bottom)
+            return pt.x < b.left + third ? HTMINBUTTON : pt.x < b.left + 2 * third ? HTMAXBUTTON : HTCLOSE;
+    }
+    // The tab row is the title bar where there is no tab and no button (they answer for themselves): a drag
+    // moves the window, a double-click maximizes it, its top edge and corners size it.
+    bool edge = pt.y < frameHeight() && !IsZoomed(wnd_);
+    if (hit == HTLEFT || hit == HTRIGHT) return edge ? (hit == HTLEFT ? HTTOPLEFT : HTTOPRIGHT) : hit;
+    return hit != HTCLIENT ? hit : edge ? HTTOP : HTCAPTION;
+}
+
 // Whether the window may go, after the answer to "Save these tabs...?" (5.7). Yes saves them first; when that fails
 // the window stays and says so, as the set would be lost with it.
 bool App::closeWith(int answer) {

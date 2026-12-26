@@ -182,6 +182,62 @@ void App::goToTyped(bool notes) {
     });
 }
 
+// A program there is one of in the folder shown too, which cmd or a launcher would take first (5.12).
+static std::wstring plantedText(const std::wstring& name) {
+    return L": \"" + name + L"\" is also in the folder shown, where it would be taken first; move it away, or write " +
+           L".\\" + name + L" to run that one or the full path of the other";
+}
+
+// The reply of the worker that looked a typed command up and started it (goToTyped).
+void App::onCommandDone(const CommandDone& c) {
+    ++commandsDone_;
+    if (c.seq != commands_) return;   // one typed since decides what the address bar shows
+    bool untouched = windowText(address_) == c.text;
+    if (c.ran != Ran::yes) {
+        // Each with what to do instead.
+        warn(c.ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
+                                        (c.named.empty() ? L"" : L" (" + c.named + L" in the line)") +
+                                        L"; use %n rather than a path, rename the file or its folder, or start "
+                                        L"the program directly, not through a shell"
+             : c.ran == Ran::network
+                 ? std::wstring(L"Not run: cmd and WSL can't start in a network folder, nor a shell's line with "
+                                L"codes, which may start them; open it through a drive letter")
+             : c.ran == Ran::planted ? L"Not run" + plantedText(c.named)
+             : c.ran == Ran::failed
+                 ? L"Couldn't start \"" + c.text + L"\": " + c.named
+                 : L"Can't find \"" + c.text + L"\": check its name" +
+                       (toolsUnused_ ? L" (kokodir-tools is off while Kokodir is directly in Downloads or on the "
+                                       L"Desktop)"
+                                     : L", or put the program in kokodir-tools"));
+        // Left selected, like a bad path, so it can be corrected (5.3), unless the user went on meanwhile: a folder
+        // on the PATH that doesn't answer makes the reply late.
+        if (untouched && GetFocus() == address_) focusEdit(address_);
+    } else if (untouched) {
+        SetWindowTextW(address_, locationText(tab().path).c_str());
+        if (GetFocus() == address_) focusList();
+    }
+}
+
+// A line's console runs are over, and something about them is to be told (goToTyped).
+// Said without a beep: the user made no mistake (4.9). A program may end with 1 when all went well (robocopy).
+// Errors before a run that stopped the rest are told with it.
+void App::onRunsEnded(const ProgramsEnded& e) {
+    auto codeIn = [&](size_t of) {   // the first error's code, and in how many of `of` runs
+        return L"code " + exitCodeText(e.code) +
+               (of > 1 ? L" in " + digits(e.failed) + L" of " + digits(of) + L" runs" : L"");
+    };
+    std::wstring why = e.why.ends_with(L'.') ? e.why.substr(0, e.why.size() - 1) : e.why;
+    const std::wstring at = digits(e.cut) + L" of " + digits(e.runs);
+    std::wstring says;
+    if (!e.cut) says = e.program + L" ended with " + codeIn(e.ran);
+    else if (!e.planted.empty()) says = L"Not run from run " + at + plantedText(e.planted);   // as an archive unpacked
+    else if (!e.why.empty()) says = L"Run " + at + L" didn't start: " + why + L"; the rest were not started";
+    else says = e.program + (e.stopped ? L" was stopped at run " : L" didn't start for run ") + at +
+                L": the rest were not started";
+    if (e.cut && e.failed) says += L"; before it, " + codeIn(e.cut - 1);
+    setMessage(says);
+}
+
 // Ctrl+` (5.3): a terminal in the folder shown. Finding the program reads the PATH, so it is found and started on a
 // worker, as a typed command is (4.1).
 void App::openTerminal() {
