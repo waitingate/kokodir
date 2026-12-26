@@ -2732,9 +2732,11 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   notes shown or hidden, the notes under the tree or at the bottom, also with
   the tree hidden, `Maximized=1`, the second of two notes, hidden files
   shown, a Home chosen in a UTF-16 file, `LockKeep` 0 and 1, each sort
-  column) the window starts as the file says (position, tree, notes and how
-  wide, view, rows, sort arrow, column widths)
-  and saves every value again on close, give or take a pixel of rounding.
+  column, the notes' lines wrapped or not) the window starts as the file says
+  (position, tree, notes and how wide, view, rows, sort arrow, column widths,
+  wrapped lines)
+  and saves every value again on close, give or take a pixel of rounding, and
+  Word wrap as its menu item switched it meanwhile.
 - With no `kokodir.ini` or an empty one, and no notes file or an empty one, it
   starts with the defaults: details, the tree, the notes empty and writable,
   with their strip. An empty folder shows "0 items", `"This PC"` shows This PC.

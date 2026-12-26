@@ -478,6 +478,11 @@ foreach ($state in $states) {
     if ($notes -and $wide -ne [bool]$s.NotesBottom) { $wrong += "notes as wide as the window: $wide" }
     $note = [KokodirHelp]::ItemText($win, 111)
     if ($notes -and $note -ne @('first', 'second')[$s.NotesPage - 1]) { $wrong += "note '$note'" }
+    # Whether its lines wrap, as the box has it (EM_GETOPTIONS, ECO_AUTOHSCROLL). Then the menu's Word wrap switches it
+    # (kWrapNotes), and the other value is to be saved: the one read would stay in the file by itself.
+    $wrap = [int](-not ([KokodirHelp]::Ask($win, 111, 0x44E, 0) -band 0x80))
+    if ($wrap -ne $s.NotesWrap) { $wrong += "word wrap $wrap" }
+    [void][KokodirHelp]::PostMessage($win, 0x0111, [IntPtr]209, [IntPtr]::Zero)
     $view = [KokodirHelp]::Ask($win, 108, 0x108F, 0)   # LVM_GETVIEW: 0 icons, 1 details
     if ($view -ne 1 - $s.IconView) { $wrong += "view $view" }
     $arrow = [KokodirHelp]::SortArrow($win)
@@ -494,12 +499,13 @@ foreach ($state in $states) {
   foreach ($line in Get-Content $ini) { if ($line -match '^([^=]+)=(.*)$') { $saved[$Matches[1]] = $Matches[2] } }
   foreach ($key in $s.Keys) {
     $same = if ($key -eq 'Home') { $saved[$key] -eq $s[$key] }
+            elseif ($key -eq 'NotesWrap') { $saved[$key] -eq "$(1 - $s[$key])" }   # switched above
             elseif ($key -match '^(Column\d|TreeWidth|NotesHeight)$') { [Math]::Abs([int]$saved[$key] - $s[$key]) -le 1 }
             else { $saved[$key] -eq "$($s[$key])" }
     if (-not $same) { $wrong += "$key=$($saved[$key]) saved" }
   }
   if (-not $s.Contains('Home') -and $saved.Contains('Home')) { $wrong += "Home=$($saved.Home) saved" }
-  Check (-not $wrong) "with $($state.Name), a window starts so and saves each setting as it was$(if ($wrong) { ": $($wrong -join '; ')" })"
+  Check (-not $wrong) "with $($state.Name), a window starts so and saves each setting as it was, or as switched$(if ($wrong) { ": $($wrong -join '; ')" })"
 }
 [IO.File]::WriteAllText($ini, $iniBefore)
 
