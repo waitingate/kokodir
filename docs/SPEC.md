@@ -630,8 +630,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   - one folder: in this tab. One shortcut (`.lnk`) to a folder: that folder in
     this tab (Ctrl+Enter: a background tab). Other shortcuts and `.url` links go
     to Windows (the menu's Open too);
-  - files: Windows opens them. More than 15 at once asks first (a held Enter's
-    repeat doesn't answer, 5.9). A folder chosen along with them opens in a
+  - files: Windows opens them, the very file: a `build` without an ending never
+    runs the `build.bat` beside it. More than 15 at once asks first (a held
+    Enter's repeat doesn't answer, 5.9). A folder chosen along with them opens in a
     background tab if another tab came up in the meantime. A shortcut among
     them opens once its file is found, off the window thread (4.1); one whose
     file is gone opens nothing, brings up no Windows question, and says why
@@ -2985,8 +2986,9 @@ Write down what goes wrong, with the step:
 11. A file another program holds (a document open in Word): Delete and a new
     name bring Windows' "File In Use"; Cancel leaves it, and Kokodir answers the
     whole time (4.1, 4.8).
-12. A file no program is set up for (`README`): Enter brings Windows' "How do
-    you want to open this?"; Kokodir answers while it's up (4.1).
+12. A file no program is set up for (`README`), with a `README.bat` beside it:
+    Enter brings Windows' "How do you want to open this?" for `README` and does
+    not run the other; Kokodir answers while it's up (4.1).
 13. A deleted junction (`mklink /J`) goes to the Recycle Bin alone: its target
     keeps all its files (4.8).
 14. The selection box (5.4): pressed below the last row, or on a row's date,

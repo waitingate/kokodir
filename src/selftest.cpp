@@ -4284,6 +4284,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 selfTest_->note += L" | " + commandProgram(name).value_or(L"(none)");
             return selfTest_->note == L"http://WWW.kokodir-test.com | (none) | (none) | (none) | (none) | (none)";
         });
+    // Not opened here: with no program set up for such a file, Windows would ask on the screen which to use.
+    add(L"a file without an ending is handed to Windows by its ID, there or gone, so that no program beside it that has "
+        L"its name and .bat runs in its place; one with an ending goes by its name (5.4)",
+        nullptr, [=, this] {
+            auto opens = [](const std::wstring& file) {
+                std::wstring got(MAX_PATH, L'\0');
+                Pidl item = itemToOpen(file);
+                return item && SHGetPathFromIDListW(item.get(), got.data()) && got.c_str() == file;
+            };
+            writeFile(path(L"build"));
+            writeFile(path(L"build.bat"));
+            bool there = opens(path(L"build"));
+            DeleteFileW(path(L"build").c_str());
+            bool gone = opens(path(L"build"));
+            DeleteFileW(path(L"build.bat").c_str());
+            return there && gone && !itemToOpen(path(L"file1.txt"));
+        });
     // An empty PATHEXT, or blanks round its entries, is no reason to take a program's name for a document's: "cmd.exe"
     // would then be run from the folder shown (5.3).
     add(L"a program's name is found on the PATH when PATHEXT is empty or has blanks round its entries (5.3)", nullptr,

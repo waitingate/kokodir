@@ -475,12 +475,14 @@ namespace {
 // What a worker asks of Windows: no box, and NOASYNC, as it ends right after.
 constexpr ULONG kFromWorker = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
 
-// `process`, if asked for: the started program's, or none if Windows gave none.
+// `process`, if asked for: the started program's, or none if Windows gave none. `item`, if any: what to open, by its ID
+// in place of the name in `file` (itemToOpen).
 bool shellExecute(HWND owner, ULONG mask, const wchar_t* verb, const wchar_t* file, const wchar_t* args,
-                  const wchar_t* dir, HANDLE* process = nullptr) {
+                  const wchar_t* dir, HANDLE* process = nullptr, PIDLIST_ABSOLUTE item = nullptr) {
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof sei;
-    sei.fMask = mask | (process ? SEE_MASK_NOCLOSEPROCESS : 0);
+    sei.fMask = mask | (process ? SEE_MASK_NOCLOSEPROCESS : 0) | (item ? SEE_MASK_IDLIST : 0);
+    sei.lpIDList = item;
     sei.hwnd = owner;
     sei.lpVerb = verb;
     sei.lpFile = file;
@@ -604,10 +606,15 @@ bool startProgram(HWND owner, const std::wstring& lnk) {
     return true;
 }
 
+Pidl itemToOpen(const std::wstring& path) {
+    return Pidl(extensionOf(path).empty() ? SHSimpleIDListFromPath(path.c_str()) : nullptr);
+}
+
 void openFile(HWND owner, const std::wstring& path) {
     // Windows shows its own "open with" / error dialog. It would open another item for a name that ends in a period or
     // a blank (5.4).
-    if (!losesNameEnd(path)) shellExecute(owner, 0, nullptr, path.c_str(), nullptr, parentPath(path).c_str());
+    if (!losesNameEnd(path))
+        shellExecute(owner, 0, nullptr, path.c_str(), nullptr, parentPath(path).c_str(), nullptr, itemToOpen(path).get());
 }
 
 void openInExplorer(HWND owner, const std::wstring& dir, bool search) {
@@ -619,7 +626,8 @@ void openInExplorer(HWND owner, const std::wstring& dir, bool search) {
             if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') file += wchar_t(c);
             else file += L'%' + std::wstring{L"0123456789ABCDEF"[c >> 4], L"0123456789ABCDEF"[c & 15]};
         }
-    shellExecute(owner, 0, search ? nullptr : L"explore", file.c_str(), nullptr, nullptr);
+    shellExecute(owner, 0, search ? nullptr : L"explore", file.c_str(), nullptr, nullptr, nullptr,
+                 search ? nullptr : pidlFromPath(dir).get());
 }
 
 namespace {

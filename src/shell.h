@@ -84,6 +84,10 @@ DeleteEnd deleteItems(HWND owner, const std::wstring& dir, const std::vector<Ite
 // can differ from newName (that one, or no trailing spaces). None when it failed or the user said No.
 std::optional<std::wstring> renameItem(HWND owner, const std::wstring& path, const std::wstring& newName);
 void openFile(HWND owner, const std::wstring& path);
+// How openFile names a file without an ending ("build") to Windows: by its ID. By that name Windows would look for a
+// program first, and run the "build.bat" beside it. Made without a look at the disk, so also once the file is gone.
+// Null for a name with an ending, which Windows takes as it is.
+Pidl itemToOpen(const std::wstring& path);
 // A shortcut to a program, started from the shortcut's fields as Windows starts it (folder, arguments, window state,
 // hotkey, the shortcut named to it, `owner`'s monitor), without Windows' handling of shortcuts, which holds the window
 // 2 to 4 times as long (a bookmark, 5.6). False, and nothing started, for anything Windows does more for or checks
