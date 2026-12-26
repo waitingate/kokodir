@@ -38,7 +38,8 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # C++'s own, which the C compiler takes for an error.
   add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-Wsuggest-override;-Woverloaded-virtual;-Wextra-semi;-Wdeprecated-copy-dtor;-Wmismatched-tags;-Wredundant-tags>")
 else()
-  add_compile_options(-Wno-sign-conversion -Wno-unused-lambda-capture -Wno-microsoft-exception-spec)
+  add_compile_options(-Wno-sign-conversion -Wno-string-conversion -Wno-unused-lambda-capture
+                      -Wno-microsoft-exception-spec)
 endif()
 # A bad index (or other misuse of the standard library) stops the program with a message
 # instead of quietly reading the wrong memory.
