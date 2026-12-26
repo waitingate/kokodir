@@ -5901,6 +5901,31 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             tree_.fillMore();
             return kept && expanded(one()) && nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep";
         }, 20000);
+    // This PC's drives read again: one renamed meanwhile shows its new name, as its row in the list does.
+    auto thisPc = [=, this] {
+        HTREEITEM node = TreeView_GetRoot(tree_.hwnd());
+        while (node && !tree_.pathOf(node).empty()) node = TreeView_GetNextSibling(tree_.hwnd(), node);
+        return node;
+    };
+    auto drivesWere = std::make_shared<std::wstring>();
+    auto driveWas = std::make_shared<HTREEITEM>();
+    add(L"a drive renamed since This PC was read shows its new name in the tree at the next read, its node kept (5.5)",
+        [=, this] {
+            std::vector<TreeBatch::Child> drives;
+            *driveWas = TreeView_GetChild(tree_.hwnd(), thisPc());
+            *drivesWere = nodeTexts(*driveWas);
+            for (HTREEITEM d = *driveWas; d; d = TreeView_GetNextSibling(tree_.hwnd(), d))
+                drives.push_back({tree_.pathOf(d), L"New name", 0});
+            tree_.startWorker(thisPc(), [drives](TreeBatch& batch) { batch.children = drives; });
+        },
+        [=, this] {
+            HTREEITEM first = TreeView_GetChild(tree_.hwnd(), thisPc());
+            return !tree_.readsOut() && first && first == *driveWas && nodeTexts(first).starts_with(L"New name");
+        });
+    add(L"(their names again)", [=, this] { tree_.startReading(thisPc()); },
+        [=, this] {
+            return !tree_.readsOut() && nodeTexts(TreeView_GetChild(tree_.hwnd(), thisPc())) == *drivesWere;
+        }, 20000);
     add(L"collapsing a folder while F5 reads it again leaves it collapsed, with its arrow (5.5)",
         [=, this] {
             TreeView_SelectItem(tree_.hwnd(), one());   // open, with "deep"

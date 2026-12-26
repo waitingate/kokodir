@@ -669,8 +669,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   now.
 - F5 (Ctrl+R, the Refresh button) re-reads every folder whose subfolders are
   shown, every one known to have none, and an empty Bookmarks (which keeps its
-  arrow, 5.6). A node whose subfolders are unchanged stays as it is; one whose
-  subfolders changed shows them fresh, closing what was open below it.
+  arrow, 5.6). A node whose subfolders are unchanged stays as it is (a drive
+  renamed since shows its new name); one whose subfolders changed shows them
+  fresh, closing what was open below it.
 - The tree follows the folder shown: when its subfolders (for Bookmarks, its
   shortcuts) change, through Kokodir or another program, its node is re-read.
   The Bookmarks node is followed whatever is shown, so a shortcut dropped on it

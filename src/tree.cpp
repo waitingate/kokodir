@@ -223,6 +223,17 @@ void FolderTree::showChildren(TreeBatch& batch, bool opening) {
         for (; c && next != batch.children.end() && pathOf(c) == next->path; c = TreeView_GetNextSibling(tv_, c)) ++next;
         if (!c && next == batch.children.end()) {
             if (opening) TreeView_Expand(tv_, batch.node, TVE_EXPAND);   // as the fill it took the place of would
+            // A drive renamed since keeps its path; elsewhere the name is the path's end.
+            c = pathOf(batch.node).empty() ? TreeView_GetChild(tv_, batch.node) : nullptr;
+            for (auto& drive : batch.children) {
+                if (!c) break;
+                TVITEMW item{};
+                item.mask = TVIF_TEXT;
+                item.hItem = c;
+                item.pszText = drive.text.data();
+                TreeView_SetItem(tv_, &item);
+                c = TreeView_GetNextSibling(tv_, c);
+            }
             return;
         }
         TreeView_Expand(tv_, batch.node, TVE_COLLAPSE | TVE_COLLAPSERESET);
