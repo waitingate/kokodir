@@ -76,7 +76,7 @@ cmake -S . -B build -G Ninja      # once; Release unless told otherwise
 cmake --build build
 ```
 
-`kokodir.exe` is statically linked, one file of about 465 KB. GCC's runtime
+`kokodir.exe` is statically linked, one file of about 490 KB. GCC's runtime
 checks stay on: a bad index or a signed overflow stops the program and writes
 the reason to `%TEMP%\kokodir-crash.log`. For a build to step through with
 `gdb` (it comes with winlibs):

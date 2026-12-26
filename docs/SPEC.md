@@ -2781,11 +2781,11 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
 3):
 - Coverage: a gcov build runs the unit tests, the command-line checks and the
   self-test; lines that never ran are read for a rule a test could check.
-  2026-12-20: 90% of the shipped code ran; the rest was menus, dialogs, the
+  2026-12-27: 94% of the shipped code ran; the rest was menus, dialogs, the
   mouse, other programs' windows (7.2 may not show them), the crash handlers and
   COM methods Windows requires.
 - AddressSanitizer and UBSan: the unit tests, the command-line checks and the
-  self-test built by clang with them. 2026-12-20: nothing found. Checks that
+  self-test built by clang with them. 2026-12-27: nothing found. Checks that
   fail there by design are listed in BUILDING.md, section 3.
 - Warnings: 24 more of GCC's warnings and its static analyzer (-fanalyzer),
   2026-12-11: no bug; the 18 that gave no warning are on (CMakeLists.txt), and
@@ -2805,7 +2805,8 @@ By hand, after a big change and before a release (`docs/BUILDING.md`, section
   moves, 8.7 KB for each read of System32. In a run that counted every new and
   delete, Kokodir's own heap stayed level and the process gained one heap for
   each of those reads. 2026-12-03: 14 to 21 MB in some 55,000 moves, Kokodir's
-  heap level.
+  heap level. 2026-12-27, half an hour: handles and objects level; 21 to 29 MB
+  in 59,200 moves, 8.5 KB for each read of System32.
 - The lock's library: at each new version of Monocypher, its release file
   against the SHA-512 it publishes and against GitHub's tag, and its own tests
   (`tests/test.c`) built with this compiler, Kokodir's runtime checks and the
