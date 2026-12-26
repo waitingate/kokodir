@@ -335,7 +335,7 @@ bool App::word(const std::wstring& text, bool notes) {
     if (words_.empty() == stop) return stays(stop ? L"Nothing is running" : (wordAtWork() + L": :stop stops it").c_str());
     auto goes = [&] {
         if (notes) return;
-        SetWindowTextW(address_, path.c_str());
+        SetWindowTextW(address_, locationText(tab().path).c_str());   // as it is now: a load can land while a box is up
         focusList();
     };
     if (stop) {   // never asked about; the run's end says that it stopped, if this still stopped a file (onWord)

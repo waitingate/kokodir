@@ -10370,6 +10370,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         bool keep = false;                 // the tick to leave in "Keep it until Kokodir closes"
         bool cancel = false;               // Cancel in place of the last OK
         bool cancelPass = false;           // ...at the master password's box only: the text's gets its OK
+        std::function<void()> atPass;      // while a password's box is up
         std::function<void()> meanwhile;   // what happens while the text's box is open
     };
     auto hands = std::make_shared<Hands>();
@@ -10385,6 +10386,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             }
             if (hands->meanwhile) hands->meanwhile();
         } else {
+            if (hands->atPass) hands->atPass();
             hands->saw += GetDlgItem(box, BOX_AGAIN) ? L"[new" : L"[open";
             // A word's box (5.14) has another title and name for its field, and no check box to see: what a
             // message from anywhere sets in the hidden one must change nothing.
@@ -11840,6 +11842,52 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    !exists(L"\\\\?\\" + inWords(L"tail..klock")) && !exists(L"\\\\?\\" + inWords(L"ends.")) &&
                    partsLeft() == onePart;
         });
+    // A folder that takes no new file, as one the user may only read.
+    auto letsMake = [=](bool make) {
+        PSECURITY_DESCRIPTOR rule = nullptr;
+        const wchar_t* text = make ? L"D:(A;OICI;FA;;;WD)" : L"D:P(D;;0x2;;;WD)(A;OICI;FA;;;WD)";
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(text, SDDL_REVISION_1, &rule, nullptr);
+        bool set = rule && SetFileSecurityW(wordsDir.c_str(), DACL_SECURITY_INFORMATION, rule);
+        LocalFree(rule);
+        return set;
+    };
+    add(L"(a file more)", [=] { writeFile(inWords(L"more.txt"), "more"); },
+        [=, this] { return listed(L"more.txt"); }, 20000);
+    for (const wchar_t* word : {L":base64", L":lock"})
+        add(std::wstring(word) +
+                L" in a folder that takes no new file says so in Windows' words, and leaves nothing (5.14)",
+            [=, this] {
+                handsFor({master}, true);
+                *wordSaid = letsMake(false) ? L"" : L"(the folder's rule not set) ";
+                setMessage(L"");
+                typeWord({L"more.txt"}, word);
+            },
+            [=, this] {
+                selfTest_->note = *wordSaid + message();
+                if (!words_.empty() || message().empty()) return false;
+                const std::wstring made = std::wstring(L"more.txt") + (word[1] == L'b' ? L".b64" : L".klock");
+                return letsMake(true) && wordSaid->empty() && !exists(inWords(made)) && partsLeft() == onePart &&
+                       message() == made + L": " + errorText(ERROR_ACCESS_DENIED);
+            }, 20000);
+    // Folders go on loading while a box is up: one that lands then is what the address bar shows afterwards.
+    add(L"a typed word whose box was up as another folder came leaves that folder's path in the address bar, and works "
+        L"in the folder it was typed in (5.3, 5.14)",
+        [=, this] {
+            handsFor({filesPass});
+            hands->atPass = [=, this] {
+                open(path(L"sub"), Nav::New);
+                const ULONGLONG until = GetTickCount64() + 5000;
+                for (; GetTickCount64() < until && !samePath(tab().path, path(L"sub")); Sleep(1))
+                    for (MSG m; PeekMessageW(&m, wnd_, WM_APP_LOADED, WM_APP_LOADED, PM_REMOVE);) DispatchMessageW(&m);
+            };
+            typeWord({L"more.txt"}, L":lockwith");
+        },
+        [=, this] {
+            selfTest_->note = windowText(address_) + L" / " + message();
+            if (!words_.empty() || !message().starts_with(L"Locked")) return false;
+            hands->atPass = nullptr;
+            return at(path(L"sub")) && windowText(address_) == path(L"sub") && exists(inWords(L"more.txt.klock"));
+        }, 20000);
     add(L"(open This PC)", [=, this] { open(L"", Nav::New); }, [=, this] { return at(L"") && list_.count() > 0; });
     add(L"with no folder shown a word says to select files first (5.14)",
         [=, this] { typeWord({list_.at(0).name}, L":base64"); },
