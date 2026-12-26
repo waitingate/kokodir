@@ -11946,6 +11946,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 return letsMake(true) && wordSaid->empty() && !exists(inWords(made)) && partsLeft() == onePart &&
                        message() == made + L": " + errorText(ERROR_ACCESS_DENIED);
             }, 20000);
+    add(L"(a file to go)", [=] { writeFile(inWords(L"gone.txt"), "gone"); },
+        [=, this] { return listed(L"gone.txt"); }, 20000);
+    add(L"a file deleted before its turn is told in Windows' words, and nothing is made of it (5.14)",
+        [=, this] {
+            list_.select({L"gone.txt"}, L"gone.txt");
+            setMessage(L"");
+            DeleteFileW(inWords(L"gone.txt").c_str());
+            goTo(L":base64");
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return words_.empty() && message() == L"gone.txt: " + errorText(ERROR_FILE_NOT_FOUND) &&
+                   !exists(inWords(L"gone.txt.b64")) && partsLeft() == onePart;
+        }, 20000);
     // Folders go on loading while a box is up: one that lands then is what the address bar shows afterwards.
     add(L"a typed word whose box was up as another folder came leaves that folder's path in the address bar, and works "
         L"in the folder it was typed in (5.3, 5.14)",

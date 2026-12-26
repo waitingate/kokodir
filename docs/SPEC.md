@@ -2650,7 +2650,8 @@ expected result:
     is not written over. A name ending in a period, and a `.klock` file whose
     new file would get one, are turned down. Windows signing out during a run
     finds no unfinished file left. In a folder that takes no new file `:base64`
-    and `:lock` say so in Windows' words and leave nothing. A folder that loads
+    and `:lock` say so in Windows' words and leave nothing, and so does a file
+    deleted before its turn. A folder that loads
     while `:lockwith` asks is the one in the address bar afterwards, and the
     file is locked in the folder the word was typed in.
 82. Last, a window thread stuck for 7 s leaves a line in the crash log naming
