@@ -2208,7 +2208,9 @@ expected result:
     waits half a second; nor does a tree read that takes 1.5 s (simulated).
 56. A high-contrast theme's colours (applied directly, the user's theme
     untouched) replace the white and gray in the window, list and tree, and the
-    white comes back afterwards.
+    white comes back afterwards. Windows' message that its colours changed
+    brings those of the theme in use. Ctrl+M in a window without notes says
+    that the folder can't be written to.
 57. With `Bookmarks\one` open in the tree (showing `deep`): after `one\new` is
     created, F5 leaves Bookmarks as it was, shows "deep", "new" under `one` and
     says "Refreshed". Opening the empty `new` removes its arrow; after

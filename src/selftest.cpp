@@ -3549,6 +3549,25 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    TreeView_GetBkColor(tree_.hwnd()) == white && list_.colors().muted != CLR_NONE &&
                    HBRUSH(GetClassLongPtrW(wnd_, GCLP_HBRBACKGROUND)) != GetSysColorBrush(COLOR_WINDOW);
         });
+    add(L"...and when Windows says that its colours changed, those of the theme in use are taken (5.1)",
+        [=, this] {
+            applyColors(!highContrastOn());   // the other look's, as before a theme came or went
+            SendMessageW(wnd_, WM_SYSCOLORCHANGE, 0, 0);
+        },
+        [=, this] {
+            COLORREF color = highContrastOn() ? GetSysColor(COLOR_WINDOW) : RGB(255, 255, 255);
+            return ListView_GetBkColor(list_.hwnd()) == color && TreeView_GetBkColor(tree_.hwnd()) == color &&
+                   (list_.colors().muted == CLR_NONE) == highContrastOn() &&
+                   (HBRUSH(GetClassLongPtrW(wnd_, GCLP_HBRBACKGROUND)) == GetSysColorBrush(COLOR_WINDOW)) ==
+                       highContrastOn();
+        });
+    add(L"Ctrl+M in a window without notes says why there are none (5.12)",
+        [=, this] {
+            HWND kept = std::exchange(notes_, nullptr);   // as in a folder it can't write to
+            selfTestKey('M', true);
+            notes_ = kept;
+        },
+        [=, this] { return message() == L"No notes here: this folder can't be written to"; });
     add(L"switching tabs shows the new tab at once; nothing acts on the old one meanwhile",
         [=, this] {
             newTab(path(L"sub"), false);
