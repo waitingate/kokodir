@@ -2302,7 +2302,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     auto mouseButton = [this](int command) { SendMessageW(wnd_, WM_APPCOMMAND, 0, MAKELPARAM(0, command)); };
     add(L"a mouse's Back button goes back (5.9)", [=] { mouseButton(APPCOMMAND_BROWSER_BACKWARD); },
         [=, this] { return at(path(L"sub")); });
-    add(L"...and its Forward button forward", [=] { mouseButton(APPCOMMAND_BROWSER_FORWARD); },
+    add(L"a keyboard's Refresh key refreshes (5.9)",
+        [=, this] {
+            setMessage(L"");
+            mouseButton(APPCOMMAND_BROWSER_REFRESH);
+        },
+        [=, this] { return idle() && message() == L"Refreshed"; });
+    add(L"the mouse's Forward button goes forward", [=] { mouseButton(APPCOMMAND_BROWSER_FORWARD); },
         [=, this] { return at(dir); });
     // Home (5.1): the user folder while no other is chosen. The Home button's menu (picked as it would pick, the
     // self-test opens no menu) makes this tab's folder Home, which the button and Alt+Home then open, and the user
@@ -8045,6 +8051,58 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return message() == L"kokodir-probe.exe was stopped at run 1 of 2: the rest were not started" &&
                    rowsOf().size() == 1;
         }, 20000);
+    add(L"a later run that doesn't start says which, and the rest are not started (5.3)",
+        [=, this] {
+            writeFile(kept + L".runs", "");
+            list_.select({L"0.txt", L"4.txt"}, L"0.txt");
+            setMessage(L"");
+            goTo(probe + L" sleep-1000 %b");
+        },
+        [=, this] {
+            // Its program goes while the first run, which keeps the file open, is at work: a rename Windows allows.
+            if (rowsOf().size() == 1) MoveFileExW(kept.c_str(), (kept + L".away").c_str(), 0);
+            selfTest_->note = message();
+            return message() == L"kokodir-probe.exe didn't start for run 2 of 2: the rest were not started" &&
+                   rowsOf().size() == 2 && queues_ == 0;
+        }, 20000);
+    // Only cmd and launchers are held from it, which would show a window: what their line's end says, as it arrives.
+    add(L"a program that a run put in the folder shown, where a later one would take it, is named, with what to do "
+        L"(5.12)",
+        [=, this] {
+            MoveFileExW((kept + L".away").c_str(), kept.c_str(), 0);
+            ProgramsEnded e;
+            e.program = L"cmd.exe";
+            e.runs = 5;
+            e.ran = 1;
+            e.cut = 2;
+            e.planted = L"certutil";
+            e.failed = 1;
+            e.code = 3;
+            post(wnd_, WM_APP_ENDED, 0, std::make_unique<ProgramsEnded>(e));
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return exists(kept) &&
+                   message() == L"Not run from run 2 of 5: \"certutil\" is also in the folder shown, where it would be "
+                                L"taken first; move it away, or write .\\certutil to run that one or the full path of "
+                                L"the other; before it, code 3";
+        });
+    add(L"...and one that Windows doesn't start is told with its reason (5.3)",
+        [=, this] {
+            ProgramsEnded e;
+            e.program = L"7zr.exe";
+            e.runs = 16;
+            e.ran = 2;
+            e.cut = 3;
+            e.why = errorText(ERROR_ACCESS_DENIED);
+            post(wnd_, WM_APP_ENDED, 0, std::make_unique<ProgramsEnded>(e));
+        },
+        [=, this] {
+            selfTest_->note = message();
+            std::wstring why = errorText(ERROR_ACCESS_DENIED);
+            if (why.ends_with(L'.')) why.pop_back();
+            return message() == L"Run 3 of 16 didn't start: " + why + L"; the rest were not started";
+        });
     // A close while runs are still to start says so, once, and leaves the window open: the next one would stop them.
     add(L"(a line running file by file, its second run still to start)",
         [=, this] {

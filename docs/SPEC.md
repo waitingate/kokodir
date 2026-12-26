@@ -880,7 +880,7 @@ Anywhere in the window:
 | Ctrl+Shift+PgUp / Ctrl+Shift+PgDn | move the tab left / right |
 | Ctrl+L, Alt+D, F4 | address bar (text selected) |
 | Ctrl+F, F3 | filter box |
-| F5, Ctrl+R | refresh the list and the tree (5.5); the status bar says "Refreshed" |
+| F5, Ctrl+R, a keyboard's Refresh key | refresh the list and the tree (5.5); the status bar says "Refreshed" |
 | Ctrl+H | show or hide hidden files |
 | Ctrl+B | show or hide the folder tree (5.5) |
 | Ctrl+M | show or hide the notes (5.12) |
