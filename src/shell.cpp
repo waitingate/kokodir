@@ -440,7 +440,9 @@ bool canPaste() {
 DeleteEnd deleteItems(HWND owner, const std::wstring& dir, const std::vector<Item>& items, bool permanently) {
     Com<IDataObject> obj = shellObject<IDataObject>(owner, dir, items);
     Com<IFileOperation> op;
-    if (!obj) return DeleteEnd::missing;
+    // Several items are taken as the list has them: Windows would open a window about each that is gone (4.4).
+    auto there = [&](const Item& it) { return exists(verbatim(joinPath(dir, it.name))); };
+    if (!obj || std::ranges::none_of(items, there)) return DeleteEnd::missing;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(op.put()))))
         return DeleteEnd::no;
     // FOF_WANTNUKEWARNING always: Windows still asks before deleting what it cannot recycle (a share, a USB stick).

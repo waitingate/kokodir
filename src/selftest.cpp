@@ -2863,6 +2863,24 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = message();
             return message() == L"Not deleted: Windows can't find what was selected; F5 reads the folder again";
         });
+    add(L"...also of two, for which Windows would open a window (4.4)",
+        [=, this] {
+            notThere();
+            Listing shown;
+            shown.path = dir;
+            for (const wchar_t* name : {L"not there.txt", L"nor there.txt"}) {
+                Item file;
+                file.name = name;
+                shown.items.push_back(file);
+            }
+            list_.setListing(std::move(shown));
+            list_.select({L"not there.txt", L"nor there.txt"}, L"not there.txt");
+            selfTestKey(VK_DELETE);
+        },
+        [=, this] {
+            selfTest_->note = message();
+            return message() == L"Not deleted: Windows can't find what was selected; F5 reads the folder again";
+        });
     add(L"(the folder read again)", [=, this] { refresh(); }, [=, this] { return idle() && listed(L"file1.txt"); });
     // What the Recycle Bin of the test folder's drive holds: one more after a Delete, which must not delete for good.
     // Counted on a thread of the test's own: Windows reads every deleted item's record for it, which took 0.3 s with
