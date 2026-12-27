@@ -170,7 +170,7 @@ if ($second) { Post $second 0x10; [void](WaitFor { -not [Ui]::IsWindowVisible($s
 # The "..." menu: a line does what its key does (5.1).
 Post $win 0x111 $more   # WM_COMMAND
 $was = [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree))
-$lines = @(Choose 'Folder tree')
+[void](Choose 'Folder tree')
 $gone = WaitFor { -not [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree)) } 5000
 Post $win 0x111 $more
 [void](Choose 'Folder tree')
@@ -179,7 +179,7 @@ Check ($was -and $gone -and $back) "the ... menu hides the folder tree and shows
 
 # Home's menu: this folder as Home, saved at once (5.1).
 Open-Menu $homeButton
-$lines = @(Choose 'Make this folder Home')
+[void](Choose 'Make this folder Home')
 $saved = WaitFor { (Test-Path $ini) -and (Select-String -LiteralPath $ini -SimpleMatch "Home=$files" -Quiet) } 5000
 Check $saved "Home's menu makes the folder shown Home, in kokodir.ini at once"
 
@@ -195,7 +195,7 @@ Check (Close-Copy) 'after these the window closes, with exit code 0'
 Start-Copy "`"$files\one.txt`"" 'files'
 [void](WaitFor { (Ask $list 0x1032) -eq 1 })   # LVM_GETSELECTEDCOUNT
 Open-Menu $list
-$lines = @(Choose 'Rename')
+[void](Choose 'Rename')
 $edit = WaitFor { (Ask $list 0x1018) -ne 0 } 5000   # LVM_GETEDITCONTROL
 Check $edit "a file's menu renames it in the list"
 [void](Ask $list 0x10B3)   # LVM_CANCELEDITLABEL
@@ -215,7 +215,7 @@ Check (($lines -join '|') -eq 'Move here|Copy here|Clear picked items') "a click
 Go "$files\sub"
 [void](WaitFor { [Ui]::Title($win) -eq 'sub' })
 Open-Menu $list
-$lines = @(Choose 'Copy picked items here')
+[void](Choose 'Copy picked items here')
 $copied = WaitFor { Test-Path "$files\sub\one.txt" }
 Check ($copied -and (Test-Path "$files\one.txt")) "a picked file is copied by the menu of the folder shown"
 

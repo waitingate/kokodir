@@ -359,11 +359,11 @@ CloseIt $p
 Check $seen "with X=-50000 and Width=100000 in a damaged kokodir.ini, the window still opens on a monitor (at $place)"
 # At the shared edge of a monitor that is gone, only the invisible frame of the window lies on the one that is left.
 $edge = [KokodirHelp]::LeftEdge()
-$gone = $edge - $dw + [KokodirHelp]::Scaled(7, 0, 0)
-Set-Content -Path $ini -Value "[Window]`r`nX=$gone`r`nY=100`r`nWidth=$dw`r`nHeight=$dh"
+$frameX = $edge - $dw + [KokodirHelp]::Scaled(7, 0, 0)
+Set-Content -Path $ini -Value "[Window]`r`nX=$frameX`r`nY=100`r`nWidth=$dw`r`nHeight=$dh"
 $place = PlaceAfterStart
 Check ($place -match '^-?\d+,' -and [int]$place.Split(',')[2] -gt $edge + 100) `
-  "a saved place with only the window's invisible frame on a monitor counts as on none (X=${gone}: at $place)"
+  "a saved place with only the window's invisible frame on a monitor counts as on none (X=${frameX}: at $place)"
 # Started with a place and size, as Open in new window starts one (5.8): there, not at the place saved.
 Set-Content -Path $ini -Value "[Window]`r`nX=300`r`nY=200`r`nWidth=600`r`nHeight=400"
 $w = [KokodirHelp]::Scaled(600, 100, 80); $h = [KokodirHelp]::Scaled(400, 100, 80)   # over its least size, 520 by 320
@@ -697,7 +697,7 @@ Check ($atWork -and $held -eq 'Still encoding big.bin: closing again stops it' -
   "a close during a word's run leaves the window and says why; the next one stops the run, and the process ends with no unfinished file left (at work: $atWork, said: '$held', stayed: $stays, then gone: $went, ended: $ended, left: '$left')"
 Remove-Item -LiteralPath $words -Recurse -Force
 
-# The command typed just before its window closed (begun first, below): the process ended by itself once Windows gave
+# The command typed just before its window closed (begun above): the process ended by itself once Windows gave
 # up on that server.
 $ended = $late.WaitForExit(120000)
 $lived = $afterWindow.ElapsedMilliseconds
