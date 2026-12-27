@@ -8060,6 +8060,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *strayRan = (runCommand(wnd_, L"v1.2 probe.lnk", dir) == Ran::yes);
         },
         [=, this] { return *strayRan && !fileText(said).empty(); }, 20000);
+    add(L"the path of a shortcut to a program, typed, starts it, and the address bar shows the tab's folder again (5.3)",
+        [=, this] {
+            DeleteFileW(said.c_str());
+            goTo(path(L"v1.2 probe.lnk"));
+        },
+        [=, this] {
+            selfTest_->note = windowText(address_) == path(L"v1.2 probe.lnk") ? L"the shortcut's path" : L"";
+            return idle() && !fileText(said).empty() && windowText(address_) == locationText(dir);
+        }, 20000);
     removeListed(L"(remove that shortcut)", L"v1.2 probe.lnk");
     // Given a folder's name, or a shortcut's to a folder, Windows would open it in Explorer (4.4). Beside the test
     // folder: no later step reads its removal.

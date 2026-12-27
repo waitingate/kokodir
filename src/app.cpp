@@ -1849,10 +1849,12 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
             // A folder opens here, or in a background tab when a reply that came while it asked (Ctrl+O's saved tabs)
             // showed another tab; a program or web link is Windows' (4.4).
             openShortcut(listing.path, tab().id != p.tabId);
-        } else if (!refused(listing.path)) {
+        } else if (refused(listing.path)) {
+            return;
+        } else {
             openFile(wnd_, listing.path);
-            showLocation(true);   // the tab stays: what the user types there meanwhile stays too (5.3)
         }
+        showLocation(true);   // the tab stays: what the user types there meanwhile stays too (5.3)
     } else {
         // Let the user fix what they typed (5.3), unless they moved on: a dead share fails a minute later. A line of the
         // notes is not in the address bar any more.
