@@ -175,8 +175,8 @@ bool FileList::onNotify(NMHDR* nm, LRESULT* result) {
         }
         // Select the name without its extension, like Explorer.
         const Item& it = at(row);
-        size_t dot = it.isDir() ? std::wstring::npos : it.name.find_last_of(L'.');
-        if (dot != std::wstring::npos && dot > 0)
+        size_t dot = it.isDir() ? 0 : it.name.size() - wcslen(extPtr(it.name));
+        if (dot > 0 && dot < it.name.size())
             PostMessageW(ListView_GetEditControl(lv_), EM_SETSEL, 0, LPARAM(dot));
         *result = FALSE;
         return true;

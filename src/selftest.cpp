@@ -2709,6 +2709,25 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             if (list_.renaming()) selfTestKey(VK_RETURN);
         },
         [=, this] { return idle() && exists(path(L"renamed.txt")) && !exists(path(L"file2.txt")); });
+    add(L"(a file whose name has a period and a blank)",
+        [=, this] { writeFile(path(L"Mr. Smith")); open(dir, Nav::New, ViewState::selecting(L"Mr. Smith")); },
+        [=, this] { return idle() && listed(L"Mr. Smith"); });
+    add(L"F2 selects all of a name whose last period has a blank after it: that is no extension (5.3, 5.4)",
+        [=, this] { SetFocus(list_.hwnd()); selfTestKey(VK_F2); },
+        [=, this] {
+            DWORD from = 0, to = 0;
+            HWND edit = ListView_GetEditControl(list_.hwnd());
+            if (edit) SendMessageW(edit, EM_GETSEL, WPARAM(&from), LPARAM(&to));
+            selfTest_->note = std::to_wstring(from) + L" to " + std::to_wstring(to);
+            return edit && editText() == L"Mr. Smith" && from == 0 && to == 9;
+        });
+    add(L"(remove it)",
+        [=, this] {
+            ListView_CancelEditLabel(list_.hwnd());
+            DeleteFileW(path(L"Mr. Smith").c_str());
+            refresh();
+        },
+        [=, this] { return idle() && !listed(L"Mr. Smith"); });
     add(L"Rename on the item menu renames the selected item, not one the keyboard left the focus on",
         [=, this] {
             SetWindowTextW(filter_, L"");   // the F2 step typed "file2" into it
