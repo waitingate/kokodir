@@ -1663,9 +1663,9 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     // A chosen Home that can't be read as the window starts (a network drive off, the folder gone): the user folder in
     // its place, and why (5.10). Asked only of the start's own read, and not while a move the user made meanwhile is
     // still out: reading the user folder would drop that move.
-    bool homeStarting =
-        std::exchange(homeStarting_, false) && !moving && p.nav == Nav::Switch && samePath(listing.path, home());
-    if (listing.error && homeStarting) {
+    bool homeStarting = homeStarting_ && p.nav == Nav::Switch && samePath(listing.path, home());
+    if (homeStarting || !listing.error) homeStarting_ = false;   // a move that failed leaves the start's read to come
+    if (listing.error && homeStarting && !moving) {
         t.path = knownFolder(FOLDERID_Profile);
         showTab();
         setMessage(L"Home \"" + locationText(listing.path) + L"\" is not available: " + errorText(listing.error));

@@ -948,7 +948,8 @@ kokodir [options] [folder ...]
 - Each folder opens once, in order (the same folder in another letter case or
   with a trailing backslash is one tab); the first is shown. With none: Home
   (5.1), the user folder unless another was chosen. A chosen Home that can't be
-  read at start gives way to the user folder, saying why, and stays Home.
+  read at start gives way to the user folder, saying why, and stays Home, also
+  when a move made meanwhile has failed.
 - A file opens its folder with the file selected (`explorer /select,`). It's
   found to be a file when its tab loads, so a server that is off never holds up
   the start (4.1); a folder opened in that tab before then is shown instead.

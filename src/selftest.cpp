@@ -7438,6 +7438,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return at(path(L"sub")) && active_ == 1 && !tab().unavailable; });
     firstTab();
+    // The user folder taken in Home's place is never listed: the tab goes on to the test folder in the step itself.
+    add(L"(a move that fails while a chosen Home is read as the window starts)",
+        [=, this] {
+            chosenHome_ = path(L"sub");
+            homeStarting_ = true;
+            overtake(L"missing home");
+        },
+        [=, this] { return loading() && moveDone(); });
+    add(L"...leaves the user folder to take Home's place should that not be read either (5.10)",
+        [=, this] {
+            readBack(ERROR_BAD_NETPATH);
+            selfTest_->note = samePath(tab().path, knownFolder(FOLDERID_Profile)) ? L"" : L"not the user folder";
+            homeStarting_ = false;
+            chosenHome_ = dir;   // the test folder Home again
+            tab().path = path(L"sub");
+            showTab();
+        },
+        [=, this] { return at(path(L"sub")) && active_ == 1 && selfTest_->note.empty(); })
+        .whileLoading = true;
+    firstTab();
     add(L"a failed move while the switch's read is still out leaves the tab waiting for it, reading no more (4.2)",
         [=, this] {
             *reads = generation_;
