@@ -754,7 +754,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         if (id == ID_HOME) goHome();
         if (id == ID_VIEW) showIcons(!list_.icons());
         if (id == ID_PLUS) newTab(home(), true);
-        focusList();
+        if (id == ID_REFRESH || id == ID_VIEW) SetFocus(list_.hwnd());   // as F5 does: what is selected stays so
+        else focusList();
         return 0;
     }
     case WM_CTLCOLORBTN:   // what a button paints around its icon: the window's own background, the tab row's for "+"

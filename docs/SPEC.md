@@ -337,7 +337,8 @@ As in Windows' File Explorer, the tabs come first, above the toolbar.
    the tabs; there a double-click or middle-click on the empty part of the tab
    bar opens a new tab.
 2. Toolbar: Back, Forward, Up, Refresh and Home buttons (Explorer's icons from
-   Windows' icon font, as tall as the text; Refresh does what F5 does), the
+   Windows' icon font, as tall as the text; Refresh does what F5 does, and
+   selects nothing), the
    address bar (stretches), the filter box (120 pixels wide at 100% scaling),
    the view button, icons or details (5.4), and at the right end "…" (More).
    More opens a menu of what has no button, for those who don't know the keys:
