@@ -314,7 +314,8 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
                                         const POINT* pt, const auto& dragged) mutable -> std::optional<std::wstring> {
         std::optional<std::wstring> dir = tree_.dropTarget(pt);
         bool gone = dir && std::ranges::find(unreached_, *dir) != unreached_.end();
-        if (gone) dir.reset();   // not there: refused, saying why
+        bool unnamed = dir && (losesNameEnd(*dir) || std::ranges::any_of(deviceLikeNames(*dir), takenForDevice));
+        if (gone || unnamed) dir.reset();   // not there, or no folder to Windows' shell (5.4): refused, saying why
         if (!pt) {   // the drag is over: the next one carries other paths, and asks the servers again
             seen.reset();
             back.reset();
@@ -327,6 +328,7 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
         std::wstring over;
         if ((!dir || back) && pt && tree_.pathAt(*pt, &over)) {
             treeWhy_ = gone                      ? L"That folder isn't there"
+                       : unnamed                 ? L"Windows can't take that folder's name"
                        : back == DropBack::source ? L"The files come from there"
                        : back                    ? L"A folder can't go into itself"
                                                  : L"Only a folder takes a drop";

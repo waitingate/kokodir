@@ -6107,6 +6107,34 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             listDrop_->DragLeave();
         },
         [=, this] { return selfTest_->note == L"Only a folder takes a drop -> "; });
+    // A name Windows' shell can't take (5.4) is no place for a drop either.
+    const std::wstring dotNode = path(L"Bookmarks\\one\\ends.");
+    add(L"(a folder in the tree whose name ends in a period)",
+        [=, this] {
+            CreateDirectoryW((L"\\\\?\\" + dotNode).c_str(), nullptr);
+            tree_.refreshFolder(path(L"Bookmarks\\one"));
+        },
+        [=, this] { return nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep,ends.,new,sub"; });
+    add(L"a tree folder whose name ends in a period refuses the drop, and the status bar says why (5.4, 5.5)",
+        [=, this] {
+            Com<IDataObject> data = dataObject(wnd_, path(L"file1.txt"));
+            if (!data) return noData();
+            setMessage(L"");
+            HTREEITEM node = TreeView_GetNextSibling(tree_.hwnd(), TreeView_GetChild(tree_.hwnd(), one()));
+            TreeView_EnsureVisible(tree_.hwnd(), node);
+            dragEffect = DROPEFFECT_COPY;
+            treeDrop_->DragEnter(data.get(), MK_LBUTTON, nodePoint(node), &dragEffect);
+            treeDrop_->DragLeave();
+        },
+        [=, this] {
+            return dragEffect == DROPEFFECT_NONE && statusMessage() == L"Windows can't take that folder's name";
+        });
+    add(L"(remove it)",
+        [=, this] {
+            RemoveDirectoryW((L"\\\\?\\" + dotNode).c_str());
+            tree_.refreshFolder(path(L"Bookmarks\\one"));
+        },
+        [=, this] { return nodeTexts(TreeView_GetChild(tree_.hwnd(), one())) == L"deep,new,sub"; });
     // One its server says isn't there refuses the drop and says that, not that it is no folder (4.1, 5.5). The answer
     // is played: "two" is on this PC, where nothing is asked.
     add(L"a tree folder whose server says it isn't there refuses the drop, and the status bar says so (5.5)",

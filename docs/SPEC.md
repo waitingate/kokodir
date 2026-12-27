@@ -694,7 +694,8 @@ buttons and the filter box has a tooltip with its name and key, if it has one
   shortcut to a file or web page, a folder its server says isn't there, or the
   files' own folder (4.8). Over a node that refuses, the status bar says why
   ("Only a folder takes a drop", "That folder isn't there", "The files come from
-  there", "A folder can't go into itself"). Over one that accepts, or over the
+  there", "A folder can't go into itself", "Windows can't take that folder's
+  name" for one of 5.4's names). Over one that accepts, or over the
   list or a tab, the message goes away; released over the refusing node, it
   stays, saying why nothing was dropped.
 - Backspace in the tree goes up.
