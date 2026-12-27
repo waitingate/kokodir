@@ -1554,7 +1554,7 @@ Menu App::moreMenu() {
 }
 
 void App::moreChoice(int cmd) {
-    focusList();   // as after any button; the list's keys (New folder, Copy as path) work on it
+    SetFocus(list_.hwnd());   // where the keys work (New folder, Copy as path); not focusList, which selects a row
     if (cmd >= 1 && cmd <= int(std::size(kMore)) && kMore[cmd - 1].text)
         onKey({WM_KEYDOWN, kMore[cmd - 1].key, list_.hwnd(), kMore[cmd - 1].ctrl, kMore[cmd - 1].shift, false});
 }

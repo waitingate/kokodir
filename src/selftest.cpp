@@ -4545,6 +4545,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return idle() && listed(L"secret.txt") && statusHas(L"Showing hidden files") && moreLine(10).second; });
     add(L"(again: hides them, and the check goes)", [=, this] { moreChoice(10); },
         [=, this] { return idle() && !listed(L"secret.txt") && !moreLine(10).second; });
+    add(L"its \"Copy as path\" with nothing selected copies the folder's own path, as Ctrl+Shift+C does (5.1, 5.4)",
+        [=, this] {
+            list_.select({}, L"");
+            moreChoice(7);
+        },
+        [=, this] {
+            selfTest_->note = clipboardText() == L"\"" + tab().path + L"\"" ? L"" : L"another path";
+            return selfTest_->note.empty() && list_.selection().empty();
+        });
     // Its Notes at the bottom (5.12): at the bottom the notes end where the list does, at the window's right edge.
     // The tree and the notes are left shown or hidden as they were.
     auto notesWide = [=, this] { return rectOf(notes_).right == rectOf(list_.hwnd()).right; };
