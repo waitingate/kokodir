@@ -1099,6 +1099,10 @@ void App::onTimer(UINT_PTR id) {
         bookmarksWatch_ = FolderWatch(wnd_, WM_APP_BOOKMARKS, tree_.bookmarks());
         SHAutoComplete(address_, SHACF_FILESYS_DIRS);
     } else if (id == kNotesTimer) {   // the notes to their file, and then from it, as another window may have saved it
+        // Later while a menu is up: the notes' own goes by the line the caret is on (5.12).
+        GUITHREADINFO now{};
+        now.cbSize = sizeof now;
+        if (GetGUIThreadInfo(GetCurrentThreadId(), &now) && (now.flags & GUI_INMENUMODE)) return;
         if (saveNotes(std::exchange(retrying_, false)) && notes_) followNotes(false);   // a retry says nothing new
     } else if (id == kLockTimer) {   // 10 minutes after the master password was last used (5.12)
         forgetLock();

@@ -2780,6 +2780,8 @@ judged by what it leaves:
   name ends in a blank or a period is opened by the next start (5.1).
 - The notes' question (5.12): a held Enter doesn't answer it, Cancel runs
   nothing, Run runs the line, and Don't ask again is kept at once.
+- What another window saves in the notes while their menu is up is read once
+  the menu has closed: its lines go by the line that was clicked (5.12).
 - Closing with four tabs asks: Cancel stays, Yes saves all four and closes (5.7).
 
 No command that opens a console, or a file no program is set up for, is run

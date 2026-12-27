@@ -60,6 +60,9 @@ public static class Ui {
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
   public static int Width(IntPtr h) { RECT r; GetClientRect(h, out r); return r.Right; }
   public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
+  [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
+  static extern IntPtr GetText(IntPtr h, uint m, IntPtr w, StringBuilder l);
+  public static string ItemText(IntPtr h, int id) { var s = new StringBuilder(512); GetText(GetDlgItem(h, id), 0xD, (IntPtr)512, s); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(64); GetClassName(h, s, 64); return s.ToString(); }
   // An open menu's lines, "" for a separator, without what follows a tab or marks a letter.
   public static string[] Lines(IntPtr menuWindow) {
@@ -215,6 +218,21 @@ Open-Menu $list
 $lines = @(Choose 'Copy picked items here')
 $copied = WaitFor { Test-Path "$files\sub\one.txt" }
 Check ($copied -and (Test-Path "$files\one.txt")) "a picked file is copied by the menu of the folder shown"
+
+# The notes' menu goes by the caret, on the line clicked (5.12): the notes another window saves meanwhile are read once
+# the menu has closed, or its Run this line would find another line there. 5: kNotesTimer.
+$box = [Ui]::GetDlgItem($win, $notes)
+[IO.File]::WriteAllText("$app\kokodir-notes.txt", 'one')
+[void](WaitFor { Post $win 0x113 5; [Ui]::ItemText($win, $notes) -eq 'one' })   # WM_TIMER
+Post $box 0x7B $box.ToInt64() -1   # WM_CONTEXTMENU: the notes' box brings its menu up itself
+$menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Select-Object -First 1 }
+[IO.File]::WriteAllText("$app\kokodir-notes.txt", 'two')
+Post $win 0x113 5
+Start-Sleep -Milliseconds 500
+$during = [Ui]::ItemText($win, $notes)
+[void](Choose '')
+$after = WaitFor { Post $win 0x113 5; $t = [Ui]::ItemText($win, $notes); if ($t -eq 'two') { $t } } 5000
+Check ($menu -and $during -eq 'one' -and $after -eq 'two') "the notes another window saved are not read while the notes' menu is up, but once it has closed ('$during', then '$after')"
 
 # The notes' question (5.12): a held Enter does not answer it, Cancel runs nothing, Run runs the line, and Don't ask
 # again is in kokodir.ini at once. The line starts a second Kokodir, from kokodir-tools: a console program's window would
