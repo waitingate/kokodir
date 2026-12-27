@@ -8678,6 +8678,41 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             std::wstring day = askedOf(runIt, probe + L" x_" + *dayRan) ? *dayRan : today();
             return askedOf(runIt, probe + L" x_" + day) && rowsEnd({L" x_" + day});
         }, 20000);
+    // Each run is held to what the question can show, not the first alone, which is the one it shows.
+    const std::wstring unseen = L"code z\u202Etxt.py", tooLong = L"code z" + std::wstring(200, L'z') + L".txt";
+    add(L"(a file with a character in its name that does not show, and one with a long name)",
+        [=, this] {
+            writeFile(path(unseen));
+            writeFile(path(tooLong));
+            refresh();
+        },
+        [=, this] { return idle() && listed(unseen) && listed(tooLong); });
+    add(L"a notes line is not run when a character does not show in any of its runs, the first or a later one (5.12)",
+        [=, this] {
+            writeFile(runs, "");
+            list_.select({codeA, unseen}, codeA);
+            noteLine(probe + L" %n", 1);
+        },
+        [=, this] {
+            return turnedAway() && asked->empty() && fileText(runs).empty() &&
+                   message() == L"A character in it does not show: not run from the notes; delete it";
+        });
+    add(L"...nor when a later run is over 500 characters (5.12)",
+        [=, this] {
+            list_.select({codeA, tooLong}, codeA);
+            noteLine(probe + L" %n %n %n", 1);
+        },
+        [=, this] {
+            return turnedAway() && asked->empty() && fileText(runs).empty() &&
+                   message() == L"Too long to run from the notes: keep it under 500 characters";
+        });
+    add(L"(those two gone)",
+        [=, this] {
+            DeleteFileW(path(unseen).c_str());
+            DeleteFileW(path(tooLong).c_str());
+            refresh();
+        },
+        [=, this] { return idle() && !listed(unseen) && !listed(tooLong); });
     add(L"a shell is not given a name that is more than plain words (5.12)",
         [=, this] {
             list_.select({L"code&c.txt"}, L"code&c.txt");

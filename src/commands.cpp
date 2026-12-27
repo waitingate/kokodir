@@ -14,6 +14,10 @@ LRESULT CALLBACK heldEnter(int code, WPARAM wp, LPARAM lp) {
     return held ? TRUE : CallNextHookEx(nullptr, code, wp, lp);
 }
 
+// What a question can't show whole and as it is (5.12).
+constexpr size_t kShown = 500;
+static bool cantShow(const std::wstring& line) { return line.size() > kShown || hasUnseen(line); }
+
 void App::goToTyped(bool notes) {
     std::wstring text = windowText(address_);
     // Nothing typed, or only blanks and quotes: nowhere to go. The path comes back, as on Esc.
@@ -88,7 +92,12 @@ void App::goToTyped(bool notes) {
     // A line of the notes was not typed just now: not without a yes. Nor one that runs more than 15 times, or works on
     // all of a drive (5.12).
     bool asks = notes || fill.runs.size() > kManyAtOnce || !fill.whole.empty();
-    if (asks && !mayRun(false, fill.runs[0], fill.whole, fill.runs.size(), notes)) return stop();
+    // The question shows the first run: one of any that it would refuse to show stops them all.
+    if (asks) {
+        auto shown = std::ranges::find_if(fill.runs, cantShow);
+        if (shown == fill.runs.end()) shown = fill.runs.begin();
+        if (!mayRun(false, *shown, fill.whole, fill.runs.size(), notes)) return stop();
+    }
     // Its locked texts are opened after the question, which showed *** for each: no message shows what they hold. All
     // are looked at first: no master password is asked for while one of them is no locked text.
     if (!fill.locks.empty()) {
@@ -311,8 +320,8 @@ bool App::mayRun(bool file, const std::wstring& what, const std::wstring& whole,
     // Only what the question shows whole, and as it is: not over 500 characters, and none that does not show. Also
     // when it doesn't ask: the notes show the line too, and what they show must be what runs. A typed line that asks
     // is held to the same, but the status bar doesn't blame the notes for it.
-    if (what.size() > 500 || hasUnseen(what)) {
-        bool cut = what.size() > 500;
+    if (cantShow(what)) {
+        bool cut = what.size() > kShown;
         if (notes)
             warn(cut ? L"Too long to run from the notes: keep it under 500 characters"
                      : L"A character in it does not show: not run from the notes; delete it");

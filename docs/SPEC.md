@@ -1097,7 +1097,7 @@ place, if that is on a monitor.
   that reverses the text direction (U+202E makes `txt.exe` read `exe.txt`), a
   filler, joiner, variation selector or tag character ("A character in it does
   not show: not run from the notes"). Both rules apply even where the notes
-  don't ask. Going to a folder asks nothing. "Don't ask again" stops the
+  don't ask, and to each run of a line that runs more than once. Going to a folder asks nothing. "Don't ask again" stops the
   asking (`AskNotes=0`, 5.11; `AskNotes=1` brings it back).
 - Codes. A line run from the notes, or typed or dropped in the address bar as a
   command, has these filled in from the list's selection (in its order, folders
