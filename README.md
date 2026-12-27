@@ -64,7 +64,10 @@ The layout (tabs, tree, a fast detail list) is borrowed from CubicExplorer.
 - Notes under the tree, for paths and commands. Keep as many notes as you
   like, each with its own title. Ctrl+Enter runs a line, and placeholders such
   as `%n` and `%f` fill in the selected files. A password in a note can be
-  locked with a master password (see [Notes](#notes)).
+  locked with a master password (see [Notes](#notes)), and so can whole files:
+  `:lock` in a note or the address bar locks the selected ones, `:unlock`
+  gives them back, and `:base64` turns them into text. See
+  [Running your own tools](docs/COMMANDS.md#words-kokodir-does-itself).
 
   ![The notes made taller, the note titled Commands shown with two 7zr lines, an ffmpeg line and a folder, two files selected in the list](docs/notes.png)
 
@@ -126,8 +129,9 @@ right-click for Windows' menu.
 
 The address bar (Ctrl+L) takes a folder, a file (which it opens) or a
 command. A command runs in the current folder, the way Win+R runs it. A
-program named without a folder is always the one on your PATH, never a file of
-that name in the folder you're in.
+program named without a folder is always the one on your PATH (or in
+`kokodir-tools`, see [Notes](#notes)), never a file of that name in the folder
+you're in.
 
 Folders come before files, and numbers in names sort by value, so `file2`
 comes before `file10`.

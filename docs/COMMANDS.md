@@ -170,7 +170,7 @@ base64 that isn't part of it: delete those two lines first.
 
 A word takes nothing after it: `:base64 photo.jpg` isn't one, and Kokodir
 says so. Folders are skipped. From the notes Kokodir asks first, as for any
-line there, and it always asks before a word works on more than 15 files.
+line there (but not for `:stop`), and it always asks before a word works on more than 15 files.
 
 ### Locking files
 
@@ -354,7 +354,8 @@ same for every file, not the file's own date.
 You don't need quotes. Kokodir adds them around names with spaces, or with
 `'`, `[` or `{`, which Git's and other Unix-style programs read in their own
 way. Don't put your own quotes around a placeholder in the middle of a word;
-quotes around a whole word are fine.
+quotes around a whole word are fine. A name that starts with a sign, such as
+`-`, is given as `.\-name`, so that no program takes it for an option.
 
 Some programs work one file at a time. When a line runs once for each file,
 programs that open a black console window (7zr, ffmpeg, Python, batch files)
@@ -403,7 +404,8 @@ A command you type without placeholders, like `cmd` or `python`, just opens
 the program and leaves the rest to you.
 
 Windows variables such as `%USERPROFILE%` work as usual:
-`7zr a %USERPROFILE%\backup\%e.7z %N`.
+`7zr a "%USERPROFILE%\backup\%e.7z" %N`. Put quotes around such a word, as
+here: Kokodir adds none for a space that comes from a Windows variable.
 
 Typos stay as they are. A `%` followed by a letter that isn't a placeholder is
 left alone, so `%B.7z` would make a file that's really called `%B.7z`.
@@ -419,6 +421,7 @@ would quietly work in a different folder. Nor does any shell's line with
 placeholders, since it might start cmd. Open the share through a drive letter
 instead.
 
-Kokodir always asks before a line that would run more than 15 times, or that
-would work on a whole drive or your home folder, even if you told it not to
-ask.
+Kokodir always asks before a line that would run more than 15 times, or in
+which a placeholder stands for a whole drive or your home folder, even if you
+told it not to ask. It doesn't look at a drive you write in the line yourself,
+as in `robocopy E:\ D:\copy /E`.
