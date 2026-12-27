@@ -187,8 +187,9 @@ bool isRelativePath(const std::wstring& text) {
 }
 
 std::wstring normalizePath(std::wstring p) {
-    // Blanks and quotes round it go, but for a "\\?\" path, where a blank at the end is the last name's own.
-    if (!p.starts_with(L"\\\\?\\")) p = std::wstring(trimmed(p, L" \t\""));
+    // Blanks and quotes round it go, but for a "\\?\" path's end, where a blank is the last name's own: up to a quote.
+    p.erase(0, p.find_first_not_of(L" \t\""));
+    p = p.starts_with(L"\\\\?\\") ? p.substr(0, p.find(L'"')) : std::wstring(trimmed(p, L" \t\""));
     if (p.empty() || equalNoCase(p.c_str(), -1, L"This PC", -1)) return L"";
     std::replace(p.begin(), p.end(), L'/', L'\\');
     p = plainPath(p);

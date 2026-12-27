@@ -229,7 +229,7 @@ $box = Ask-Run
 if ($box) { Post $box 0x100 0x0D 0x40000001; Start-Sleep -Milliseconds 500 }   # WM_KEYDOWN, a repeat of a key held
 $held = $box -and [Ui]::IsWindowVisible($box)
 if ($box) { Post $box 0x466 2; [void](WaitFor { -not (Boxes) }) }   # TDM_CLICK_BUTTON, IDCANCEL
-Start-Sleep -Milliseconds 500
+Start-Sleep -Milliseconds 2000
 $none = -not (Second)
 Check ($box -and $held -and $none) "the notes ask before a line runs; a held Enter doesn't answer, and Cancel runs nothing (asked: $([bool]$box), stayed: $held, nothing ran: $none)"
 $box = Ask-Run
@@ -258,20 +258,27 @@ $links = @(Get-ChildItem "$app\Bookmarks\Tabs" -Filter *.lnk -ErrorAction Silent
 Check ($box -and $stays -and $box2 -and $closed -and $links -eq 4) `
   "closing with four tabs asks: Cancel stays, Yes saves all four and closes (stayed: $stays, closed: $closed, saved: $links)"
 
-# A folder whose name ends in a blank (WSL makes them) as Home: the next start opens that one (5.1, 5.4).
-$blank = "\\?\$files\blank "
-cmd /c "md `"$blank`""
-Start-Copy "--tab=`"$files`"" 'files'
-Go $blank
-[void](WaitFor { [Ui]::Title($win) -eq 'blank ' })
-Open-Menu $homeButton
-[void](Choose 'Make this folder Home')
-Start-Sleep -Milliseconds 300
-[void](Close-Copy)
-Start-Copy '' 'blank '
-$title = [Ui]::Title($win)
-Check ($title -eq 'blank ') "a Home whose name ends in a blank is opened by the next start ('$title')"
-[void](Close-Copy)
+# A folder whose name ends in a blank or a period (WSL makes them) as Home, opened from its row, alone in its folder: the
+# next start opens that one (5.1, 5.4), where the plain path would name another or none.
+foreach ($name in 'blank ', 'data.') {
+  $in = "in_$($name.Trim(' .'))"
+  New-Item -ItemType Directory "$files\$in" | Out-Null   # first: made along with it, the name would lose its end
+  cmd /c "md `"\\?\$files\$in\$name`""
+  Start-Copy "--tab=`"$files`"" 'files'
+  Go "$files\$in"
+  [void](WaitFor { [Ui]::Title($win) -eq $in -and (Ask $list 0x1004) -eq 1 })
+  Post ([Ui]::GetDlgItem($win, $list)) 0x100 0x28   # VK_DOWN, then Enter
+  Post ([Ui]::GetDlgItem($win, $list)) 0x100 0x0D
+  $opened = WaitFor { [Ui]::Title($win) -eq $name }
+  Open-Menu $homeButton
+  [void](Choose 'Make this folder Home')
+  Start-Sleep -Milliseconds 300
+  [void](Close-Copy)
+  Start-Copy '' $name
+  $title = if ($win) { [Ui]::Title($win) }
+  Check ($opened -and $title -eq $name) "a Home named '$name' is opened by the next start (opened: $opened, then '$title')"
+  if ($win) { [void](Close-Copy) } else { $p.Kill() }
+}
 
 Check (-not (Test-Path "$env:TEMP\kokodir-crash.log")) 'no copy logged a crash or a hang'
 'the end'

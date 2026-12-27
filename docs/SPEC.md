@@ -2775,7 +2775,7 @@ judged by what it leaves:
   window, and a picked file is copied by Copy picked items here in another
   folder; the status bar's picked items, clicked, give their menu (5.13).
 - Home's menu makes the folder shown Home, in `kokodir.ini` at once; one whose
-  name ends in a blank is opened by the next start (5.1).
+  name ends in a blank or a period is opened by the next start (5.1).
 - The notes' question (5.12): a held Enter doesn't answer it, Cancel runs
   nothing, Run runs the line, and Don't ask again is kept at once.
 - Closing with four tabs asks: Cancel stays, Yes saves all four and closes (5.7).
