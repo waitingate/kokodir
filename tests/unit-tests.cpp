@@ -688,6 +688,8 @@ int main(int argc, char** argv) {
     CHECK_EQ(verbatim(L"\\\\server\\share\\a"), L"\\\\?\\UNC\\server\\share\\a");
     CHECK_EQ(verbatim(L"\\\\?\\C:\\a "), L"\\\\?\\C:\\a ");
     CHECK_EQ(normalizePath(L" \"\\\\?\\C:\\a \" "), L"\\\\?\\C:\\a ");   // as Copy as path gives it
+    // A program with arguments is no path: cut at the quote it would start without them.
+    CHECK_EQ(normalizePath(L"\"\\\\?\\C:\\a b.exe\" x"), L"C:\\a b.exe\" x");
     CHECK_EQ(normalizePath(L"\\\\?\\C:\\a "), L"\\\\?\\C:\\a ");   // the blank is the name's own there
     CHECK_EQ(normalizePath(L"\\\\?\\C:\\data.\\.."), L"C:\\");   // that name gone, the plain way again
     // Behind "\\.\" too, "." and ".." go by name, typed alone or in a tab there.
