@@ -90,7 +90,7 @@ void App::homeChoice(int cmd, const std::wstring& here) {
 
 // Missing, not a number, or far off any screen (a damaged file: a value stays within +/-100000, so sums like x + w
 // don't overflow): the fallback. The window numbers in kokodir.ini.
-int App::iniNumber(const std::wstring& key, int fallback) const {
+int App::iniNumber(const wchar_t* key, int fallback) const {
     auto found = iniValues_.find(toLower(key));
     if (found == iniValues_.end()) return fallback;
     const wchar_t* text = found->second.c_str();
@@ -120,7 +120,7 @@ void App::loadSettings(const CommandLine& cmd, const StartAsk& ask, bool quiet) 
     for (int i = 0; i < 4; ++i) {
         // Below zero or wider than any screen, a width is a damaged file's (5.11): the list would take -1 as an
         // order to fit the column to its text, and has none yet. 0 too: 0.3.5 saved that after a close in icons.
-        int width = iniNumber(L"Column" + digits(i), defaults[i]);
+        int width = iniNumber((L"Column" + digits(i)).c_str(), defaults[i]);
         widths.push_back(scale(width > 0 && width <= 10000 ? width : defaults[i], dpi_));
     }
     list_.setColumnWidths(widths);
@@ -146,11 +146,11 @@ void App::saveSettings() {
     if (selfTest_) return;   // only numbers are saved: a plain ini file is fine
     // Only what differs from the file as it is now, which another window may have written since this one started.
     std::map<std::wstring, std::wstring> onDisk = readIniSection(ini_);
-    auto number = [&](const std::wstring& key, int value) {
+    auto number = [&](const wchar_t* key, int value) {
         std::wstring text = digits(value);
         auto found = onDisk.find(toLower(key));
         if (found == onDisk.end() || found->second != text)
-            WritePrivateProfileStringW(L"Window", key.c_str(), text.c_str(), ini_.c_str());
+            WritePrivateProfileStringW(L"Window", key, text.c_str(), ini_.c_str());
     };
 
     Placement p = placementOf(wnd_);
@@ -180,5 +180,5 @@ void App::saveSettings() {
     number(L"SortAscending", list_.sortAscending() ? 1 : 0);
     std::vector<int> widths = list_.columnWidths();
     for (size_t i = 0; i < widths.size(); ++i)
-        number(L"Column" + digits(i), unscale(widths[i], dpi_));
+        number((L"Column" + digits(i)).c_str(), unscale(widths[i], dpi_));
 }

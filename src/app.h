@@ -270,7 +270,7 @@ private:
     NewWindow newWindow(const std::wstring& dir) const;
     void openInNewWindow(const std::wstring& dir);
     void loadSettings(const CommandLine& cmd, const StartAsk& ask, bool quiet);   // quiet: the window takes no focus
-    int iniNumber(const std::wstring& key, int fallback) const;   // a window number from kokodir.ini, bounded
+    int iniNumber(const wchar_t* key, int fallback) const;   // a window number from kokodir.ini, bounded
     std::pair<SortKey, bool> savedSort() const;   // the list's sort as saved: column, and whether ascending
     void saveSettings();
     bool takeNotes(DWORD how);   // their file to write, unless another window holds it
