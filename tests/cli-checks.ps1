@@ -53,6 +53,11 @@ public class KokodirHelp {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+  public static int LeftEdge() {   // of all monitors, in physical pixels
+    IntPtr old = SetThreadDpiAwarenessContext((IntPtr)(-4));
+    try { return GetSystemMetrics(76); } finally { SetThreadDpiAwarenessContext(old); }   // SM_XVIRTUALSCREEN
+  }
   public static bool OnScreen(IntPtr h) { return MonitorFromWindow(h, 0) != IntPtr.Zero; }   // MONITOR_DEFAULTTONULL
   // Runs a command line. flags 8 (DETACHED_PROCESS): no console, so what starts has no terminal in reach, as from a
   // shortcut. show 4 (SW_SHOWNOACTIVATE): a window that takes no focus, so the checks never pull the keyboard away
@@ -352,6 +357,13 @@ $seen = -not $p.HasExited -and [KokodirHelp]::OnScreen($p.MainWindowHandle)
 $place = if ($p.HasExited) { 'none: it stopped' } else { [KokodirHelp]::Place($p.MainWindowHandle) }
 CloseIt $p
 Check $seen "with X=-50000 and Width=100000 in a damaged kokodir.ini, the window still opens on a monitor (at $place)"
+# At the shared edge of a monitor that is gone, only the invisible frame of the window lies on the one that is left.
+$edge = [KokodirHelp]::LeftEdge()
+$gone = $edge - $dw + [KokodirHelp]::Scaled(7, 0, 0)
+Set-Content -Path $ini -Value "[Window]`r`nX=$gone`r`nY=100`r`nWidth=$dw`r`nHeight=$dh"
+$place = PlaceAfterStart
+Check ($place -match '^-?\d+,' -and [int]$place.Split(',')[2] -gt $edge + 100) `
+  "a saved place with only the window's invisible frame on a monitor counts as on none (X=${gone}: at $place)"
 # Started with a place and size, as Open in new window starts one (5.8): there, not at the place saved.
 Set-Content -Path $ini -Value "[Window]`r`nX=300`r`nY=200`r`nWidth=600`r`nHeight=400"
 $w = [KokodirHelp]::Scaled(600, 100, 80); $h = [KokodirHelp]::Scaled(400, 100, 80)   # over its least size, 520 by 320

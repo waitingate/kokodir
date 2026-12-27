@@ -196,7 +196,10 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
         // The size as Windows will cut it: with a width far over the screens', any place would look to be on one.
         int w = std::min(iniNumber(L"Width", 0), GetSystemMetrics(SM_CXMAXTRACK)), x = iniNumber(L"X", 0);
         int h = std::min(iniNumber(L"Height", 0), GetSystemMetrics(SM_CYMAXTRACK)), y = iniNumber(L"Y", 0);
-        RECT r{x, y, x + w, y + h};   // a place on a monitor that is gone (a laptop undocked) falls back to the default
+        // A place on a monitor that is gone (a laptop undocked) falls back to the default, also if the window's
+        // invisible frame there reaches over the edge to the one that is left.
+        int frame = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+        RECT r{x + frame, y, x + w - frame, y + h - frame};
         if (w > 0 && h > 0 && MonitorFromRect(&r, MONITOR_DEFAULTTONULL)) at = {x, y, w, h};
     }
     CreateWindowExW(0, wc.lpszClassName, kAppName, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, at.x, at.y, at.width,

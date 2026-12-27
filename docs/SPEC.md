@@ -1031,7 +1031,8 @@ Nothing else is saved: no tabs, and no paths except Home. A saved network path
 could be unavailable at the next start, and a predictable start is better; a
 Home that can't be read gives way to the user folder (5.10). Missing or broken
 values fall back to the defaults, and a missing or read-only file is never an
-error. A saved position must be on a monitor, with its size cut to what a
+error. A saved position must be on a monitor (the window's invisible frame
+reaching onto one doesn't count), with its size cut to what a
 window can have: a width far wider than the screens would reach one from
 anywhere. A window started with its own place and size (in its `STARTUPINFO`,
 as Open in new window starts one, 5.8) opens there instead of at the saved
