@@ -1914,7 +1914,7 @@ void App::showUnavailable(const std::wstring& path, DWORD error) {
     list_.clear();
     tab().unavailable = true;
     watch_ = {};
-    said_.clear();   // this says it all, and when a folder lands nothing takes its place
+    setMessage(L"");   // this says it all, and when a folder lands nothing takes its place
     showLoadMessage(L"\"" + locationText(path) + L"\" is not available: " + errorText(error) + L"   (F5 tries again)");
     showStatus();
 }

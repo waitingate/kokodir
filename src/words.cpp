@@ -442,7 +442,7 @@ void App::onWord(WPARAM wp, LPARAM lp) {
         // What something else put in the status bar meanwhile (why a close was held, an error) stays for 3 s, to be
         // read: this comes 20 times a second.
         const ULONGLONG now = GetTickCount64();
-        if (said_ != wordSaid_) {
+        if (said_ != wordSaid_ && !message().empty()) {
             if (!wordWaits_) wordWaits_ = now + 3000;
             if (now < wordWaits_) return;
         }

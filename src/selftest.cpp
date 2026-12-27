@@ -2881,6 +2881,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = message();
             return message() == L"Not deleted: Windows can't find what was selected; F5 reads the folder again";
         });
+    add(L"that a tab's folder is not available gets its own 3 seconds too while a word runs (5.14)",
+        [=, this] {
+            wordWaits_ = 1;
+            showUnavailable(dir, ERROR_PATH_NOT_FOUND);
+        },
+        [=, this] { return wordWaits_ == 0; });
     add(L"(the folder read again)", [=, this] { refresh(); }, [=, this] { return idle() && listed(L"file1.txt"); });
     // What the Recycle Bin of the test folder's drive holds: one more after a Delete, which must not delete for good.
     // Counted on a thread of the test's own: Windows reads every deleted item's record for it, which took 0.3 s with
@@ -11778,7 +11784,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             const std::wstring now = message(), still = L"Still encoding big.bin: :stop stops it";
             bool going = now.starts_with(L"Encoding big.bin, ") && now.ends_with(L"%");
-            if (*wordStep == 0 && going) {   // it says how far it is: now another text
+            if (*wordStep == 0 && going) {   // it says how far it is: now no text, as a folder that opens has none
+                setMessage(L"");
+                *wordTick = GetTickCount64();
+                *wordStep = 6;
+            } else if (*wordStep == 6 && going) {   // back at once; now another text
+                if (GetTickCount64() - *wordTick > 1500) *wordSaid += L"[nothing said for long] ";
                 setMessage(L"an earlier text");
                 *wordStep = 5;
             } else if (*wordStep == 5 && wordWaits_) {   // and another word, when that text's 3 s are just over
