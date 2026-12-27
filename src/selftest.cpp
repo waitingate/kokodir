@@ -10102,6 +10102,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=, this] { return !SendMessageW(notes_, EM_GETMODIFY, 0, 0) && notesFile() == toUtf8(windowText(notes_)); });
+    // Shift+Enter would put a soft line break in, which the file can't give back.
+    add(L"Shift+Enter in the notes starts a line that the notes' file gives back (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"ab");
+            SendMessageW(notes_, EM_SETSEL, 1, 1);
+            shiftHeld(true);
+            SendMessageW(notes_, WM_KEYDOWN, VK_RETURN, 0);
+            SendMessageW(notes_, WM_CHAR, VK_RETURN, 0);
+            shiftHeld(false);
+            saveNotes();
+            for (char c : notesFile()) selfTest_->note += std::to_wstring(int(c)) + L" ";
+        },
+        [=, this] { return notesFile() == "a\r\nb"; });
     // A save that failed after part of it got there (a share that went) left the new text's start over the old: this
     // window's own, which the file opened afresh is saved over.
     add(L"...also over what a save of their own left there when it failed half-way, the new text's start over the old "
