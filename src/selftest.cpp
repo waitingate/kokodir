@@ -7984,6 +7984,20 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return badStart->empty() && idle() && !listed(L"kokodir-bad.exe") &&
                    message() == L"Couldn't start \"kokodir-bad\": " + *badReason;
         });
+    add(L"...also when a newer line was run meanwhile, whose text the address bar keeps (5.3)",
+        [=, this] {
+            SetWindowTextW(address_, L"kokodir-newer");
+            setMessage(L"");
+            commands_ += 2;
+            ++commandsDone_;   // the newer one's
+            post(wnd_, WM_APP_COMMAND, 0,
+                 std::make_unique<CommandDone>(CommandDone{commands_ - 1, Ran::failed, L"kokodir-bad", L"why"}));
+        },
+        [=, this] {
+            return message() == L"Couldn't start \"kokodir-bad\": why" && windowText(address_) == L"kokodir-newer";
+        });
+    add(L"(the folder's path in the address bar again)", [=, this] { showLocation(false); },
+        [=, this] { return windowText(address_) == locationText(dir); });
     add(L"a path through a symbolic link counts as on the network, through a junction and in the link's own folder as "
         L"on this PC (4.1)",
         [=] {

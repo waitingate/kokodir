@@ -191,8 +191,7 @@ static std::wstring plantedText(const std::wstring& name) {
 // The reply of the worker that looked a typed command up and started it (goToTyped).
 void App::onCommandDone(const CommandDone& c) {
     ++commandsDone_;
-    if (c.seq != commands_) return;   // one typed since decides what the address bar shows
-    bool untouched = windowText(address_) == c.text;
+    bool untouched = c.seq == commands_ && windowText(address_) == c.text;   // one typed since decides what it shows
     if (c.ran != Ran::yes) {
         // Each with what to do instead.
         warn(c.ran == Ran::shell ? L"Not run: a shell gets only plain names from a code" +
