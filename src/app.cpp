@@ -80,6 +80,16 @@ bool opensInTab(const std::optional<ShortcutTarget>& target) {
     return target && (target->path.empty() || isAbsolutePath(target->path));
 }
 
+// Goes to another folder; else the tab's own is read, again or as it is switched to.
+bool isMove(Nav nav) { return nav == Nav::New || nav == Nav::Back || nav == Nav::Forward; }
+
+// A button that was pressed and let go beside it has the focus and tells nothing: the list gets it back (4.6).
+LRESULT CALLBACK buttonProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR list) {
+    LRESULT result = DefSubclassProc(h, msg, wp, lp);
+    if (msg == WM_LBUTTONUP && GetFocus() == h) SetFocus(reinterpret_cast<HWND>(list));
+    return result;
+}
+
 // The status bar's right end, "3 items picked" while there are some (5.13): clicked with either button, it shows their
 // menu.
 LRESULT CALLBACK statusProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
@@ -238,13 +248,15 @@ bool App::create(HINSTANCE instance, const CommandLine& cmd) {
     tabBar_ = make(WC_TABCONTROLW, L"", TCS_FOCUSNEVER | WS_CLIPCHILDREN, 0, ID_TABS);
     plus_ = make(L"BUTTON", L"+", BS_PUSHBUTTON, 0, ID_PLUS);
     // The buttons flat, as a toolbar's: their icon on the window's gray (WM_CTLCOLORBTN), framed under the mouse (5.1).
-    for (HWND b : {back_, forward_, up_, refresh_, home_, view_, more_, plus_}) setTheme(b, nullptr, L"Toolbar");
+    const HWND buttons[] = {back_, forward_, up_, refresh_, home_, view_, more_, plus_};
+    for (HWND b : buttons) setTheme(b, nullptr, L"Toolbar");
     SetWindowSubclass(plus_, opaqueProc, 1, 0);   // it can be in the title bar
     // Bookmarks are shortcuts in a folder next to the exe (in a self-test: in the test folder).
     std::wstring bookmarks = joinPath(cmd.selfTest ? cmd.folders.at(0) : parentPath(exe), L"Bookmarks");
     CreateDirectoryW(bookmarks.c_str(), nullptr);   // fails harmlessly if it exists
     tree_.create(wnd_, ID_TREE, WM_APP_TREE, WM_APP_TREE_ICONS, kTreeTimer, bookmarks);
     list_.create(wnd_, ID_LIST, WM_APP_WANTICONS, WM_APP_ICONS);
+    for (HWND b : buttons) SetWindowSubclass(b, buttonProc, 2, reinterpret_cast<DWORD_PTR>(list_.hwnd()));
     // The notes (5.12): Windows' rich edit box as plain text, which takes and gives dragged text by itself. Their file
     // lies next to the exe (a self-test's: beside the test folder, whose files the steps count), made here if it isn't
     // there yet, and is held only while a change waits to be saved (holdNotes). A window in a folder that can't be
@@ -1463,6 +1475,7 @@ bool App::onKey(const Key& key) {
     }
     if (key.message != WM_KEYDOWN) return false;
 
+    if (ctrl && k == VK_BACK && (focus == address_ || focus == filter_)) { deleteWordBefore(focus); return true; }
     if (focus == address_) {
         if (k == VK_RETURN) { goToTyped(); return true; }
         if (k == VK_ESCAPE) {
@@ -1471,13 +1484,11 @@ bool App::onKey(const Key& key) {
             focusList();
             return true;
         }
-        if (ctrl && k == VK_BACK) { deleteWordBefore(address_); return true; }
         return false;
     }
     if (focus == filter_) {
         if (k == VK_ESCAPE) { SetWindowTextW(filter_, L""); focusList(); return true; }
         if (k == VK_DOWN) { focusList(); return true; }
-        if (ctrl && k == VK_BACK) { deleteWordBefore(filter_); return true; }
         if (k == VK_RETURN) {   // opens the highlighted item only (5.4), even if other matches are still selected
             list_.select({}, list_.focusedName());
             focusList();
@@ -1585,12 +1596,11 @@ void App::open(const std::wstring& path, Nav nav, ViewState view, Origin origin)
     if (nav != Nav::Refresh && !filter.empty()) SetWindowTextW(filter_, L"");
     // A move that takes over from a tab switch lets the switch's read go on (kept_, 4.2), and so does a further move
     // on that tab; anything else makes it of no use. Set before the newest load is, so that read never stops.
-    bool move = nav == Nav::New || nav == Nav::Back || nav == Nav::Forward;
+    bool move = isMove(nav);
     bool replacing = move && pending_.generation && pending_.tabId == tab().id;   // this tab's load still out
     // A move that takes over from another move finds the box already emptied by that one: the filter of the folder
     // still shown is the one that move kept, to come back if this one fails too.
-    bool fromMove = pending_.nav == Nav::New || pending_.nav == Nav::Back || pending_.nav == Nav::Forward;
-    if (replacing && fromMove && filter.empty()) filter = std::move(pending_.filter);
+    if (replacing && isMove(pending_.nav) && filter.empty()) filter = std::move(pending_.filter);
     // A refresh of the tab's folder that a move replaces waits for it: it reads again if the move fails (4.5), keeping
     // what it was asked to select unless a newer request waits.
     if (replacing && pending_.nav == Nav::Refresh)
@@ -1715,7 +1725,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     }
     // An item a rename, delete or new folder asked for (a tab switch restores the scroll exactly instead).
     bool requested = p.nav == Nav::Refresh && view.asks();
-    bool moved = p.nav == Nav::New || p.nav == Nav::Back || p.nav == Nav::Forward;
+    bool moved = isMove(p.nav);
     bool reload = p.nav == Nav::Refresh && sameFolder;
     if (reload) {
         if (!view.asks()) view = currentView();
@@ -1827,13 +1837,17 @@ void App::showLocation(bool sameFolder) {
     const Tab& t = tab();
     if (!sameFolder || GetFocus() != address_) showAddress();
     SetWindowTextW(wnd_, displayName(t.path).c_str());   // the folder's name alone, as Explorer: the icon says which app
-    EnableWindow(back_, !t.back.empty());
-    EnableWindow(forward_, !t.forward.empty());
+    showHistory();
     EnableWindow(up_, !t.path.empty());
     showTabs();
 }
 
 void App::showAddress() { SetWindowTextW(address_, locationText(tab().path).c_str()); }
+
+void App::showHistory() {
+    EnableWindow(back_, !tab().back.empty());
+    EnableWindow(forward_, !tab().forward.empty());
+}
 
 // The folder could not be read: decide what to show or do instead.
 void App::onLoadFailed(const Listing& listing, const Pending& p) {
@@ -1880,8 +1894,7 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
         if ((p.nav == Nav::Back || p.nav == Nav::Forward) && !history.empty() &&
             samePath(history.back(), listing.path)) {
             history.pop_back();
-            EnableWindow(back_, !t.back.empty());
-            EnableWindow(forward_, !t.forward.empty());
+            showHistory();
         }
         warn(displayName(listing.path) + L": " + errorText(listing.error));
     }

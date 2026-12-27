@@ -4628,6 +4628,36 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = std::to_wstring(list_.selection().size()) + L" selected";
         },
         [=, this] { return list_.selection() == std::vector<int>{0, 1, 2, 3}; });
+    add(L"(file1.txt and the file after it selected, that one with the focus)",
+        [=] { writeFile(path(L"file1b.txt"), "x"); }, [=, this] {
+            if (!idle() || !listed(L"file1b.txt")) return false;
+            list_.select({L"file1.txt", L"file1b.txt"}, L"file1b.txt");
+            ListView_SetSelectionMark(list_.hwnd(), list_.selection()[0]);
+            return true;
+        });
+    add(L"(that one deleted by another program)", [=] { DeleteFileW(path(L"file1b.txt").c_str()); },
+        [=, this] { return idle() && !listed(L"file1b.txt"); });
+    add(L"...also when the item with the focus is the one that went (4.5)",
+        [=, this] {
+            shiftHeld(true);
+            SendMessageW(list_.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+            shiftHeld(false);
+            selfTest_->note = std::to_wstring(list_.selection().size()) + L" selected";
+        },
+        [=, this] { return list_.selection().size() == 3 && list_.at(list_.selection()[0]).name == L"file1.txt"; });
+    // The mouse button let go beside the button is how a click is taken back.
+    auto loadsThen = std::make_shared<int>(0);
+    add(L"a button pressed and let go beside it does nothing, and the list has the keys again (4.6)",
+        [=, this] {
+            focusList();
+            *loadsThen = int(loadsDone_);
+            SendMessageW(refresh_, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(5, 5));
+            selfTest_->note = GetFocus() == refresh_ ? L"the button took the focus" : L"the button left it";
+            SendMessageW(refresh_, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(-50, -50));
+            SendMessageW(refresh_, WM_LBUTTONUP, 0, MAKELPARAM(-50, -50));
+            selfTest_->note += GetFocus() == refresh_ ? L" and kept it" : L" and lost it";
+        },
+        [=, this] { return idle() && int(loadsDone_) == *loadsThen && GetFocus() == list_.hwnd(); });
     // Its Notes at the bottom (5.12): at the bottom the notes end where the list does, at the window's right edge.
     // The tree and the notes are left shown or hidden as they were.
     auto notesWide = [=, this] { return rectOf(notes_).right == rectOf(list_.hwnd()).right; };
