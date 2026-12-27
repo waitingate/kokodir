@@ -2224,6 +2224,7 @@ void App::warn(const std::wstring& text) {
 
 void App::setMessage(const std::wstring& text) {
     said_ = text;
+    wordWaits_ = 0;   // a run's own text gives this one its 3 s to be read (onWord)
     SendMessageW(status_, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(said_.c_str()));
     loadMessage_.clear();
 }

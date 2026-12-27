@@ -447,7 +447,6 @@ void App::onWord(WPARAM wp, LPARAM lp) {
             if (!wordWaits_) wordWaits_ = now + 3000;
             if (now < wordWaits_) return;
         }
-        wordWaits_ = 0;
         setMessage(wordSaid_ = says);
         return;
     }

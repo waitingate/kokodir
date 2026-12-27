@@ -11693,7 +11693,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             const std::wstring now = message(), still = L"Still encoding big.bin: :stop stops it";
             bool going = now.starts_with(L"Encoding big.bin, ") && now.ends_with(L"%");
-            if (*wordStep == 0 && going) {   // it says how far it is: now another word
+            if (*wordStep == 0 && going) {   // it says how far it is: now another text
+                setMessage(L"an earlier text");
+                *wordStep = 5;
+            } else if (*wordStep == 5 && wordWaits_) {   // and another word, when that text's 3 s are just over
+                wordWaits_ = 1;
                 goTo(L":unbase64");
                 *wordSaid += message() + (typedStays(L":unbase64") ? L" [stays]" : L"");
                 *wordTick = GetTickCount64();

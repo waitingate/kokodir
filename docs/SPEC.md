@@ -1642,7 +1642,7 @@ place, if that is on a monitor.
   not fill the window's message queue, where the message of its end would be
   lost. A lock's percent counts both of its readings (below). Another text
   that comes into the status bar meanwhile (why a close
-  was held, an error) stays 3 seconds, to be read, before the run says again
+  was held, an error) stays its own 3 seconds, to be read, before the run says again
   how far it is. At the end one line: "Encoded report.pdf" or "Encoded 5 files"
   ("Decoded", "Unlocked", "Checked"; for `:lock` "Locked 5 files with the
   master password", for `:lockwith` "Locked 5 files");
