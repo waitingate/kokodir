@@ -161,7 +161,8 @@ What the user sees. Each rule must hold in every situation.
 - A rename box that is open when a move lands goes away with the rows, and the
   name typed so far is dropped as if by Esc (the move closed it, not the user).
   The same happens when Ctrl+O's saved tabs come in, when a typed path turns
-  out to be a file to open, when a failed move brings back the filter it
+  out to be a file to open, when a file on a server opens once its server has
+  answered, when a failed move brings back the filter it
   cleared (5.4), when New folder's reply clears the filter (5.8), and when the
   window closes (its question, 5.7, would take the focus and give the file that
   name).

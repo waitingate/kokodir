@@ -8102,6 +8102,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = windowText(address_) == path(L"v1.2 probe.lnk") ? L"the shortcut's path" : L"";
             return idle() && !fileText(said).empty() && windowText(address_) == locationText(dir);
         }, 20000);
+    // Looked for on a worker, as a file on a server is: a program that opens then takes the focus from the box, which
+    // would give its half-typed name to the file.
+    add(L"a file opened once its server has answered closes a rename box opened meanwhile, the name typed so far "
+        L"dropped (4.2)",
+        [=, this] {
+            DeleteFileW(said.c_str());
+            openFound({{path(L"v1.2 probe.lnk"), path(L"v1.2 probe.lnk")}});
+            focusRow(L"file1.txt");
+            selfTestKey(VK_F2);
+            *strayRan = list_.renaming();
+            if (*strayRan) SetWindowTextW(ListView_GetEditControl(list_.hwnd()), L"halfway.txt");
+        },
+        [=, this] {
+            return *strayRan && !fileText(said).empty() && !list_.renaming() && idle() && exists(path(L"file1.txt")) &&
+                   !exists(path(L"halfway.txt"));
+        }, 20000);
+    add(L"(no box left open)", [=, this] { list_.dropRename(); }, [=, this] { return !list_.renaming() && idle(); });
     removeListed(L"(remove that shortcut)", L"v1.2 probe.lnk");
     // Given a folder's name, or a shortcut's to a folder, Windows would open it in Explorer (4.4). Beside the test
     // folder: no later step reads its removal.

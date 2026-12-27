@@ -848,6 +848,8 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_LINKS: {   // shortcuts to files, and files on a server, whose files a worker looked for (openFound)
         std::unique_ptr<LinksFound> found(reinterpret_cast<LinksFound*>(lp));
+        // A box opened meanwhile would give the name typed so far to its file, as the program takes the focus (4.2).
+        if (!found->there.empty()) list_.dropRename();
         for (const std::wstring& lnk : found->there) openFile(wnd_, lnk);
         // Folders after all: background tabs, as the folders chosen with them got (activate).
         for (const std::wstring& folder : found->folders) tabs_.push_back(makeTab(folder));
