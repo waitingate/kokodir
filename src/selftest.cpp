@@ -4573,6 +4573,34 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = clipboardText() == L"\"" + tab().path + L"\"" ? L"" : L"another path";
             return selfTest_->note.empty() && list_.selection().empty();
         });
+    add(L"the Refresh and view buttons select nothing when nothing is selected, as F5 and the view's keys do (5.1)",
+        [=, this] {
+            list_.select({}, L"");
+            for (HWND button : {refresh_, view_, view_}) SendMessageW(button, BM_CLICK, 0, 0);
+        },
+        [=, this] { return idle() && list_.selection().empty() && GetFocus() == list_.hwnd(); });
+    // Shift+Down goes on from the row the selection began at, which a refresh must not move to the row with the focus.
+    auto shiftHeld = [](bool held) {   // in this thread's own table of the keys, not on the keyboard
+        BYTE keys[256];
+        if (!GetKeyboardState(keys)) return;
+        keys[VK_SHIFT] = keys[VK_LSHIFT] = held ? 0x80 : 0;
+        SetKeyboardState(keys);
+    };
+    add(L"(three rows selected from the first down)",
+        [=, this] {
+            list_.select({list_.at(0).name, list_.at(1).name, list_.at(2).name}, list_.at(2).name);
+            ListView_SetSelectionMark(list_.hwnd(), 0);
+            refresh();
+        },
+        [=, this] { return idle() && list_.selection().size() == 3 && list_.focused() == 2; });
+    add(L"a refresh amid a selection made with Shift leaves the next Shift+Down to add to it (4.5)",
+        [=, this] {
+            shiftHeld(true);
+            SendMessageW(list_.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+            shiftHeld(false);
+            selfTest_->note = std::to_wstring(list_.selection().size()) + L" selected";
+        },
+        [=, this] { return list_.selection() == std::vector<int>{0, 1, 2, 3}; });
     // Its Notes at the bottom (5.12): at the bottom the notes end where the list does, at the window's right edge.
     // The tree and the notes are left shown or hidden as they were.
     auto notesWide = [=, this] { return rectOf(notes_).right == rectOf(list_.hwnd()).right; };

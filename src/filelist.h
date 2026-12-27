@@ -53,7 +53,8 @@ public:
     int focused() const;
     std::wstring focusedName() const;
     // Selects the named items (each its exact-case row, else one in any case) and returns the row of 'focus', or -1.
-    int select(const std::vector<std::wstring>& names, const std::wstring& focus);
+    // Shift then selects from 'focus' on, or, with `sameAnchor`, from the item it did before the rows last changed.
+    int select(const std::vector<std::wstring>& names, const std::wstring& focus, bool sameAnchor = false);
     int focusRow(int row);   // gives 'row' the keyboard focus (the selection stays); returns it, or -1 if none
     void selectAll();
     // The scroll position a refresh or a tab switch keeps: the top row in details; in icons, which have no rows to
@@ -156,6 +157,7 @@ private:
     // What all rows of a paint share, asked once at its start: the text's colour, and the margins round it.
     COLORREF paintText_ = 0;
     int paintBorder_ = 0, paintEdge_ = 0;
+    std::wstring anchor_;                      // the item Shift selected from before the rows last changed (select)
     int overRow_ = -1;                         // the row a drag is over (dropFolder), or -1
     std::optional<std::wstring> dropFolder_;   // ...the folder it takes the drop into, if any
     bool dropLit_ = false;                     // ...and whether it lights up: not for one the files are in

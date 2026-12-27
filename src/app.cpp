@@ -1764,7 +1764,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     else if (!same) changedAt_ = tick;
     list_.setListing(std::move(listing));
     if (inTree && treeNames != list_.treeNames(marks)) tree_.refreshFolder(t.path);
-    int row = list_.select(view.select, view.focus);
+    int row = list_.select(view.select, view.focus, reload && !requested);
     if (row < 0 && !requested && view.focusRow >= 0 && list_.count() > 0)   // the focused item is gone (4.5):
         row = list_.focusRow(std::min(view.focusRow, list_.count() - 1));   // the item in its place takes the focus
     if (view.top >= 0) list_.scrollToRow(view.top);   // a refresh keeps the scroll position (4.5)...

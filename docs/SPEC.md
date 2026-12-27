@@ -208,9 +208,9 @@ What the user sees. Each rule must hold in every situation.
 
 ### 4.5 Live but calm
 - Changes by other programs (files created, deleted, renamed, changed) show up
-  by themselves within about half a second, keeping the selection, focus and
-  scroll position. A burst of changes causes one refresh, not hundreds, and the
-  watch stays while the same folder is shown.
+  by themselves within about half a second, keeping the selection (and the item
+  Shift selects from), focus and scroll position. A burst of changes causes one
+  refresh, not hundreds, and the watch stays while the same folder is shown.
 - When another folder is shown, a refresh asked for the old one is dropped,
   unless the old folder's own changes asked for it and it is inside the new
   one. A notice the old watch sent before it went reads nothing.
