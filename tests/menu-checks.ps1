@@ -33,7 +33,7 @@ public static class Ui {
   public static bool OnOwnDesktop(string desktop, string cmd, uint ms) {
     IntPtr d = CreateDesktopW(desktop, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);   // GENERIC_ALL
     if (d == IntPtr.Zero) return false;
-    var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(si); si.lpDesktop = "WinSta0\\" + desktop; PROCESS_INFORMATION pi;
+    var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(si); si.lpDesktop = desktop; PROCESS_INFORMATION pi;
     bool ok = CreateProcessW(null, new StringBuilder(cmd), IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref si, out pi);   // CREATE_NO_WINDOW
     if (ok) {
       ok = WaitForSingleObject(pi.hProcess, ms) == 0;
@@ -89,7 +89,7 @@ function WaitFor([scriptblock]$what, [int]$ms = 10000) {   # asks every 50 ms un
 if (-not $Inside) {
   $dir = Join-Path $env:TEMP 'kokodir-menu-checks'
   function StopMine {   # the copies a run left open, by where their exe is
-    Get-CimInstance Win32_Process -Filter "Name like 'kokodir%'" |
+    Get-CimInstance Win32_Process |
       Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$dir\", 'OrdinalIgnoreCase') } |
       ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   }

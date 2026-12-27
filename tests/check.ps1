@@ -1,4 +1,4 @@
-# What exe-checks.ps1 and cli-checks.ps1 share: a line for each check, and an exit code for how they went.
+# What exe-checks.ps1, cli-checks.ps1 and menu-checks.ps1 share: a line for each check, and an exit code for how they went.
 $failures = 0
 function Check([bool]$ok, [string]$what) {
   if ($ok) { "ok    $what" } else { "FAIL  $what"; $script:failures++ }

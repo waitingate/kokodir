@@ -1,5 +1,5 @@
 # Builds Kokodir on Windows runners and runs every check with scripts\build.ps1 -Test, as on a PC: the unit tests,
-# the exe checks, the command-line checks and the self-test with the popup watch. The exe and the logs are kept as
+# the exe checks, the command-line and menu checks and the self-test with the popup watch. The exe and the logs are kept as
 # artifacts. A check that fails here but passes on a PC probably hit something the runner lacks.
 name: build
 
