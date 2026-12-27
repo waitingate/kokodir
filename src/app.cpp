@@ -1464,7 +1464,7 @@ bool App::onKey(const Key& key) {
         if (k == VK_RETURN) { goToTyped(); return true; }
         if (k == VK_ESCAPE) {
             heldTyped_.reset();   // and what was typed while a tab switch reads its folder goes with it (5.3)
-            SetWindowTextW(address_, locationText(tab().path).c_str());
+            showAddress();
             focusList();
             return true;
         }
@@ -1822,13 +1822,15 @@ void App::onLoaded(Listing&& listing, UINT generation) {
 // move once its folder is there. A load that lands or fails otherwise changes none of them.
 void App::showLocation(bool sameFolder) {
     const Tab& t = tab();
-    if (!sameFolder || GetFocus() != address_) SetWindowTextW(address_, locationText(t.path).c_str());
+    if (!sameFolder || GetFocus() != address_) showAddress();
     SetWindowTextW(wnd_, displayName(t.path).c_str());   // the folder's name alone, as Explorer: the icon says which app
     EnableWindow(back_, !t.back.empty());
     EnableWindow(forward_, !t.forward.empty());
     EnableWindow(up_, !t.path.empty());
     showTabs();
 }
+
+void App::showAddress() { SetWindowTextW(address_, locationText(tab().path).c_str()); }
 
 // The folder could not be read: decide what to show or do instead.
 void App::onLoadFailed(const Listing& listing, const Pending& p) {
@@ -1845,6 +1847,11 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
     if (refilter) SetWindowTextW(filter_, p.filter.c_str());
     // A tab switch this move took over reads on: the tab waits for what it finds (onLoaded, 4.2).
     if (kept_.generation) SetTimer(wnd_, kLoadingTimer, 250, nullptr);   // "Loading..." if it is slow (4.1)
+    // Lets the user fix what they typed (5.3), unless they moved on: a dead share fails a minute later. A line of the
+    // notes is not in the address bar any more.
+    auto retype = [&] {
+        if (p.origin.typed && !p.origin.notes && GetFocus() == list_.hwnd()) focusEdit(address_);
+    };
     if (!p.origin.shortcut.empty() && listing.isFile) {
         // A shortcut that leads to a file: Windows opens it (never an unreachable one: that would hang, then fail). A
         // program's bookmark starts here, sooner (5.6).
@@ -1857,15 +1864,13 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
             // showed another tab; a program or web link is Windows' (4.4).
             openShortcut(listing.path, tab().id != p.tabId);
         } else if (refused(listing.path)) {
-            return;
+            return retype();
         } else {
             openFile(wnd_, listing.path);
         }
         showLocation(true);   // the tab stays: what the user types there meanwhile stays too (5.3)
     } else {
-        // Let the user fix what they typed (5.3), unless they moved on: a dead share fails a minute later. A line of the
-        // notes is not in the address bar any more.
-        if (p.origin.typed && !p.origin.notes && GetFocus() == list_.hwnd()) focusEdit(address_);
+        retype();
         // A history entry whose folder is gone is dropped, so Back/Forward can move past it.
         Tab& t = tab();
         std::vector<std::wstring>& history = p.nav == Nav::Back ? t.back : t.forward;

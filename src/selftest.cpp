@@ -9102,6 +9102,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // A name Windows can't take is turned away before a worker starts (deleteSelection) or anything is renamed
     // (WM_APP_RENAME): once the status bar says why, nothing follows, so these steps need not wait to see.
     auto deletesThen = std::make_shared<int>(0);
+    add(L"the path of such a file, typed, opens nothing and stays selected in the address bar to be fixed (5.3, 5.4)",
+        [=, this] { goTo(endsNamed + L"\\report."); },
+        [=, this] {
+            DWORD from = 1, to = 0;
+            SendMessageW(address_, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+            return idle() && message() == endsRefused && GetFocus() == address_ && from == 0 &&
+                   to == (endsNamed + L"\\report.").size();
+        });
+    add(L"(back to the list)", [=, this] { showLocation(false); focusList(); },
+        [=, this] { return GetFocus() == list_.hwnd(); });
     add(L"Delete on a file whose name ends in a period leaves both it and the file without the period, and the status "
         L"bar says why (5.4)",
         [=, this] {

@@ -322,8 +322,7 @@ bool App::word(const std::wstring& text, bool notes) {
     if (!line.starts_with(L':')) return false;
     // A notes line is not left in the address bar (goToTyped). A typed one stays there when it goes no further, to be
     // put right (5.3); when it does, the path is back, as after a command that started.
-    const std::wstring path = locationText(tab().path);
-    if (notes) SetWindowTextW(address_, path.c_str());
+    if (notes) showAddress();
     auto stays = [&](const wchar_t* why) {   // nullptr: said already
         if (why) warn(why);
         if (!notes) focusEdit(address_);
@@ -337,7 +336,7 @@ bool App::word(const std::wstring& text, bool notes) {
     if (words_.empty() == stop) return stays(stop ? L"Nothing is running" : (wordAtWork() + L": :stop stops it").c_str());
     auto goes = [&] {
         if (notes) return;
-        SetWindowTextW(address_, locationText(tab().path).c_str());   // as it is now: a load can land while a box is up
+        showAddress();   // as it is now: a load can land while a box is up
         focusList();
     };
     if (stop) {   // never asked about; the run's end says that it stopped, if this still stopped a file (onWord)

@@ -108,8 +108,7 @@ ItemFilter::ItemFilter(const std::wstring& text) : text_(text) {
 bool ItemFilter::matches(const Item& item) {
     if (text_.empty()) return true;
     if (patterns_.empty()) return StrStrIW(item.shown().c_str(), text_.c_str()) != nullptr;
-    name_ = item.shown();
-    name_ = toLower(std::move(name_));
+    name_ = toLower(item.shown());
     auto matches = [&](const std::wstring& pattern) { return wildcardMatch(name_, pattern); };
     return std::any_of(patterns_.begin(), patterns_.end(), matches);
 }

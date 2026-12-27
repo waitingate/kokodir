@@ -22,7 +22,7 @@ void App::goToTyped(bool notes) {
     std::wstring text = windowText(address_);
     // Nothing typed, or only blanks and quotes: nowhere to go. The path comes back, as on Esc.
     if (text.find_first_not_of(L" \t\"") == std::wstring::npos) {
-        SetWindowTextW(address_, locationText(tab().path).c_str());
+        showAddress();
         focusList();
         return;
     }
@@ -32,7 +32,7 @@ void App::goToTyped(bool notes) {
     std::wstring typed = expandVars(text, true);   // only what the user typed has its %VARS% expanded (a command's too)
     // A line of the notes goes on from the address bar but is not left there, however it ends: Enter there would run it
     // unasked (5.12). A line typed by hand that goes no further stays, selected, to be put right (5.3).
-    if (notes) SetWindowTextW(address_, locationText(tab().path).c_str());
+    if (notes) showAddress();
     auto stop = [&] {
         if (!notes) focusEdit(address_);
     };
@@ -221,7 +221,7 @@ void App::onCommandDone(const CommandDone& c) {
         // on the PATH that doesn't answer makes the reply late.
         if (untouched && GetFocus() == address_) focusEdit(address_);
     } else if (untouched) {
-        SetWindowTextW(address_, locationText(tab().path).c_str());
+        showAddress();
         if (GetFocus() == address_) focusList();
     }
 }

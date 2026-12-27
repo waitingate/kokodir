@@ -180,6 +180,7 @@ private:
     // The address bar, title, buttons and tabs, for the current tab's folder. With `sameFolder` (a load that lands
     // on the folder shown), what the user is typing in the address bar stays (5.3).
     void showLocation(bool sameFolder = false);
+    void showAddress();   // the tab's folder in the address bar, in place of what was typed there
     void goBack();
     void goForward();
     bool goUp();   // false: at This PC, nowhere to go
