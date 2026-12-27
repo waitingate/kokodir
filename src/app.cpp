@@ -1732,7 +1732,8 @@ void App::onLoaded(Listing&& listing, UINT generation) {
         if (view.top < 0) view.top = list_.topRow();
         if (made_.visit == list_.visit() && GetTickCount64() < made_.until && view.select == made_.selected) {
             std::vector<std::wstring> fresh = list_.newNames(listing, 2);   // a command of Windows' menu made one
-            if (fresh.size() == 1) view = ViewState::selecting(fresh[0]);
+            requested = fresh.size() == 1;
+            if (requested) view = ViewState::selecting(fresh[0]);
             if (!fresh.empty()) made_ = {};
         }
     }
@@ -1778,9 +1779,10 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     else if (!same) changedAt_ = tick;
     list_.setListing(std::move(listing));
     if (inTree && treeNames != list_.treeNames(marks)) tree_.refreshFolder(t.path);
-    int row = list_.select(view.select, view.focus, reload && !requested);
+    int row = list_.select(view.select, view.focus);
     if (row < 0 && !requested && view.focusRow >= 0 && list_.count() > 0)   // the focused item is gone (4.5):
         row = list_.focusRow(std::min(view.focusRow, list_.count() - 1));   // the item in its place takes the focus
+    if (reload && !requested) list_.keepAnchor();
     if (view.top >= 0) list_.scrollToRow(view.top);   // a refresh keeps the scroll position (4.5)...
     if (view.top < 0 || requested) list_.ensureVisible(row);   // ...but what the user just made or renamed shows
     // A rename the read made wait (a slow share) opens unless the user went on to type in a box meanwhile, a rename box

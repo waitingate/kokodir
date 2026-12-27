@@ -10945,6 +10945,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = chosen.empty() ? L"" : L"selected " + chosen[0];
             return chosen.size() == 1 && chosen[0].starts_with(L"file1") && chosen[0].ends_with(L".lnk");
         }, 10000);
+    add(L"...and Shift selects from it (4.5)", [] {},
+        [=, this] { return ListView_GetSelectionMark(list_.hwnd()) == list_.focused(); });
     add(L"...but not when the selection changed before it showed up (5.8)",
         [=, this] {
             focusRow(L"file1.txt");

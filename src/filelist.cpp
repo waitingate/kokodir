@@ -227,7 +227,8 @@ void FileList::update(bool keepSelection, const std::function<void()>& change) {
     ListView_SetItemState(lv_, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
     ListView_SetItemCountEx(lv_, int(view_.size()), LVSICF_NOSCROLL);
     InvalidateRect(lv_, nullptr, FALSE);
-    select(names, focus, keepSelection);
+    select(names, focus);
+    if (keepSelection) keepAnchor();
     // select() left the focus on a row; the old scroll position may be past the end.
     ensureVisible(focused());
 }
@@ -325,7 +326,7 @@ std::wstring FileList::focusedName() const {
 
 // ---------------------------------------------------------------- selection and scrolling
 
-int FileList::select(const std::vector<std::wstring>& names, const std::wstring& focus, bool sameAnchor) {
+int FileList::select(const std::vector<std::wstring>& names, const std::wstring& focus) {
     ListView_SetItemState(lv_, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
     int found = -1;
     if (!names.empty() || !focus.empty()) {
@@ -356,9 +357,12 @@ int FileList::select(const std::vector<std::wstring>& names, const std::wstring&
         else for (int row : rows) ListView_SetItemState(lv_, row, LVIS_SELECTED, LVIS_SELECTED);
     }
     focusRow(found >= 0 ? found : 0);   // something always has keyboard focus, so arrow keys work right away
-    for (int row = 0; sameAnchor && row < count(); ++row)
-        if (at(row).name == anchor_) ListView_SetSelectionMark(lv_, row);
     return found;
+}
+
+void FileList::keepAnchor() {
+    for (int row = 0; row < count(); ++row)
+        if (at(row).name == anchor_) ListView_SetSelectionMark(lv_, row);
 }
 
 int FileList::focusRow(int row) {
