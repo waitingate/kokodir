@@ -206,7 +206,7 @@ private:
     void activate(bool inNewTab);   // Enter / double-click on the selection
     // Each a file to open and the file it leads to (itself, or a shortcut's): opened once a worker found that there.
     void openFound(std::vector<std::pair<std::wstring, std::wstring>> links);
-    void openShortcut(const std::wstring& path, bool inNewTab, bool keyed = false);
+    bool openShortcut(const std::wstring& path, bool inNewTab, bool keyed = false);   // false: refused
     void openTargetLocation(const std::wstring& lnk);   // a shortcut's Open file location: its target's folder, here
     void renameNode(const std::wstring& path);                // a tree node's Rename, done in the file list
     void openNode(const std::wstring& path, bool inNewTab, bool shortcut, bool keyed = false);   // folder or shortcut

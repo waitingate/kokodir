@@ -1876,12 +1876,18 @@ void App::onLoadFailed(const Listing& listing, const Pending& p) {
         // program's bookmark starts here, sooner (5.6).
         bool bookmark = !childToward(tree_.bookmarks(), p.origin.shortcut).empty();
         if (!bookmark || !startProgram(wnd_, p.origin.shortcut)) openFile(wnd_, p.origin.shortcut);
+        if (p.origin.typed) showLocation(true);
     } else if (p.origin.typed && listing.isFile) {   // a file or shortcut typed in the address bar
         if (p.origin.notes && !mayRun(true, listing.path)) return;   // not opened (5.12)
         if (isShortcut(listing.path)) {
             // A folder opens here, or in a background tab when a reply that came while it asked (Ctrl+O's saved tabs)
             // showed another tab; a program or web link is Windows' (4.4).
-            openShortcut(listing.path, tab().id != p.tabId);
+            if (!openShortcut(listing.path, tab().id != p.tabId)) return retype();
+            if (pending_.generation) {   // its folder: as if typed, so what the box shows waits for it
+                pending_.origin.typed = true;
+                pending_.origin.notes = p.origin.notes;
+                return;
+            }
         } else if (refused(listing.path)) {
             return retype();
         } else {
@@ -2012,20 +2018,21 @@ void App::openFound(std::vector<std::pair<std::wstring, std::wstring>> links) {
 
 // A shortcut to a folder or This PC opens here, or in a background tab; Windows opens anything else.
 // Whether the target really is a folder, the loader finds out on its thread (it may be on a network).
-void App::openShortcut(const std::wstring& path, bool inNewTab, bool keyed) {
+bool App::openShortcut(const std::wstring& path, bool inNewTab, bool keyed) {
     std::optional<ShortcutTarget> target = shortcutTarget(path);
     // Moving onto it with the keyboard opens a folder shortcut, but not a program or a web link: those need Enter, a
     // click or the menu, so arrowing through Bookmarks starts nothing (4.4, 5.6).
-    if (keyed && !(target && target->folder)) return;
+    if (keyed && !(target && target->folder)) return true;
     if (!opensInTab(target)) {   // a web link, a program, a library...
-        if (refused(path)) return;
+        if (refused(path)) return false;
         if (onLocalDrive(path)) openFile(wnd_, path);
         else openFound({{path, path}});   // on a server, as a file opened with others (activate)
-        return;
+        return true;
     }
     if (inNewTab && target->folder) newTab(target->path, false);
     // Moved onto with the keyboard, a "folder" that turns out to be a file is not handed to Windows either (5.6).
     else open(target->path, Nav::New, {}, keyed ? Origin{} : Origin::fromShortcut(path));
+    return true;
 }
 
 // A shortcut's Open file location (the menu's opencontaining): the folder its target is in, shown here with the target

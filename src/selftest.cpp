@@ -8225,6 +8225,18 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         }, 20000);
     add(L"(no box left open)", [=, this] { list_.dropRename(); }, [=, this] { return !list_.renaming() && idle(); });
     removeListed(L"(remove that shortcut)", L"v1.2 probe.lnk");
+    add(L"...but of one to a folder that is gone stays selected in it, to be fixed (5.3)",
+        [=, this] {
+            makeShortcut(path(L"gone target.lnk"), path(L"no such folder"));
+            goTo(path(L"gone target.lnk"));
+        },
+        [=, this] {
+            selfTest_->note = windowText(address_);
+            DWORD from = 0, to = 0;
+            SendMessageW(address_, EM_GETSEL, WPARAM(&from), LPARAM(&to));
+            return idle() && windowText(address_) == path(L"gone target.lnk") && GetFocus() == address_ && to > from;
+        });
+    removeListed(L"(remove that shortcut)", L"gone target.lnk");
     // Given a folder's name, or a shortcut's to a folder, Windows would open it in Explorer (4.4). Beside the test
     // folder: no later step reads its removal.
     const std::wstring named = dir + L"-named";
