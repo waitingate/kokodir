@@ -285,7 +285,7 @@ Check ($r.Title -eq 'Public' -and $r.Tabs -eq 1) `
   "the same folder given twice (--tab=, then -t= with quotes) opens one tab: '$($r.Title)', $($r.Tabs) tab(s)"
 Check (-not $r.Focused) 'started by a script that asks for no focus (SW_SHOWNOACTIVATE), the window takes none'
 $ini = Join-Path $dir 'kokodir.ini'
-Check (-not ((Test-Path $ini) -and (Select-String -Path $ini -Pattern ':\\' -Quiet))) 'kokodir.ini holds no paths (saved tabs are shortcuts in Bookmarks)'
+Check ((Test-Path $ini) -and -not (Select-String -Path $ini -Pattern ':\\' -Quiet)) 'kokodir.ini holds no paths (saved tabs are shortcuts in Bookmarks)'
 Check (Test-Path (Join-Path $dir 'Bookmarks') -PathType Container) 'a Bookmarks folder is created next to the exe'
 $homeName = Split-Path ([Environment]::GetFolderPath('UserProfile')) -Leaf
 $r = TitleAfterStart @() $homeName
@@ -494,6 +494,9 @@ foreach ($state in $states) {
       }
     }
   }
+  # Taken out of the file meanwhile, each value there after the close is one the window saved: it writes only what
+  # differs, and would leave the rest as it found it. Home and AskNotes are written when they are chosen (5.11).
+  if ($up) { Set-Content -Path $ini -Value (@('[Window]') + @($s.Keys | Where-Object { $_ -in 'Home', 'AskNotes' } | ForEach-Object { "$_=$($s[$_])" })) -Encoding Unicode }
   CloseIt $p
   $saved = @{}
   foreach ($line in Get-Content $ini) { if ($line -match '^([^=]+)=(.*)$') { $saved[$Matches[1]] = $Matches[2] } }

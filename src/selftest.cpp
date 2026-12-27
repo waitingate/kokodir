@@ -9995,7 +9995,29 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             saveNotes();
         },
         [=, this] { return notesFile() == "half-way" && !SendMessageW(notes_, EM_GETMODIFY, 0, 0); });
-    add(L"...but not over what another window saved there meanwhile: that stays, and the status bar says so (5.12)",
+    add(L"(notes saved, and a change to undo)",
+        [=, this] {
+            SetFocus(notes_);
+            selfTestType(L"x");
+        },
+        [=, this] { return windowText(notes_) == L"xhalf-way" && notesFile_ != INVALID_HANDLE_VALUE; });
+    add(L"a change undone after a save of it failed half-way keeps the notes in the window, to be saved, not what the save "
+        L"left in the file (4.8, 5.12)",
+        [=, this] {
+            unwritable("xhal-way");
+            *busyNotes = CreateFileW(notesAt.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                     OPEN_EXISTING, 0, nullptr);
+            saveNotes();   // fails
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+            CloseHandle(std::exchange(*busyNotes, INVALID_HANDLE_VALUE));
+            saveNotes();
+            followNotes(false, false);
+        },
+        [=, this] {
+            return windowText(notes_) == L"half-way" && SendMessageW(notes_, EM_GETMODIFY, 0, 0) &&
+                   message().starts_with(L"The notes' file changed elsewhere: not saved over it");
+        });
+    add(L"notes that couldn't be saved are not saved over what another window saved there meanwhile: that stays, and the status bar says so (5.12)",
         [=, this] {
             unwritable("other window");
             SetWindowTextW(notes_, L"stale");
