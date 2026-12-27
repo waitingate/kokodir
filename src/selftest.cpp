@@ -3878,6 +3878,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *terminalAt = terminalFolder();
         },
         [=, this] { return at(path(L"sub\\kokoheld")) && samePath(*terminalAt, path(L"sub\\kokoheld")); });
+    add(L"...also in a tab never read before (5.3)",
+        [=, this] {
+            newTab(path(L"sub\\kokoheld"), false);
+            switchTab(int(tabs_.size()) - 1);
+            *terminalAt = terminalFolder();
+        },
+        [=, this] { return at(path(L"sub\\kokoheld")) && samePath(*terminalAt, path(L"sub\\kokoheld")); });
+    add(L"(close that one)", [=, this] { closeTab(active_); },
+        [=, this] { return at(path(L"sub\\kokoheld")) && tabs_.size() == 2; });
     add(L"(close that tab, and remove its folder)",
         [=, this] {
             closeTab(active_);

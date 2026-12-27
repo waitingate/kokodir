@@ -257,9 +257,10 @@ void App::openTerminal() {
 }
 
 std::wstring App::terminalFolder() const {
-    // While a tab switch reads the tab's folder the list shows none: that folder, which was there when last read.
+    // While a tab switch reads the tab's folder the list shows none: that folder, though not read yet.
     const Tab& t = tabs_[size_t(active_)];
-    if (list_.dir().empty() && !t.path.empty() && !t.unavailable) return t.path;
+    auto reads = [&](const Pending& p) { return p.generation && p.tabId == t.id && p.nav == Nav::Switch; };
+    if (list_.dir().empty() && !t.path.empty() && (!t.unavailable || reads(pending_) || reads(kept_))) return t.path;
     return list_.dir().empty() ? knownFolder(FOLDERID_Profile) : list_.dir();   // This PC, or a folder not available
 }
 
