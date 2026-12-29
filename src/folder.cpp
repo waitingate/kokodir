@@ -4,6 +4,7 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <set>
 
 namespace {
 
@@ -421,20 +422,40 @@ static NoteEdit touchedLines(std::wstring_view text, size_t from, size_t to) {
             text[to - 1] == L'\r' ? to - 1 : std::min(text.find(L'\r', to), text.size()), {}};
 }
 
-NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
-    NoteEdit s = touchedLines(text, from, to);
-    std::vector<std::wstring> lines;   // each ends in a zero, as StrCmpLogicalW takes them
-    for (size_t at = s.from, end; at <= s.to; at = end + 1) {
-        end = std::min(text.find(L'\r', at), s.to);
-        lines.emplace_back(text.substr(at, end - at));
-    }
-    std::stable_sort(lines.begin(), lines.end(), [descending](const std::wstring& a, const std::wstring& b) {
-        bool blankA = trimmed(a).empty(), blankB = trimmed(b).empty();
+namespace {
+struct NoteLine {   // to be sorted
+    std::wstring_view text;
+    std::wstring key;               // by this; it ends in a zero, as StrCmpLogicalW takes it
+    std::optional<double> number;   // its value, where it is a table's cell and a number
+    size_t cell = 0;                // where that cell starts in `text`
+};
+
+// The lines in their new order, those before `first` as they were. Lines that sort alike keep theirs.
+std::vector<const NoteLine*> sortedByKey(const std::vector<NoteLine>& lines, size_t first, bool descending) {
+    std::vector<const NoteLine*> sorted;
+    for (const NoteLine& line : lines) sorted.push_back(&line);
+    std::stable_sort(sorted.begin() + first, sorted.end(), [descending](const NoteLine* a, const NoteLine* b) {
+        bool blankA = trimmed(a->key).empty(), blankB = trimmed(b->key).empty();
         if (blankA || blankB) return !blankA && blankB;
-        int order = StrCmpLogicalW(a.c_str(), b.c_str());
+        int order = b->number.has_value() - a->number.has_value();
+        if (a->number && b->number) order = (*a->number > *b->number) - (*a->number < *b->number);
+        else if (!order) order = StrCmpLogicalW(a->key.c_str(), b->key.c_str());
         return descending ? order > 0 : order < 0;
     });
-    for (size_t i = 0; i < lines.size(); ++i) (s.text += i ? L"\r" : L"") += lines[i];
+    return sorted;
+}
+}  // namespace
+
+NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
+    NoteEdit s = touchedLines(text, from, to);
+    std::vector<NoteLine> lines;
+    for (size_t at = s.from, end; at <= s.to; at = end + 1) {
+        end = std::min(text.find(L'\r', at), s.to);
+        const std::wstring_view line = text.substr(at, end - at);
+        lines.push_back({line, std::wstring(line), {}});
+    }
+    for (const NoteLine* line : sortedByKey(lines, 0, descending)) (s.text += line->text) += L'\r';
+    s.text.pop_back();
     return s;
 }
 
@@ -464,52 +485,199 @@ static size_t cellEnd(std::wstring_view text, size_t at, wchar_t mark) {
     return std::min(text.find_first_of(ends, at), text.size());
 }
 
-static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, LineCut cut) {
+namespace {
+// A table in a note: the lines around the caret, or around what is selected in one line, up to an empty one; or the
+// lines that a longer selection touches.
+struct NoteTable {
+    size_t from = 0, to = 0;      // its place
+    size_t caret = 0;             // where what is selected starts
+    size_t first = 0, last = 0;   // the columns meant, if any: not with several lines selected, or all of one's cells
+    bool columns = false;
+    wchar_t mark = 0;             // what parts its cells: tabs, or commas where it has none; 0: it has neither
+};
+}  // namespace
+
+static NoteTable tableAt(std::wstring_view text, size_t from, size_t to) {
     to = std::min(to, text.size());
     from = std::min(from, to);
+    const NoteEdit lines = touchedLines(text, from, to);
     if (from < to && wcschr(L"\t,\r", text[to - 1])) --to;   // selected with a cell, what parts it from the next
-    const NoteEdit none{from, from, {}};
-    if (text.substr(from, to - from).find(L'\r') != text.npos) return none;
-    // The table: the lines around, up to an empty one; found from the note's start, as a cell can hold one too. Tabs
-    // part its cells, or commas where it has none.
-    size_t start = 0, first = 0, end = 0;   // the columns meant: `first` to `last`
+    const bool several = text.substr(from, to - from).find(L'\r') != text.npos;
+    NoteTable t;
+    if (several) t.from = lines.from;
+    size_t end = 0;
     wchar_t mark = 0;
     auto more = [&] { return end < text.size() && text[end] == mark; };   // another cell in its line
     // The table ends here: at an empty line, or the note's end or last line end, as Excel's tables have one.
-    auto over = [&] { return text.substr(end, 2).find_first_not_of(L'\r') == text.npos; };
-    for (size_t at = 0;; at = end + 1) {
-        if (at == start) {
-            mark = L'\t';
-            for (end = cellEnd(text, at, mark); !more() && !over();) end = cellEnd(text, end + 1, mark);
-            if (!more()) mark = L',';
-        }
+    auto over = [&] {
+        return several ? end >= lines.to : text.substr(end, 2).find_first_not_of(L'\r') == text.npos;
+    };
+    auto partedBy = [&](wchar_t with) {
+        mark = with;
+        for (end = cellEnd(text, t.from, mark); !more() && !over();) end = cellEnd(text, end + 1, mark);
+        return more();
+    };
+    bool parted = false;
+    for (size_t at = t.from;; at = end + 1) {   // from the note's start, as a cell can hold an empty line too
+        if (at == t.from) parted = partedBy(L'\t') || partedBy(L',');
         end = cellEnd(text, at, mark);
         if (at < from && from == end && from < to) ++from;   // only what is behind this cell is selected
         if (end >= from) break;
-        first = more() ? first + 1 : 0;
-        if (over()) start = end + 1;
+        t.first = more() ? t.first + 1 : 0;
+        if (over()) t.from = end + 1;
     }
-    size_t last = first;
-    for (; end < to; end = cellEnd(text, end + 1, mark)) ++last;
-    if (!first && !more()) return none;   // all the line's cells, or its only one: every column would be meant
-    if (cut == LineCut::allButColumn && text[start] == L'\r') ++start;   // the empty line above is not copied
+    t.last = t.first;
+    for (; !several && end < to; end = cellEnd(text, end + 1, mark)) ++t.last;
+    t.columns = !several && (t.first || more());
+    while (!over()) end = cellEnd(text, end + 1, mark);
+    t.to = end;
+    t.caret = from;
+    if (!several && text.substr(t.from, 1) == L"\r") {   // the empty line above: no part of it, and in none itself
+        if (from == t.from) parted = false;
+        ++t.from;
+    }
+    if (parted) t.mark = mark;
+    return t;
+}
+
+static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, LineCut cut) {
+    const NoteTable t = tableAt(text, from, to);
+    if (!t.columns) return {t.caret, t.caret, {}};
     const bool others = cut != LineCut::column;
-    const size_t front = others ? first : first ? 0 : last + 1;   // the first column left
-    NoteEdit s{start, 0, {}};
-    for (size_t at = start, column = 0;; at = end + 1) {
-        end = cellEnd(text, at, mark);
-        if (at <= from) s.at = start + s.text.size();
-        const bool title = !column && !more() && cut != LineCut::allButColumn;   // a line of one cell stays
-        if (title || (column >= first && column <= last) == others) {
-            if (column > front) s.text += mark;
+    const size_t front = others ? t.first : t.first ? 0 : t.last + 1;   // the first column left
+    NoteEdit s{t.from, t.to, {}};
+    for (size_t at = t.from, column = 0, end;; at = end + 1) {
+        end = cellEnd(text, at, t.mark);
+        const bool more = end < t.to && text[end] == t.mark;
+        if (at <= t.caret) s.at = t.from + s.text.size();
+        const bool title = !column && !more && cut != LineCut::allButColumn;   // a line of one cell stays
+        if (title || (column >= t.first && column <= t.last) == others) {
+            if (column > front) s.text += t.mark;
             s.text += text.substr(at, end - at);
         }
-        if (over()) {
+        if (end == t.to) return s;
+        column = more ? column + 1 : 0;
+        if (!column) s.text += L'\r';
+    }
+}
+
+// What a cell holds: without the quotes around it, and with one for each two in it.
+static std::wstring cellText(std::wstring_view cell) {
+    std::wstring s;
+    for (size_t i = 1; i < cell.size() && cell[0] == L'"'; ++i) {
+        if (cell[i] == L'"') {
+            if (i + 1 == cell.size()) return s;
+            if (cell[++i] != L'"') break;   // one alone: they are not around it
+        }
+        s += cell[i];
+    }
+    return std::wstring(cell);
+}
+
+// The value of a cell that is a number as Excel shows one: 1,068, -9.50 or (9.50), 50%, with a currency's sign before
+// it, as in NT$-5 or $(5.00), or behind it, and "-" or "$-" for 0.
+static std::optional<double> numberIn(std::wstring_view s) {
+    double value = 0, unit = 1;
+    for (; !s.empty() && wcschr(L" \u00A0\u3000)%$\u20AC\u00A3\u00A5\uFFE5", s.back()); s.remove_suffix(1))
+        if (s.back() == L'%') unit = 100;
+    bool minus = false;
+    while (!s.empty()) {
+        const bool letters =   // NT$, US$
+            s.size() > 2 && s[2] == L'$' && std::min(s[0], s[1]) >= L'A' && std::max(s[0], s[1]) <= L'Z';
+        if (!letters && !wcschr(L" \u00A0\u3000+-($\u20AC\u00A3\u00A5\uFFE5", s[0])) break;
+        if (s[0] == L'-' || s[0] == L'(') minus = true;
+        s.remove_prefix(letters ? 3 : 1);
+    }
+    if (s == L"." || (s.empty() && !minus)) return std::nullopt;
+    const size_t whole = std::min(s.find(L'.'), s.size());   // its digits before the point end there
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (i == whole || (i && i < whole && s[i] == L',' && (whole - i) % 4 == 0)) continue;   // 1,068,000
+        if (s[i] < L'0' || s[i] > L'9') return std::nullopt;
+        value = value * 10 + (s[i] - L'0');
+        if (i > whole) unit *= 10;
+    }
+    value /= unit;
+    if (!(value < 1e15)) return std::nullopt;   // a double can lack its last digits: as text it goes by them all
+    return minus ? -value : value;
+}
+
+NoteEdit sortColumn(std::wstring_view text, size_t from, size_t to, bool descending, bool header) {
+    const NoteTable t = tableAt(text, from, to);
+    if (!t.columns) return {t.caret, t.caret, {}};
+    NoteEdit s{t.from, t.to, {}};
+    std::vector<NoteLine> lines;
+    size_t caret = 0;   // the line it is in
+    for (size_t at = t.from; at <= t.to;) {
+        const size_t start = at;
+        NoteLine line;
+        size_t column = 0, end;
+        for (;; ++column, at = end + 1) {
+            end = cellEnd(text, at, t.mark);
+            if (column <= t.first) line.cell = at - start;
+            if (column == t.first) line.key = cellText(text.substr(at, end - at));
+            if (end >= t.to || text[end] != t.mark) break;
+        }
+        at = end + 1;
+        if (!column && lines.empty()) {   // a title over the table stays
+            s.from = at;
+            continue;
+        }
+        if (start <= t.caret) caret = lines.size();
+        line.text = text.substr(start, end - start);
+        line.number = numberIn(line.key);
+        lines.push_back(std::move(line));
+    }
+    for (const NoteLine* line : sortedByKey(lines, header, descending)) {
+        if (!caret--) s.at = s.from + s.text.size() + line->cell;   // where it was: in that line and column
+        (s.text += line->text) += L'\r';
+    }
+    s.text.pop_back();
+    return s;
+}
+
+wchar_t tableMark(std::wstring_view text, size_t from, size_t to) { return tableAt(text, from, to).mark; }
+
+NoteEdit swapMarks(std::wstring_view text, size_t from, size_t to) {
+    const NoteTable t = tableAt(text, from, to);
+    if (!t.mark) return {t.caret, t.caret, {}};
+    const wchar_t mark = t.mark == L',' ? L'\t' : L',';
+    NoteEdit s{t.from, t.to, {}};
+    for (size_t at = t.from, end;; at = end + 1) {
+        end = cellEnd(text, at, t.mark);
+        std::wstring cell = cellText(text.substr(at, end - at));
+        // Any quote in it needs quotes around it in CSV. Between tabs only one that comes first does: pasted, Excel
+        // would take that for the first of those, and all up to the next quote for the cell.
+        const size_t quote = cell.find(L'"');
+        if (cell.find(mark) != cell.npos || cell.find(L'\r') != cell.npos ||
+            (mark == L',' ? quote != cell.npos : !quote)) {
+            for (size_t i = 0; (i = cell.find(L'"', i)) != cell.npos; i += 2) cell.insert(i, 1, L'"');
+            cell = L'"' + cell + L'"';
+        }
+        s.text += cell;
+        if (end >= t.to) return s;
+        s.text += text[end] == t.mark ? mark : L'\r';
+    }
+}
+
+NoteEdit dropRepeats(std::wstring_view text, size_t from, size_t to) {
+    NoteEdit s = touchedLines(text, from, to);
+    // A table's line, whole, with the line ends that its cells in quotes hold: to the farther of its two ends, as one
+    // with tabs or one with commas, for a note can have both.
+    auto lineEnd = [&](size_t at, wchar_t mark) {
+        size_t end = cellEnd(text, at, mark);
+        while (end < text.size() && text[end] == mark) end = cellEnd(text, end + 1, mark);
+        return end;
+    };
+    std::set<std::wstring> seen;
+    for (size_t at = s.from, end;; at = end + 1) {
+        end = std::max(lineEnd(at, L'\t'), lineEnd(at, L','));
+        const std::wstring_view line = text.substr(at, end - at);
+        const size_t shown = line.find_last_not_of(L" \t\u3000") + 1;   // blanks at its end can't be seen
+        if (!shown || seen.emplace(line.substr(0, shown)).second) (s.text += at > s.from ? L"\r" : L"") += line;
+        if (end >= s.to) {
             s.to = end;
             return s;
         }
-        column = more() ? column + 1 : 0;
-        if (!column) s.text += L'\r';
     }
 }
 

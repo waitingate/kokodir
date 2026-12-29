@@ -752,7 +752,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(notes_, UINT(id), 0, id == EM_SETSEL ? -1 : 0);
             return 0;
         }
-        if (!lp && id >= kCutLines && id <= kLowerNotes) {
+        if (!lp && id >= kSwapMarks && id <= kLowerNotes) {
             editNotes(WORD(id));
             return 0;
         }

@@ -173,6 +173,16 @@ NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper);
 // leaves what Copy this column copies, those columns alone, and an empty line of each line without such a cell.
 enum class LineCut { firstWord, lastWord, firstChar, lastChar, column, otherColumns, allButColumn };
 NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut);
+// That table's lines sorted by the column meant, or by the first of those selected (5.12): cells that are numbers by
+// value, then the others as sortLines has them, lines without such a cell last. With `header` its first line stays on
+// top; lines of one cell above that do in any case. Nothing where no column is meant.
+NoteEdit sortColumn(std::wstring_view text, size_t from, size_t to, bool descending, bool header);
+// That table, or the lines that a longer selection touches, with commas between the cells instead of tabs, or tabs
+// instead of commas (5.12), and quotes where a cell needs them there. tableMark: what parts them now; 0: no table.
+NoteEdit swapMarks(std::wstring_view text, size_t from, size_t to);
+wchar_t tableMark(std::wstring_view text, size_t from, size_t to);
+// The lines sortLines would sort without those that look the same as one before them (5.12). Blank lines stay.
+NoteEdit dropRepeats(std::wstring_view text, size_t from, size_t to);
 
 // ---------------------------------------------------------------- reading a folder
 

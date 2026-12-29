@@ -150,16 +150,22 @@ undo a rename, move or delete, click the desktop and press Ctrl+Z.
 The notes are a plain text box under the tree. Drag files onto it to get
 their paths. You can keep several notes and switch between them with the
 tabs above the box; Change note title on the right-click menu names one.
-Sort A to Z and Z to A sort the lines, and Uppercase and Lowercase change
-the selected text. Delete from each line takes out the first or last word or
-character of the selected lines, or of all with nothing selected; in a table
-pasted from Excel or a CSV file, it takes out the column you right-click, or
-all the others. Copy this column copies the one you right-click, to paste it in
-Excel or elsewhere. Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts
-the notes across the bottom of the window, and back under the tree; without
-Word wrap (on the right-click menu) they run on past the edge, and Shift and
-the mouse wheel scrolls sideways. For a font whose letters are all as wide,
-put `NotesFont=Consolas` under `[Window]` in `kokodir.ini` and start Kokodir
+Sort A to Z and Z to A sort the lines, Delete duplicate lines leaves one of
+each, and Uppercase and Lowercase change the selected text. Delete from each
+line takes out the first or last word or character of the selected lines, or of
+all with nothing selected.
+
+In a table pasted from Excel or a CSV file, right-click a column: Sort by this
+column sorts the rows by it and leaves the first, the header, on top; Copy this
+column copies it, to paste it in Excel or elsewhere; and Delete from each line
+takes it out, or all the others. Commas to tabs makes a CSV table one that
+Excel takes in columns, and Tabs to commas makes CSV of one from Excel.
+
+Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts the notes across the
+bottom of the window, and back under the tree; without Word wrap (on the
+right-click menu) they run on past the edge, and Shift and the mouse wheel
+scrolls sideways. For a font whose letters are all as wide, put
+`NotesFont=Consolas` under `[Window]` in `kokodir.ini` and start Kokodir
 again. With `NotesFont=MingLiU`, if your Windows has it, Chinese text lines
 up too.
 

@@ -283,7 +283,8 @@ private:
     bool writeNotes(bool quiet);   // to their held file: whether they could be
     bool notesReadOnly() const { return GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY; }
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
-    // The menu's Sort A to Z or Z to A, Uppercase, Lowercase, or one of the six of Delete from each line.
+    // The menu's Sort A to Z or Z to A, Uppercase, Lowercase, Commas to tabs or Tabs to commas, Delete duplicate lines,
+    // or one of those under Sort by this column and Delete from each line.
     void editNotes(WORD item);
     void copyColumn();           // the menu's Copy this column
     void switchNotesWrap();      // the menu's Word wrap: long lines wrap, or run on past the edge

@@ -1494,10 +1494,11 @@ place, if that is on a monitor.
   column that was clicked. One inside the selection leaves it. The menu then
   has Run this line (Ctrl+Enter),
   grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
-  while it's empty or read-only; Uppercase and Lowercase, grayed out with
-  nothing selected or read-only; Copy this column (below); Delete from each
-  line (below), grayed out as the sorts are; Word wrap, with a check mark while
-  it is on;
+  while it's empty or read-only; Sort by this column (below); Uppercase and
+  Lowercase, grayed out with nothing selected or read-only; Commas to tabs or
+  Tabs to commas, and Copy this column (below); Delete duplicate lines and
+  Delete from each line (below), grayed out as the sorts are; Word wrap, with a
+  check mark while it is on;
   Change note title; Lock a text… or Copy this locked text (above); and
   Commands and codes, a box that says how to run a line, what each code gives,
   two examples and where one's own tools go, as a user who never saw the guide
@@ -1544,6 +1545,32 @@ place, if that is on a monitor.
   Excel. It is grayed out where This column is, but not for notes that can only
   be read, as it changes nothing in them. The status bar says how many lines
   were copied, or that they can't be put on the clipboard.
+- Sort by this column opens a menu of four. A to Z and Z to A sort the table's
+  lines by the column clicked, or by the first of those selected, and leave its
+  first line, the header, on top; the two with "first line too" are for a table
+  without one. Kokodir doesn't guess: Excel does, and sorts a header in among
+  the rows where all is text. Lines of one cell above that line stay in any
+  case. Numbers go by value and before text, in the forms Excel copies them in:
+  1,068, -9.50 or (9.50), 50%, a currency's sign as in $5, NT$5 or 5 €, and "-"
+  for 0. Text goes as in the sorts above, so dates are in order where the year
+  comes first. Lines without such a cell go last either way, and equal ones
+  keep their order. A line goes whole, with the line ends in its cells, and the
+  quotes around a cell don't count. It is grayed out where This column is. The
+  caret stays in its line and column, and that line where it was in view.
+- Commas to tabs makes of the table around the caret, as a CSV file has it, one
+  that Excel takes in columns; Tabs to commas makes CSV of one from Excel. The
+  menu has the one that fits, grayed out in an empty line and where no comma or
+  tab parts cells. With more than one line selected it is those, whole, and a
+  tab in one of them counts for all. Each cell holds what it held, in quotes
+  only where it needs them: with a comma, a quote or a line end in CSV; between
+  tabs with a line end, or with a quote first, which Excel would take for the
+  start of a cell in quotes.
+- Delete duplicate lines takes the lines a sort would take and leaves the first
+  of those that look the same: blanks at a line's end don't count, letter case
+  does. Blank lines stay. A table's line counts whole, with the line ends in
+  its cells. The status bar says how many lines went.
+- Each of these three is one step that Ctrl+Z undoes. What the last two leave
+  is selected, to be copied at once.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -1883,6 +1910,15 @@ At least these, with concrete examples:
   over two lines, with a whole line or without a table. The same columns to be
   copied, with an empty line for a title or a line too short, and none for the
   empty lines around the table.
+- A table's lines sorted by the caret's column (5.12), both ways, with its
+  first line on top and with that sorted too: numbers in every form Excel
+  copies them in, text that only looks like one, cells in quotes and with line
+  ends, a title above, a line without the cell, equal ones, other tables above
+  and below, and where the caret goes. The same table as CSV and with tabs,
+  each made of the other, by the caret or with the lines selected: quotes
+  added, kept and taken away. Lines that look the same deleted but for the
+  first: blanks at the end, letter case, blank lines, selected lines only, and
+  a table's line with line ends in its cells, also in a note with both kinds.
 - The lock (5.12), in its plain C files as another program would use them:
   Argon2id's check value from RFC 9106; the form's worked example, letter for
   letter, which other programs make the same (7.5); the same text and key
@@ -2315,9 +2351,10 @@ expected result:
     another kind of medium than memory leaves nothing. What was dropped is
     saved, and another program can read the file but not write it. The notes'
     menu grays Cut, Copy and Delete with nothing selected; in notes that can
-    only be read, Cut, Delete, Sort, Delete from each line and Change note
-    title, not Run this line; in empty notes, Run this line, Sort and Delete
-    from each line as well. Ctrl+M in the
+    only be read, Cut, Delete, Sort, Delete duplicate lines, Delete from each
+    line and Change note title, not Run this line; in empty notes, Run this
+    line, Sort, Delete duplicate lines and Delete from each line as well.
+    Ctrl+M in the
     notes hides them (the tree takes their place, the list gets the focus); with
     the tree hidden too, Ctrl+M brings both back. Ctrl+Shift+M in the notes
     puts them across the bottom of the window, as high as before and with the
@@ -2345,7 +2382,14 @@ expected result:
     selected takes each line's, and Last character only those of the two lines
     selected; This column takes the caret's out of the table around it, and
     Other columns leaves those of two cells selected; one Undo takes each back,
-    and both are gray where no column is meant. Copy this column puts the
+    and both are gray where no column is meant, as is Sort by this column. Its
+    four sort a table with a title above by the caret's column, the first line
+    staying on top or sorted too, and one Undo takes each back. Commas to tabs
+    changes the CSV table around the caret, leaves it selected and is then
+    called Tabs to commas, which changes it back; gray where there is no table.
+    Delete duplicate lines leaves the first of each and the blank ones, says
+    how many went, and with lines selected looks only at those. Copy this
+    column puts the
     caret's on the clipboard, with an empty line for the title, and those of
     two cells selected, also in notes that can only be read, and changes
     neither them nor the selection; with two lines selected it leaves the
@@ -2353,7 +2397,8 @@ expected result:
     says so. First character takes an emoji
     with the U+FE0F behind it and changes no other line, and a right-click near
     the end of an empty cell puts the caret in it. In a table of 300 lines the
-    line clicked stays where it was in view, with Word wrap off, scrolled
+    line clicked stays where it was in view, both when its column is deleted
+    and when the table is sorted by it, with Word wrap off, scrolled
     sideways, and on; so does a wrapped line clicked in its last row, and
     nothing flashes; a long line selected with Word wrap off shows its start,
     and what Other columns leaves is in view. With Word wrap off, a long line
@@ -3112,7 +3157,10 @@ Write down what goes wrong, with the step:
     grayed out there too; in a table copied from Excel, This column takes out
     the column clicked, an empty cell double-clicked as well, and what is left,
     copied, goes into Excel's cells again; Copy this column, pasted there,
-    fills one column, the rows in step. Uppercase
+    fills one column, the rows in step. Sort by this column, A to Z, sorts
+    that table by the price clicked, its header on top. Commas to tabs on a few
+    lines of a CSV file, copied and pasted in Excel, fills its columns. Delete
+    duplicate lines on a list with a line twice leaves one. Uppercase
     and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
     Word wrap has its check mark; clicked, long lines run on, and the scroll bar

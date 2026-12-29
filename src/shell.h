@@ -244,10 +244,13 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // What the notes' rich edit box asks its owner is answered from here on (5.12): files dragged onto it, or pasted,
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
-// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, Uppercase,
-// Lowercase, Copy this column, the six of Delete from each line, Word wrap and Change note title as these, Commands and
-// codes, the help for running a line, and Lock a text or Copy this locked text.
-constexpr WORD kCutLines = 194,   // and the five after it, in LineCut's order: editNotes, as the next four
+// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, the four of
+// Sort by this column, Uppercase, Lowercase, Commas to tabs or Tabs to commas, Copy this column, Delete duplicate
+// lines, the six of Delete from each line, Word wrap and Change note title as these, Commands and codes, the help for
+// running a line, and Lock a text or Copy this locked text.
+constexpr WORD kSwapMarks = 188, kDropRepeats = 189,   // editNotes does these and the next, up to kLowerNotes
+               kSortColumn = 190,   // and the three after it: Z to A, and the two that sort the first line too
+               kCutLines = 194,     // and the five after it, in LineCut's order
                kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,
                kNotesHelp = 204, kRunNoteLine = 205, kNoteTitle = 206, kLockText = 207, kCopyLocked = 208,
                kWrapNotes = 209, kCopyColumn = 210;

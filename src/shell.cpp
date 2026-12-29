@@ -1570,17 +1570,28 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, text ? MF_STRING : MF_GRAYED, kRunNoteLine, L"Run this line\tCtrl+Enter");   // read-only too
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    UINT sort = readOnly || !text ? MF_GRAYED : MF_STRING;
-    AppendMenuW(menu, sort, kSortNotes, L"Sort A to Z");
-    AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
-    AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
-    AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
     DWORD from = 0, to = 0;
     const std::wstring all = notesPicked(notes, from, to);
     const NoteEdit column = cutLines(all, from, to, LineCut::column);
     const UINT table = column.from < column.to ? MF_STRING : MF_GRAYED;
+    const wchar_t mark = tableMark(all, from, to);
+    UINT sort = readOnly || !text ? MF_GRAYED : MF_STRING;
+    AppendMenuW(menu, sort, kSortNotes, L"Sort A to Z");
+    AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
+    HMENU sorts = CreatePopupMenu();   // freed with the menu it is in
+    AppendMenuW(sorts, MF_STRING, kSortColumn, L"A to Z");
+    AppendMenuW(sorts, MF_STRING, kSortColumn + 1, L"Z to A");
+    AppendMenuW(sorts, MF_STRING, kSortColumn + 2, L"A to Z, first line too");
+    AppendMenuW(sorts, MF_STRING, kSortColumn + 3, L"Z to A, first line too");
+    AppendMenuW(menu, MF_POPUP | (readOnly ? MF_GRAYED : table), reinterpret_cast<UINT_PTR>(sorts),
+                L"Sort by this column");
+    AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
+    AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
+    AppendMenuW(menu, readOnly || !mark ? MF_GRAYED : MF_STRING, kSwapMarks,   // T for both
+                mark == L'\t' ? L"&Tabs to commas" : L"Commas to &tabs");
     AppendMenuW(menu, table, kCopyColumn, L"Copy this column");   // read-only too
-    HMENU cuts = CreatePopupMenu();   // freed with the menu it is in
+    AppendMenuW(menu, sort, kDropRepeats, L"Delete dupl&icate lines");   // I, as below
+    HMENU cuts = CreatePopupMenu();
     AppendMenuW(cuts, MF_STRING, kCutLines, L"First word");
     AppendMenuW(cuts, MF_STRING, kCutLines + 1, L"Last word");
     AppendMenuW(cuts, MF_STRING, kCutLines + 2, L"First character");

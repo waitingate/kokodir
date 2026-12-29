@@ -224,8 +224,9 @@ void App::fitNotesBar() {
 }
 
 // Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort;
-// Uppercase or Lowercase: the selection; and the six of Delete from each line. One step that Ctrl+Z takes back, and the
-// text is left selected, or the caret where cutLines has it.
+// Uppercase or Lowercase: the selection; the six of Delete from each line, the four of Sort by this column, Commas to
+// tabs or Tabs to commas, and Delete duplicate lines, which says how many. One step that Ctrl+Z takes back, and the
+// text is left selected, or the caret where cutLines or sortColumn has it.
 void App::editNotes(WORD item) {
     DWORD from = 0, to = 0;
     std::wstring text = notesPicked(notes_, from, to);
@@ -235,7 +236,11 @@ void App::editNotes(WORD item) {
     };
     const LRESULT line = lineOf(from);
     const LONG across = notesAcross(notes_);
-    NoteEdit s = item < kSortNotes        ? cutLines(text, from, to, LineCut(item - kCutLines))
+    const int order = item - kSortColumn;
+    NoteEdit s = item == kSwapMarks       ? swapMarks(text, from, to)
+                 : item == kDropRepeats   ? dropRepeats(text, from, to)
+                 : item < kCutLines       ? sortColumn(text, from, to, order % 2, order < 2)
+                 : item < kSortNotes      ? cutLines(text, from, to, LineCut(item - kCutLines))
                  : item <= kSortNotesDown ? sortLines(text, from, to, item == kSortNotesDown)
                                           : changeCase(text, from, to, item == kUpperNotes);
     const bool changes = text.compare(s.from, s.to - s.from, s.text) != 0;
@@ -259,6 +264,11 @@ void App::editNotes(WORD item) {
         if (item >= kCutLines + int(LineCut::column)) SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
         SendMessageW(notes_, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(notes_, nullptr, TRUE);
+    }
+    if (item == kDropRepeats) {
+        auto ends = [](std::wstring_view part) { return std::count(part.begin(), part.end(), L'\r'); };
+        setMessage(digits(ends(std::wstring_view(text).substr(s.from, s.to - s.from)) - ends(s.text)) +
+                   L" line(s) deleted");
     }
 }
 
