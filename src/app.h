@@ -283,10 +283,8 @@ private:
     bool writeNotes(bool quiet);   // to their held file: whether they could be
     bool notesReadOnly() const { return GetWindowLongPtrW(notes_, GWL_STYLE) & ES_READONLY; }
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
-    // The menu's Sort A to Z or Z to A, Uppercase, Lowercase, Commas to tabs or Tabs to commas, Delete duplicate lines,
-    // or one of those under Sort by this column, Move this column and Delete from each line.
-    void editNotes(WORD item);
-    void copyColumn();           // the menu's Copy this column
+    void editNotes(WORD item);   // a line of Lines or Table on their menu
+    void copyColumn();           // but for this one, Table's Copy this column
     void switchNotesWrap();      // the menu's Word wrap: long lines wrap, or run on past the edge
     std::wstring notesText() const;   // every note, the one shown as the box has it now, as the file keeps them
     void showNote(int note);          // another note in the box (5.12): past the last, a new one
@@ -425,6 +423,7 @@ private:
     bool notesVisible() const { return notes_ && notesShown_ && (treeShown_ || notesBottom_); }
     bool hintedFilter_ = false, hintedUp_ = false;   // the two things Explorer users don't expect, said once (5.4)
     bool enterInNotes_ = false;   // the Enter last pressed was pressed in the notes: its repeats type lines there (5.9)
+    bool heldInMenu_ = false;     // no key was pressed since a menu was up: one held on may have chosen from it (5.9)
     Splitter dragging_ = kNoSplitter;   // the splitter being moved
     bool asking_ = false;          // the "Save these tabs?" box is up: a second WM_CLOSE is ignored (5.7)
     bool saveFailed_ = false;      // the notes couldn't be written: tried again by themselves (5.12)

@@ -131,8 +131,7 @@ function Start-Copy([string]$arguments, [string]$title) {   # $p and $win: the c
 function Boxes { [Ui]::Windows($p.Id, '#32770') }
 function Open-Menu($control) { Post $win 0x7B ([Ui]::GetDlgItem($win, $control).ToInt64()) -1 }   # WM_CONTEXTMENU, by its key
 # Waits for a menu, reads its lines, and chooses one as the arrow keys and Enter do, or none (Esc). Gives the lines.
-# $under: the line to choose then in the menu that $line opens.
-function Choose([string]$line, [string]$under) {
+function Choose([string]$line) {
   $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Select-Object -First 1 }
   if (-not $menu) { return @() }
   $lines = [Ui]::Lines($menu)
@@ -140,14 +139,6 @@ function Choose([string]$line, [string]$under) {
   if ($at -ge 0) {
     [void][Ui]::SendMessage($menu, 0x1E5, [IntPtr]$at, [IntPtr]::Zero)   # MN_SELECTITEM
     Post $menu 0x100 0x0D   # WM_KEYDOWN, VK_RETURN
-    if ($under) {
-      $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Where-Object { [Ui]::Lines($_) -contains $under } |
-        Select-Object -First 1 }
-      if ($menu) {
-        [void][Ui]::SendMessage($menu, 0x1E5, [IntPtr][Array]::IndexOf([Ui]::Lines($menu), $under), [IntPtr]::Zero)
-        Post $menu 0x100 0x0D
-      }
-    }
   } else { Post $menu 0x100 0x1B }   # VK_ESCAPE
   [void](WaitFor { -not [Ui]::Windows($p.Id, '#32768') } 5000)
   "menu: $($lines -join '|')" | Write-Host   # shown when a check failed
@@ -243,15 +234,62 @@ $during = [Ui]::ItemText($win, $notes)
 $after = WaitFor { Post $win 0x113 5; $t = [Ui]::ItemText($win, $notes); if ($t -eq 'two') { $t } } 5000
 Check ($menu -and $during -eq 'one' -and $after -eq 'two') "the notes another window saved are not read while the notes' menu is up, but once it has closed ('$during', then '$after')"
 
-# A line of that menu that has one of its own: Delete from each line, This column (5.12). By the right button, pressed
-# and let go near the end of an empty cell: the box itself would go on to the next one then.
+# A key chooses from that menu, and one more from the menu that opens (5.12): T for Table, and a line's number there.
+# Opened by the menu key, and by the right button, pressed and let go near the end of an empty cell: the box itself
+# would go on to the next one then.
+function Press([string]$keys) {   # each where the keyboard's would go: to the menu, or to the notes once it has closed
+  [void](WaitFor { [Ui]::Windows($p.Id, '#32768') })
+  foreach ($key in $keys.ToCharArray()) {
+    $menus = @([Ui]::Windows($p.Id, '#32768'))
+    $to = if ($menus.Count) { $menus[0] } else { $box }
+    Post $to 0x100 ([int]$key)   # WM_KEYDOWN
+    [void](WaitFor { @([Ui]::Windows($p.Id, '#32768')).Count -ne $menus.Count } 2000)   # Table's opens, or all close
+  }
+}
+function Open-ByKey {   # VK_APPS, down and up
+  Post $box 0x100 0x5D
+  Post $box 0x101 0x5D
+}
+[void][Ui]::SendMessage($box, 7, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_SETFOCUS: keys go where that is
+[void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`ntea`t12`r`nmilk`t3")   # WM_SETTEXT
+[void][Ui]::SendMessage($box, 0xB1, [IntPtr]5, [IntPtr]9)   # EM_SETSEL, "left": Cut isn't gray then, and has no T
+Open-ByKey
+Press 'T1'
+$sorted = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "name`tleft`r`nmilk`t3`r`ntea`t12") { $t } } 5000
+Check ([bool]$sorted) "the menu key, T and 1 in the notes sort a table by the column of the cell selected"
+Post $box 0x100 0x31 0x40000001   # WM_KEYDOWN, a repeat of a key held
+Start-Sleep -Milliseconds 500
+$t = [Ui]::ItemText($win, $notes)
+Check ($sorted -and $t -eq $sorted) "...and the 1 held on types nothing into it ('$($t -replace '\s+', ' ')')"
+[void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, 'tea 12')
+[void][Ui]::SendMessage($box, 0xB1, [IntPtr]::Zero, [IntPtr]6)
+Open-ByKey
+Press 'T1'
+Start-Sleep -Milliseconds 500
+$t = [Ui]::ItemText($win, $notes)
+Open-ByKey
+Press 'L8'
+[void](WaitFor { [Ui]::ItemText($win, $notes) -cne $t } 5000)
+$t2 = [Ui]::ItemText($win, $notes)
+Check ($t -eq 'tea 12' -and $t2 -ceq 'TEA 12') `
+  "where there is no table, T and 1 type no 1 over what is selected; L and 8 make that uppercase ('$t', '$t2')"
+foreach ($how in 'the menu key', 'Shift+F10') {
+  [void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`ntea`t12`r`nmilk`t3" + "`r`n" * 60)
+  [void][Ui]::SendMessage($box, 0xB1, [IntPtr]6, [IntPtr]6)   # in "left", then out of view: EM_LINESCROLL
+  [void][Ui]::SendMessage($box, 0xB6, [IntPtr]::Zero, [IntPtr]40)
+  if ($how -eq 'Shift+F10') { Post $box 0x7B $box.ToInt64() -1 } else { Open-ByKey }   # WM_CONTEXTMENU, as Windows does
+  Press 'T1'
+  $sorted = WaitFor { [Ui]::ItemText($win, $notes).StartsWith("name`tleft`r`nmilk`t3`r`ntea`t12`r`n") } 5000
+  $first = [Ui]::SendMessage($box, 0xCE, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64()   # EM_GETFIRSTVISIBLELINE
+  Check ($sorted -and $first -eq 0) "$how opens it at the caret, scrolled into view: T and 1 sort the table there"
+}
 [void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "a`t`tb`r`nc`t`td")   # WM_SETTEXT
 $at = [Ui]::SendMessage($box, 0xD6, [IntPtr]3, [IntPtr]::Zero).ToInt64() + 0x2FFFD   # EM_POSFROMCHAR, b: 3 left, 3 down
 Post $box 0x204 2 $at   # WM_RBUTTONDOWN, MK_RBUTTON
 Post $box 0x205 0 $at
-[void](Choose 'Delete from each line' 'This column')
+Press 'T8'
 $left = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "a`tb`r`nc`td") { $t } } 5000
-Check ([bool]$left) "Delete from each line, This column on the notes' menu takes the column clicked, an empty one, too"
+Check ([bool]$left) "the right button, T and 8, Delete this column, take the column clicked, an empty one, too"
 
 # The notes' question (5.12): a held Enter does not answer it, Cancel runs nothing, Run runs the line, and Don't ask
 # again is in kokodir.ini at once. The line starts a second Kokodir, from kokodir-tools: a console program's window would

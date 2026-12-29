@@ -922,8 +922,9 @@ press; the repeats must not reach anything that gets the focus after it, such
 as the list after a folder opened from the address bar or the notes, the notes
 after a note's title (5.12), or a question Kokodir asks right then: before a
 notes line runs (5.12), or before more than 15 files open (5.4). In the notes,
-Enter alone still types new lines: the Enter pressed in them, until a menu
-opens or they are given the focus anew.
+Enter alone still types new lines: the Enter pressed in them, until they are
+given the focus anew. Any key that chose from a menu, held on, does nothing
+more: a number would type over the lines it has just sorted (5.12).
 
 ### 5.10 Command line
 Options start with `-`; the folder options take their folder after `=`. No
@@ -1492,91 +1493,100 @@ place, if that is on a monitor.
   does; on a tab it puts it before that tab, in a table the cell clicked: the
   menu's items go by the caret, and so by the line, the locked text or the
   column that was clicked. One inside the selection leaves it. The menu then
-  has Run this line (Ctrl+Enter),
-  grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
-  while it's empty or read-only; Sort by this column (below); Uppercase and
-  Lowercase, grayed out with nothing selected or read-only; Commas to tabs or
-  Tabs to commas, Copy this column and Move this column (below); Delete
-  duplicate lines and Delete from each line (below), grayed out as the sorts
-  are; Word wrap, with a check mark while it is on;
-  Change note title; Lock a text… or Copy this locked text (above); and
-  Commands and codes, a box that says how to run a line, what each code gives,
-  two examples and where one's own tools go, as a user who never saw the guide
-  needs it (the window's other boxes of its own are F1's and the lock's). A
-  sort takes the lines the selection touches, whole (not a line it only reaches
-  the start of), or all of the note's lines, and orders them as Explorer orders
-  file names (`item2` before `item10`, ignoring case); blank lines last either
-  way; equal lines keep their order. Uppercase and Lowercase change the letters
-  selected, and no others; a locked text (above) stays as it is, or it would
-  never open again. Each of the four is one step that Ctrl+Z undoes, and the
-  text stays selected. Word wrap is on to start with and counts for every note.
-  Off, a line runs on past the edge, with a scroll bar along the bottom while
-  one is wider than the notes; Shift and the wheel, or a wheel or touchpad
-  moved sideways, scrolls them sideways, down going right. Switching it changes
-  no text and shows the lines from their start, and the selection, what Ctrl+Z
-  undoes and the line at the top stay. Esc goes to the list, Tab moves on
-  (5.9), and the window's keys work here, except Ctrl+S.
-- Delete from each line opens a menu of six. First word, Last word, First
-  character and Last character change the lines a sort would take; one of
-  nothing but blanks stays. Blanks (tabs and the wide U+3000 too) part words:
-  the first goes with the blanks after it, so an indented line stays indented,
-  the last with those on both sides. The first character may be a blank; the
-  last is the last that shows, and goes with the blanks after it. An emoji goes
-  with its colour and the unseen U+FE0F behind many. A locked text loses no
-  character, or it would never open again, but goes as a word. This column
-  takes the column clicked out of its table, or those of the cells selected in
-  one line; Other columns takes out all but those. The tab, comma or line end
-  behind a cell counts as the cell's: a double-click on an empty cell selects
-  that alone. A table is the lines around the caret up to an empty one, its
-  cells parted by tabs, as pasted from Excel, or where it has none by commas,
-  as in a CSV file. A cell in quotes may hold line ends, empty lines and, in
-  CSV, commas, but no tab. A quote alone stands for "the same", also as the
-  last cell of a line and the first of the next; where that first cell ends in
-  a quote otherwise (`7"`), the two are taken for one in quotes, which they
-  can't be told from. A line of one cell, such as a title, stays. In one, in an
-  empty line, with a whole line selected, where every column would be meant,
-  and with more than one, also inside one cell, both are grayed out. Each of
-  the six is one step that Ctrl+Z undoes. Lines that were selected stay so
-  until they are empty; else the caret stays in its line, and that line where
-  it was in view; where columns went, the caret is in view all the same.
-- Copy this column puts the cells that This column would take out on the
-  clipboard, as they are in the notes: a line for each line of the table, an
-  empty one where it has no such cell, so that the rows stay in step, as in
-  Excel. It is grayed out where This column is, but not for notes that can only
-  be read, as it changes nothing in them. The status bar says how many lines
-  were copied, or that they can't be put on the clipboard.
-- Sort by this column opens a menu of four. A to Z and Z to A sort the table's
-  lines by the column clicked, or by the first of those selected, and leave its
-  first line, the header, on top; the two with "first line too" are for a table
-  without one. Kokodir doesn't guess: Excel does, and sorts a header in among
-  the rows where all is text. Lines of one cell above that line stay in any
-  case. Numbers go by value and before text, in the forms Excel copies them in:
-  1,068, -9.50 or (9.50), 50%, a currency's sign as in $5, NT$5 or 5 €, and "-"
-  for 0. Text goes as in the sorts above, so dates are in order where the year
-  comes first. Lines without such a cell go last either way, and equal ones
-  keep their order. A line goes whole, with the line ends in its cells, and the
-  quotes around a cell don't count. It is grayed out where This column is. The
-  caret stays in its line and column, and that line where it was in view.
-- Commas to tabs makes of the table around the caret, as a CSV file has it, one
-  that Excel takes in columns; Tabs to commas makes CSV of one from Excel. The
-  menu has the one that fits, grayed out in an empty line and where no comma or
-  tab parts cells. With more than one line selected it is those, whole, and a
-  tab in one of them counts for all. Each cell holds what it held, in quotes
-  only where it needs them: with a comma, a quote or a line end in CSV; between
-  tabs with a line end, or with a quote first, which Excel would take for the
-  start of a cell in quotes.
-- Move this column opens a menu of two: To the beginning puts the column
-  clicked, or those of the cells selected in one line, before the table's
-  others, To the end behind them. A line that lacks cells there gets them,
-  empty, so that the columns stay in step; one of a single cell, such as a
-  title, stays. It is grayed out where This column is. The caret goes with its
-  cell, and is in view.
-- Delete duplicate lines takes the lines a sort would take and leaves the first
-  of those that look the same: blanks at a line's end don't count, letter case
-  does. Blank lines stay. A table's line counts whole, with the line ends in
-  its cells. The status bar says how many lines went.
-- Each of these four is one step that Ctrl+Z undoes. What Commas to tabs, Tabs
-  to commas and Delete duplicate lines leave is selected, to be copied at once.
+  has Run this line (Ctrl+Enter), grayed out while the note is empty; Lines and
+  Table, each with a menu of its own (below); Word wrap, with a check mark
+  while it is on; Change note title; Lock a text… or Copy this locked text
+  (above); and Commands and codes, a box that says how to run a line, what each
+  code gives, two examples and where one's own tools go, as a user who never
+  saw the guide needs it (the window's other boxes of its own are F1's and the
+  lock's). Word wrap is on to start with and counts for every note. Off, a line
+  runs on past the edge, with a scroll bar along the bottom while one is wider
+  than the notes; Shift and the wheel, or a wheel or touchpad moved sideways,
+  scrolls them sideways, down going right. Switching it changes no text and
+  shows the lines from their start, and the selection, what Ctrl+Z undoes and
+  the line at the top stay. Esc goes to the list, Tab moves on (5.9), and the
+  window's keys work here, except Ctrl+S.
+- The menu key or Shift+F10 opens that menu at the caret, scrolled into view,
+  and one key chooses from it: a letter, underlined then, that no other line
+  has (Cut has none: its usual T is Table's), and in Lines and Table the number
+  in front of the line. So the menu key, T, 1 sorts a table by the caret's
+  column. Lines and Table open where all in them is gray too: the key of a gray
+  line closes the menu, and a number after that would be typed in the notes,
+  over what is selected.
+- Lines, all in it grayed out while the note is empty or read-only, has Sort A
+  to Z and Sort Z to A; Delete duplicate lines; Delete first word, last word,
+  first character and last character of each line; and Uppercase and Lowercase,
+  grayed out with nothing selected.
+  - A sort takes the lines the selection touches, whole (not a line it only
+    reaches the start of), or all of the note's lines, and orders them as
+    Explorer orders file names (`item2` before `item10`, ignoring case); blank
+    lines last either way; equal lines keep their order.
+  - Delete duplicate lines takes the lines a sort would take and leaves the
+    first of those that look the same: blanks at a line's end don't count,
+    letter case does. Blank lines stay. A table's line counts whole, with the
+    line ends in its cells. The status bar says how many lines went.
+  - The next four change the lines a sort would take; one of nothing but blanks
+    stays. Blanks (tabs and the wide U+3000 too) part words: the first goes
+    with the blanks after it, so an indented line stays indented, the last with
+    those on both sides. The first character may be a blank; the last is the
+    last that shows, and goes with the blanks after it. An emoji goes with its
+    colour and the unseen U+FE0F behind many. A locked text loses no character,
+    or it would never open again, but goes as a word.
+  - Uppercase and Lowercase change the letters selected, and no others; a
+    locked text (above) stays as it is, or it would never open again.
+- Table has Sort by this column, A to Z and Z to A, and both once more with
+  "first line too"; Copy this column; Move this column to the beginning and to
+  the end; Delete this column and Delete other columns; and Commas to tabs or
+  Tabs to commas, the one that fits. A table is the lines around the caret up
+  to an empty one, its cells parted by tabs, as pasted from Excel, or where it
+  has none by commas, as in a CSV file. In an empty line, and where no tab or
+  comma parts cells, all in it is grayed out.
+  - This column is the one clicked, or those of the cells selected in one line.
+    The tab, comma or line end behind a cell counts as the cell's: a
+    double-click on an empty cell selects that alone. A cell in quotes may hold
+    line ends, empty lines and, in CSV, commas, but no tab. A quote alone
+    stands for "the same", also as the last cell of a line and the first of the
+    next; where that first cell ends in a quote otherwise (`7"`), the two are
+    taken for one in quotes, which they can't be told from.
+  - No column is meant in a line of one cell, such as a title, with a whole
+    line selected, where every column would be, and with more than one line
+    selected, also inside one cell. All but Commas to tabs or Tabs to commas is
+    grayed out then, and in notes that can only be read all but Copy this
+    column.
+  - Sort by this column sorts the table's lines by it, or by the first of those
+    selected, and leaves its first line, the header, on top; the two with
+    "first line too" are for a table without one. Kokodir doesn't guess: Excel
+    does, and sorts a header in among the rows where all is text. Lines of one
+    cell above that line stay in any case. Numbers go by value and before text,
+    in the forms Excel copies them in: 1,068, -9.50 or (9.50), 50%, a
+    currency's sign as in $5, NT$5 or 5 €, and "-" for 0. Text goes as in the
+    sorts above, so dates are in order where the year comes first. Lines
+    without such a cell go last either way, and equal ones keep their order. A
+    line goes whole, with the line ends in its cells, and the quotes around a
+    cell don't count.
+  - Copy this column puts the cells that Delete this column would take out on
+    the clipboard, as they are in the notes: a line for each line of the table,
+    an empty one where it has no such cell, so that the rows stay in step, as
+    in Excel. The status bar says how many lines were copied, or that they
+    can't be put on the clipboard.
+  - Move this column puts it before the table's others, or behind them. A line
+    that lacks cells there gets them, empty, so that the columns stay in step;
+    one of a single cell stays.
+  - Delete this column takes it out of the table, and Delete other columns all
+    but it; a line of one cell stays.
+  - Commas to tabs makes of a table as a CSV file has it one that Excel takes
+    in columns; Tabs to commas makes CSV of one from Excel. With more than one
+    line selected it is those, whole, and a tab in one of them counts for all.
+    Each cell holds what it held, in quotes only where it needs them: with a
+    comma, a quote or a line end in CSV; between tabs with a line end, or with
+    a quote first, which Excel would take for the start of a cell in quotes.
+- Each of these but Copy this column is one step that Ctrl+Z undoes. What a
+  sort of lines, Delete duplicate lines, Uppercase, Lowercase, Commas to tabs
+  and Tabs to commas leave is selected, to be copied at once; where words or
+  characters went, lines that were selected stay so until they are empty.
+  Otherwise the caret stays in its line, after Sort by and Move this column in
+  its cell too, and that line where it was in view; where columns went or
+  moved, the caret is in view all the same.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -2360,10 +2370,11 @@ expected result:
     another kind of medium than memory leaves nothing. What was dropped is
     saved, and another program can read the file but not write it. The notes'
     menu grays Cut, Copy and Delete with nothing selected; in notes that can
-    only be read, Cut, Delete, Sort, Delete duplicate lines, Delete from each
-    line and Change note title, not Run this line; in empty notes, Run this
-    line, Sort, Delete duplicate lines and Delete from each line as well.
-    Ctrl+M in the
+    only be read, Cut, Delete, Change note title and all that Lines has, not
+    Run this line; in empty notes, Run this line and all that Lines has as
+    well; and all that Table has where there is none, but never Lines and Table
+    themselves. Its lines but Cut have a letter each that no other has, and
+    those of Lines and Table the numbers 1 to 9 and 0, in order. Ctrl+M in the
     notes hides them (the tree takes their place, the list gets the focus); with
     the tree hidden too, Ctrl+M brings both back. Ctrl+Shift+M in the notes
     puts them across the bottom of the window, as high as before and with the
@@ -2387,16 +2398,16 @@ expected result:
     lines sorts only those. Uppercase changes only the selected part of two
     lines, but for a locked text in it, leaves it selected, and one Undo takes
     it back; with nothing selected it changes nothing; Lowercase with all
-    selected changes all. Under Delete from each line, First word with nothing
-    selected takes each line's, and Last character only those of the two lines
-    selected; This column takes the caret's out of the table around it, and
-    Other columns leaves those of two cells selected; one Undo takes each back,
-    and both are gray where no column is meant, as are Sort by this column and
-    Move this column. The four of the first sort a table with a title above by
-    the caret's column, the first line staying on top or sorted too, and one
-    Undo takes each back. Commas to tabs
-    changes the CSV table around the caret, leaves it selected and is then
-    called Tabs to commas, which changes it back; gray where there is no table.
+    selected changes all. Delete first word with nothing selected takes each
+    line's, and Delete last character only those of the two lines selected;
+    Delete this column takes the caret's out of the table around it, and Delete
+    other columns leaves those of two cells selected; one Undo takes each back.
+    Where no column is meant, all that Table has is gray but Tabs to commas.
+    The four of Sort by this column sort a table with a title above by the
+    caret's column, the first line staying on top or sorted too, and one Undo
+    takes each back. Commas to tabs changes the CSV table around the caret,
+    leaves it selected and is then called Tabs to commas, which changes it
+    back.
     Move this column puts the caret's, or those of two cells selected, first or
     last, in a line too short as well, but not a title; the caret goes with it.
     Delete duplicate lines leaves the first of each and the blank ones, says
@@ -2406,17 +2417,16 @@ expected result:
     two cells selected, also in notes that can only be read, and changes
     neither them nor the selection; with two lines selected it leaves the
     clipboard alone, and where another window holds that open, the status bar
-    says so. First character takes an emoji
-    with the U+FE0F behind it and changes no other line, and a right-click near
-    the end of an empty cell puts the caret in it. In a table of 300 lines the
-    line clicked stays where it was in view, both when its column is deleted
-    and when the table is sorted by it, with Word wrap off, scrolled
-    sideways, and on; so does a wrapped line clicked in its last row, and
-    nothing flashes; a long line selected with Word wrap off shows its start,
-    and what Other columns leaves is in view, as is a cell moved from the end
-    to the beginning. With Word wrap off, a long line
-    is one line, the bar
-    along the bottom is there, the text, the selection and Undo are as before,
+    says so. Delete first character takes an emoji with the U+FE0F behind it
+    and changes no other line, and a right-click near the end of an empty cell
+    puts the caret in it. In a table of 300 lines the line clicked stays where
+    it was in view, both when its column is deleted and when the table is
+    sorted by it, with Word wrap off, scrolled sideways, and on; so does a
+    wrapped line clicked in its last row, and nothing flashes; a long line
+    selected with Word wrap off shows its start, and what Delete other columns
+    leaves is in view, as is a cell moved from the end to the beginning. With
+    Word wrap off, a long line is one line, the bar along the bottom is there,
+    the text, the selection and Undo are as before,
     and typing at the line's end scrolls to it; Shift and the wheel and a
     sideways wheel scroll to the longest line's end and no further; a short
     note has no bar; on again while a long note is scrolled sideways, its lines
@@ -2433,8 +2443,9 @@ expected result:
     & more", which the tab shows instead of its number, the note's text
     unchanged and the file starting `title: Shopping & more`; Esc keeps the old
     title. The Enter that kept a title, held on, types no line in the notes;
-    one pressed in them types one at each repeat, until a menu opens, or they
-    lose the focus and have it back (5.9). A click on another tab while the box
+    one pressed in them types one at each repeat, until they lose the focus and
+    have it back. A key held on after a menu types nothing, in the notes or the
+    list, until it is pressed anew (5.9). A click on another tab while the box
     is open keeps
     the typed title,
     and that note, emptied, stays; only blanks brings the number back, and a
@@ -2620,14 +2631,15 @@ expected result:
 69. Notes changed in another window (its hold on their file, while it has a
     change to save, simulated by a handle the test keeps): a key typed then is
     undone at once, the caret staying, and the status bar says why; so is a
-    title kept with Ctrl+S, which then doesn't say "Notes saved"; This column
-    takes nothing out then, the caret staying; a right-click, the caret out of
-    view, gives them the focus and so shows a change written then, the lines in
-    view staying and the caret in the line under the pointer; showing
-    another note leaves the re-read two and a half seconds after the window came
-    to the front, which shows a change written then; Ctrl+S with nothing to save
-    reads them at once. Saved there again and let go, with no read in between, a
-    key typed in the older notes is undone, the notes as saved there shown and
+    title kept with Ctrl+S, which then doesn't say "Notes saved"; Delete this
+    column takes nothing out then, the caret staying; a right-click, the caret
+    out of view, gives them the focus and so shows a change written then, the
+    lines in view staying and the caret in the line under the pointer; showing
+    another note leaves the re-read two and a half seconds after the window
+    came to the front, which shows a change written then; Ctrl+S with nothing
+    to save reads them at once. Saved there again and let go, with no read in
+    between, a key typed in the older notes is undone, the notes as saved there
+    shown and
     the reason given; typed again, it is saved two seconds later and the file
     let go. Made read-only, the file isn't written: a key typed is undone, the
     notes then only to read, saying why, also when the focus comes back; made
@@ -2909,8 +2921,11 @@ judged by what it leaves:
   name ends in a blank or a period is opened by the next start (5.1).
 - The notes' question (5.12): a held Enter doesn't answer it, Cancel runs
   nothing, Run runs the line, and Don't ask again is kept at once.
-- Delete from each line on the notes' menu, and This column on the one that it
-  opens, take the column clicked out, an empty one, too (5.12).
+- The notes' menu by key (5.12): the menu key, T and 1 sort a table by the
+  column of a cell selected, when Cut could take the T, and the 1 held on types
+  nothing; where there is no table they type no 1 over what is selected; with
+  the caret out of view they sort the table it is in. T and 8 after a click
+  with the right button take the column clicked out, an empty one, too.
 - What another window saves in the notes while their menu is up is read once
   the menu has closed: its lines go by the line that was clicked (5.12).
 - Closing with four tabs asks: Cancel stays, Yes saves all four and closes (5.7).
@@ -3164,24 +3179,25 @@ Write down what goes wrong, with the step:
     `kokodir.ini`, now UTF-16, keeps its other values; with that folder renamed,
     the next start opens the user folder and says why.
 16. The notes' menu (5.12): Run this line, grayed out only on an empty note,
-    does what Ctrl+Enter does. Sort A to Z and Sort Z to A are grayed out on an
-    empty note and in notes that can only be read; on a few lines picked with
-    the mouse, each sorts them and Ctrl+Z undoes it. Delete from each line is
-    grayed out there too; in a table copied from Excel, This column takes out
-    the column clicked, an empty cell double-clicked as well, and what is left,
-    copied, goes into Excel's cells again; Copy this column, pasted there,
-    fills one column, the rows in step. Sort by this column, A to Z, sorts
-    that table by the price clicked, its header on top. Commas to tabs on a few
-    lines of a CSV file, copied and pasted in Excel, fills its columns. Move
-    this column, To the end, puts the column clicked last. Delete duplicate
-    lines on a list with a line twice leaves one. Uppercase
-    and Lowercase are grayed
-    out with nothing selected; on a word picked with the mouse each changes it.
-    Word wrap has its check mark; clicked, long lines run on, and the scroll bar
-    at the bottom, Shift and the wheel, and two fingers sideways on a touchpad
-    move them, and the next start keeps it so.
-    Change note title opens the box over
-    the tab, and typing a title there and pressing Enter shows it on the tab.
+    does what Ctrl+Enter does. All that Lines has is grayed out there too, and
+    in notes that can only be read; on a few lines picked with the mouse, Sort
+    A to Z and Sort Z to A sort them and Ctrl+Z undoes it. Delete duplicate
+    lines on a
+    list with a line twice leaves one. Uppercase and Lowercase are grayed out
+    with nothing selected; on a word picked with the mouse each changes it.
+    Under Table, in a table copied from Excel, Sort by this column, A to Z,
+    sorts it by the price clicked, its header on top; so do the menu key, T and
+    1 with the caret there, also while a Chinese input method is on. Copy this
+    column, pasted in Excel, fills one column, the rows in step. Move this
+    column to the end puts the column clicked last. Delete this column takes it
+    out, an empty cell double-clicked
+    as well, and what is left, copied, goes into Excel's cells again. Commas to
+    tabs on a few lines of a CSV file, copied and pasted in Excel, fills its
+    columns. Word wrap has its check mark; clicked, long lines run on, and the
+    scroll bar at the bottom, Shift and the wheel, and two fingers sideways on
+    a touchpad move them, and the next start keeps it so. Change note title
+    opens the box over the tab, and typing a title there and pressing Enter
+    shows it on the tab.
     Commands and codes opens its box, which the command-line checks open too.
 17. The tabs in the title bar (Windows 11, 5.1): a drag on the row's empty part
     moves the window, a double-click maximizes and restores it, a right-click

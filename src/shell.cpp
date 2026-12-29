@@ -1554,65 +1554,66 @@ private:
 };
 }  // namespace
 
+// A key chooses a line: the letter marked, or in Lines and Table the number (5.12). A letter that two share would only
+// mark one of them, so Cut has none: its usual T is Table's, and C is Copy's.
 HMENU notesMenu(HWND notes, bool selected) {
     bool readOnly = GetWindowLongPtrW(notes, GWL_STYLE) & ES_READONLY, text = GetWindowTextLengthW(notes);
     UINT some = selected ? MF_STRING : MF_GRAYED;
     UINT gone = readOnly ? MF_GRAYED : some;   // nothing goes from notes that can only be read
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, SendMessageW(notes, EM_CANUNDO, 0, 0) ? MF_STRING : MF_GRAYED, WM_UNDO, L"Undo");
+    AppendMenuW(menu, SendMessageW(notes, EM_CANUNDO, 0, 0) ? MF_STRING : MF_GRAYED, WM_UNDO, L"&Undo");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, gone, WM_CUT, L"Cut");
-    AppendMenuW(menu, some, WM_COPY, L"Copy");
-    AppendMenuW(menu, SendMessageW(notes, EM_CANPASTE, 0, 0) ? MF_STRING : MF_GRAYED, WM_PASTE, L"Paste");
-    AppendMenuW(menu, gone, WM_CLEAR, L"Delete");
+    AppendMenuW(menu, some, WM_COPY, L"&Copy");
+    AppendMenuW(menu, SendMessageW(notes, EM_CANPASTE, 0, 0) ? MF_STRING : MF_GRAYED, WM_PASTE, L"&Paste");
+    AppendMenuW(menu, gone, WM_CLEAR, L"&Delete");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, EM_SETSEL, L"Select All");
+    AppendMenuW(menu, MF_STRING, EM_SETSEL, L"Select &All");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, text ? MF_STRING : MF_GRAYED, kRunNoteLine, L"Run this line\tCtrl+Enter");   // read-only too
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, text ? MF_STRING : MF_GRAYED, kRunNoteLine, L"&Run this line\tCtrl+Enter");   // read-only too
+    HMENU lines = CreatePopupMenu(), table = CreatePopupMenu();   // freed with the menu they are in
+    const UINT edit = readOnly || !text ? MF_GRAYED : MF_STRING;
+    AppendMenuW(lines, edit, kSortNotes, L"&1 Sort A to Z");
+    AppendMenuW(lines, edit, kSortNotesDown, L"&2 Sort Z to A");
+    AppendMenuW(lines, edit, kDropRepeats, L"&3 Delete duplicate lines");
+    AppendMenuW(lines, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(lines, edit, kCutLines, L"&4 Delete first word of each line");
+    AppendMenuW(lines, edit, kCutLines + 1, L"&5 Delete last word of each line");
+    AppendMenuW(lines, edit, kCutLines + 2, L"&6 Delete first character of each line");
+    AppendMenuW(lines, edit, kCutLines + 3, L"&7 Delete last character of each line");
+    AppendMenuW(lines, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(lines, gone, kUpperNotes, L"&8 Uppercase");
+    AppendMenuW(lines, gone, kLowerNotes, L"&9 Lowercase");
+    // Lines and Table open with all in them gray too: the key of a gray line closes the menu, and the number pressed
+    // next would go to the notes, over what is selected.
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(lines), L"&Lines");
     DWORD from = 0, to = 0;
     const std::wstring all = notesPicked(notes, from, to);
-    const NoteEdit column = cutLines(all, from, to, LineCut::column);
-    const UINT table = column.from < column.to ? MF_STRING : MF_GRAYED;
     const wchar_t mark = tableMark(all, from, to);
-    UINT sort = readOnly || !text ? MF_GRAYED : MF_STRING;
-    AppendMenuW(menu, sort, kSortNotes, L"Sort A to Z");
-    AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
-    HMENU sorts = CreatePopupMenu();   // freed with the menu it is in
-    AppendMenuW(sorts, MF_STRING, kSortColumn, L"A to Z");
-    AppendMenuW(sorts, MF_STRING, kSortColumn + 1, L"Z to A");
-    AppendMenuW(sorts, MF_STRING, kSortColumn + 2, L"A to Z, first line too");
-    AppendMenuW(sorts, MF_STRING, kSortColumn + 3, L"Z to A, first line too");
-    AppendMenuW(menu, MF_POPUP | (readOnly ? MF_GRAYED : table), reinterpret_cast<UINT_PTR>(sorts),
-                L"Sort by this column");
-    AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
-    AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
-    AppendMenuW(menu, readOnly || !mark ? MF_GRAYED : MF_STRING, kSwapMarks,   // T for both
-                mark == L'\t' ? L"&Tabs to commas" : L"Commas to &tabs");
-    AppendMenuW(menu, table, kCopyColumn, L"Copy this column");   // read-only too
-    HMENU moves = CreatePopupMenu();
-    AppendMenuW(moves, MF_STRING, kMoveColumn, L"To the &beginning");
-    AppendMenuW(moves, MF_STRING, kMoveColumn + 1, L"To the &end");
-    AppendMenuW(menu, MF_POPUP | (readOnly ? MF_GRAYED : table), reinterpret_cast<UINT_PTR>(moves),
-                L"Move this column");
-    AppendMenuW(menu, sort, kDropRepeats, L"Delete dupl&icate lines");   // I, as below
-    HMENU cuts = CreatePopupMenu();
-    AppendMenuW(cuts, MF_STRING, kCutLines, L"First word");
-    AppendMenuW(cuts, MF_STRING, kCutLines + 1, L"Last word");
-    AppendMenuW(cuts, MF_STRING, kCutLines + 2, L"First character");
-    AppendMenuW(cuts, MF_STRING, kCutLines + 3, L"Last character");
-    AppendMenuW(cuts, table, kCutLines + 4, L"This column");
-    AppendMenuW(cuts, table, kCutLines + 5, L"Other columns");
-    // Its letter is E: a D still deletes at once.
-    AppendMenuW(menu, MF_POPUP | sort, reinterpret_cast<UINT_PTR>(cuts), L"Delete from &each line");
+    const NoteEdit meant = cutLines(all, from, to, LineCut::column);
+    const UINT copy = meant.from < meant.to ? MF_STRING : MF_GRAYED, column = readOnly ? MF_GRAYED : copy;
+    AppendMenuW(table, column, kSortColumn, L"&1 Sort by this column, A to Z");
+    AppendMenuW(table, column, kSortColumn + 1, L"&2 Sort by this column, Z to A");
+    AppendMenuW(table, column, kSortColumn + 2, L"&3 A to Z, first line too");
+    AppendMenuW(table, column, kSortColumn + 3, L"&4 Z to A, first line too");
+    AppendMenuW(table, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(table, copy, kCopyColumn, L"&5 Copy this column");   // read-only too
+    AppendMenuW(table, column, kMoveColumn, L"&6 Move this column to the beginning");
+    AppendMenuW(table, column, kMoveColumn + 1, L"&7 Move this column to the end");
+    AppendMenuW(table, column, kCutLines + 4, L"&8 Delete this column");
+    AppendMenuW(table, column, kCutLines + 5, L"&9 Delete other columns");
+    AppendMenuW(table, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(table, readOnly || !mark ? MF_GRAYED : MF_STRING, kSwapMarks,
+                mark == L'\t' ? L"&0 Tabs to commas" : L"&0 Commas to tabs");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(table), L"&Table");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, notesWrap(notes) ? MF_CHECKED : MF_STRING, kWrapNotes, L"Word wrap");   // read-only too
-    AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");
+    AppendMenuW(menu, notesWrap(notes) ? MF_CHECKED : MF_STRING, kWrapNotes, L"&Word wrap");   // read-only too
+    AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change &note title");
     // On a locked text its copy, read-only too; elsewhere a text is locked, which changes the notes.
-    if (!lockedIn(notes).empty()) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this locked text");
-    else AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kLockText, L"Lock a text…");
+    if (!lockedIn(notes).empty()) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this loc&ked text");
+    else AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kLockText, L"Loc&k a text…");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kNotesHelp, L"Commands and codes");   // how to run a line on the selection
+    AppendMenuW(menu, MF_STRING, kNotesHelp, L"Co&mmands and codes");   // how to run a line on the selection
     return menu;
 }
 

@@ -223,10 +223,8 @@ void App::fitNotesBar() {
     SetWindowPos(titleBox_, nullptr, left, tab.top, width, tab.bottom - tab.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort;
-// Uppercase or Lowercase: the selection; the six of Delete from each line, the four of Sort by this column, the two of
-// Move this column, Commas to tabs or Tabs to commas, and Delete duplicate lines, which says how many. One step that
-// Ctrl+Z takes back, and the text is left selected, or the caret where the edit has it.
+// What Lines and Table on the notes' menu have (5.12), but for Copy this column, in one step that Ctrl+Z takes back.
+// The text is left selected, or the caret where the edit has it. Delete duplicate lines says how many went.
 void App::editNotes(WORD item) {
     DWORD from = 0, to = 0;
     std::wstring text = notesPicked(notes_, from, to);
@@ -273,8 +271,8 @@ void App::editNotes(WORD item) {
     }
 }
 
-// Copy this column on the notes' menu (5.12): what This column would take out goes to the clipboard, a line for each
-// line of the table.
+// Copy this column on the notes' menu (5.12): what Delete this column would take out goes to the clipboard, a line for
+// each line of the table.
 void App::copyColumn() {
     DWORD from = 0, to = 0;
     const std::wstring all = notesPicked(notes_, from, to);

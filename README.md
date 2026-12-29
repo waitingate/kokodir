@@ -1,7 +1,7 @@
 # Kokodir
 
 A small file explorer for Windows 10 and 11, with tabs, a folder tree and a
-detail list. It's one portable exe of about 490 KB, written in C++ and plain
+detail list. It's one portable exe of about 500 KB, written in C++ and plain
 Win32. No installer, and no network code.
 
 Get `kokodir-<version>.zip` from [Releases](../../releases) (x64). The exe isn't
@@ -150,17 +150,19 @@ undo a rename, move or delete, click the desktop and press Ctrl+Z.
 The notes are a plain text box under the tree. Drag files onto it to get
 their paths. You can keep several notes and switch between them with the
 tabs above the box; Change note title on the right-click menu names one.
-Sort A to Z and Z to A sort the lines, Delete duplicate lines leaves one of
-each, and Uppercase and Lowercase change the selected text. Delete from each
-line takes out the first or last word or character of the selected lines, or of
-all with nothing selected.
+Lines on that menu sorts the lines, deletes duplicates, or deletes the first or
+last word or character of each line. It takes the lines selected, or all with
+nothing selected. It also changes selected text to uppercase or lowercase.
 
-In a table pasted from Excel or a CSV file, right-click a column: Sort by this
-column sorts the rows by it and leaves the first, the header, on top; Copy this
-column copies it, to paste it in Excel or elsewhere; Move this column puts it
-first or last; and Delete from each line takes it out, or all the others.
-Commas to tabs makes a CSV table one that Excel takes in columns, and Tabs to
-commas makes CSV of one from Excel.
+In a table pasted from Excel or a CSV file, right-click a column and choose
+Table. You can sort the rows by that column, where the first, the header, stays
+on top, copy the column to paste it in Excel or elsewhere, move it to the
+beginning or the end, delete it, or delete all the others. Commas to tabs makes
+a CSV table one that Excel takes in columns, and Tabs to commas makes CSV of
+one from Excel.
+
+With the keyboard, the menu key opens that menu, and a letter or a number
+chooses from it: the menu key, T, 1 sorts the table by the column you are in.
 
 Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts the notes across the
 bottom of the window, and back under the tree; without Word wrap (on the

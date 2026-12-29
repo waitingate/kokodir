@@ -266,7 +266,9 @@ The notes (5.12):
   `kSortNotes`, `kUpperNotes`, `kRunNoteLine` and the others by them in
   `shell.h`. A drop with
   the right button gets no menu. With nothing selected `hintProc` shows it for
-  a right click, as the box would move the caret once more.
+  a right click and for the menu key: the box would do it for the place nearest
+  to the menu, not the caret's. A key held on after it chose from a menu, this
+  one or another, is dropped in `App::handleKey` (`heldInMenu_`, 5.9).
 - The notes lie under the tree or across the bottom of the window
   (`notesBottom_`, Ctrl+Shift+M). It is one `layout` for both: only the notes'
   width and the list's height differ, and `notesVisible` says when they show.

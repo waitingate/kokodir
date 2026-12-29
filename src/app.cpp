@@ -125,11 +125,18 @@ LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
         scrollAcross(h, notesAcross(h) + (msg == WM_MOUSEHWHEEL ? step : -step));
         return 0;
     }
-    // As the right button is let go with nothing selected, the box would put the caret at the nearest place once more:
-    // in a table's next cell, or below a line that the press has scrolled into view. So the menu is shown here then, if
-    // the button was pressed here too, which gave the notes the focus.
-    if (notes && msg == WM_RBUTTONUP && GetFocus() == h && SendMessageW(h, EM_SELECTIONTYPE, 0, 0) == SEL_EMPTY) {
+    // With nothing selected, the box shows its menu for the place nearest to where it comes up, not the caret's: by
+    // the right button in a table's next cell, or below a line that the press has scrolled into view; by the menu key
+    // in the line above an empty last one, or in one in view when the caret isn't. So it is shown here then, by the
+    // button if that was pressed here too, which gave the notes the focus.
+    const bool byKey = (msg == WM_KEYUP && wp == VK_APPS) || (msg == WM_CONTEXTMENU && LONG(lp) == -1);   // Shift+F10
+    if (notes && (byKey || (msg == WM_RBUTTONUP && GetFocus() == h)) &&
+        SendMessageW(h, EM_SELECTIONTYPE, 0, 0) == SEL_EMPTY) {
         POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        if (byKey) {
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            GetCaretPos(&pt);
+        }
         ClientToScreen(h, &pt);
         TrackPopupMenuEx(Menu(notesMenu(h, false)).get(), TPM_RIGHTBUTTON, pt.x, pt.y, GetParent(h), nullptr);
         return 0;
@@ -810,7 +817,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         onContextMenu(reinterpret_cast<HWND>(wp), {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
         return 0;
     case WM_ENTERMENULOOP:
-        enterInNotes_ = false;   // an Enter that chooses from a menu over the notes, still held, types nothing in them
+        heldInMenu_ = true;
         break;
     case WM_INITMENUPOPUP:
     case WM_DRAWITEM:
@@ -1378,10 +1385,14 @@ bool App::handleKey(const MSG& m) {
     if (m.message != WM_KEYDOWN && m.message != WM_SYSKEYDOWN && m.message != WM_CHAR) return false;
     // Only our own window: never steal keys from dialogs such as Properties.
     if (!wnd_ || (m.hwnd != wnd_ && !IsChild(wnd_, m.hwnd))) return false;
+    // The key that chose from a menu, still held, does nothing more: a number would type over the lines it sorted (5.9).
+    const bool repeat = m.lParam & (1 << 30);
+    if (!repeat) heldInMenu_ = false;
+    if (heldInMenu_) return true;
     // A key counts where it was typed: an input method's word arrives as several characters at once, and the first
     // moves the focus to the filter box before the others are read.
     return onKey({m.message, m.wParam, m.hwnd, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0,
-                  GetKeyState(VK_MENU) < 0, (m.lParam & (1 << 30)) != 0});
+                  GetKeyState(VK_MENU) < 0, repeat});
 }
 
 bool App::onKey(const Key& key) {

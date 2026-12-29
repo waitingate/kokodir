@@ -244,12 +244,12 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // What the notes' rich edit box asks its owner is answered from here on (5.12): files dragged onto it, or pasted,
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
-// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, the four of
-// Sort by this column, Uppercase, Lowercase, Commas to tabs or Tabs to commas, Copy this column, the two of Move this
-// column, Delete duplicate lines, the six of Delete from each line, Word wrap and Change note title as these, Commands
-// and codes, the help for running a line, and Lock a text or Copy this locked text.
-constexpr WORD kMoveColumn = 186,   // to the beginning, and the one after it, to the end: editNotes does these and the
-               kSwapMarks = 188, kDropRepeats = 189,   // next, up to kLowerNotes
+// that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, what Lines and Table on it have, Word
+// wrap and Change note title as these, Commands and codes, the help for running a line, and Lock a text or Copy this
+// locked text. editNotes does those from kMoveColumn to kLowerNotes.
+constexpr WORD kMoveColumn = 186,   // to the beginning, and the one after it, to the end
+               kSwapMarks = 188,    // Commas to tabs or Tabs to commas
+               kDropRepeats = 189,  // Delete duplicate lines
                kSortColumn = 190,   // and the three after it: Z to A, and the two that sort the first line too
                kCutLines = 194,     // and the five after it, in LineCut's order
                kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,
