@@ -155,11 +155,10 @@ last word or character of each line. It takes the lines selected, or all with
 nothing selected. It also changes selected text to uppercase or lowercase.
 
 In a table pasted from Excel or a CSV file, right-click a column and choose
-Table. You can sort the rows by that column, where the first, the header, stays
-on top, copy the column to paste it in Excel or elsewhere, move it to the
-beginning or the end, delete it, or delete all the others. Commas to tabs makes
-a CSV table one that Excel takes in columns, and Tabs to commas makes CSV of
-one from Excel.
+Table. It sorts the rows by that column (the first row, the header, stays on
+top), copies the column, moves it to the beginning or the end, deletes it, or
+deletes all the others. Commas to tabs turns a CSV table into one that Excel
+takes in columns, and Tabs to commas turns one from Excel into CSV.
 
 With the keyboard, the menu key opens that menu, and a letter or a number
 chooses from it: the menu key, T, 1 sorts the table by the column you are in.

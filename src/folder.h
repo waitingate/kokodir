@@ -162,6 +162,7 @@ struct NoteEdit {   // what takes the place of a part of a note
     size_t from = 0, to = 0;   // the part's place in `text`; sorted lines' last line end is left out
     std::wstring text;
     size_t at = std::wstring::npos;   // where the caret goes; npos: what was put in is selected
+    size_t lines = 0;   // how many went (dropRepeats) or are to be copied (allButColumn), line ends in cells aside
 };
 NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending);
 // [from, to) of a note in capital or small letters (5.12), as long as before. A locked text in it, or partly in it,

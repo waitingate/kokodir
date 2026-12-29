@@ -248,13 +248,15 @@ void App::editNotes(WORD item) {
         return warn(why);
     }
     const bool lines = s.at == std::wstring::npos;   // lines were selected, and stay so
-    if (!lines) SendMessageW(notes_, WM_SETREDRAW, FALSE, 0);   // or all that is put in shows selected for a moment
-    SendMessageW(notes_, EM_SETSEL, s.from, s.to);
-    if (changes) SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(s.text.c_str()));
+    if (!lines) SendMessageW(notes_, WM_SETREDRAW, FALSE, 0);   // or the view moves and comes back
+    // Where a stray U+FE0F or other part of an emoji comes first, before or now, the box takes the line end in front of
+    // it for one with it, and would lose that: it goes in again too.
+    const size_t before = s.from && text[s.from - 1] == L'\r';
+    if (changes) notesPut(notes_, s.from - before, s.to, text.substr(s.from - before, before) + s.text);
     if (lines) {
         SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());
         if (!across) scrollAcross(notes_, 0);   // the box shows the selection's end, in a long line far to the right
-    } else {   // its line stays where it was in view: the box shows the end of what was put in
+    } else {   // its line stays where it was in view
         SendMessageW(notes_, EM_SETSEL, s.at, s.at);
         text.replace(s.from, s.to - s.from, s.text);
         SendMessageW(notes_, EM_LINESCROLL, 0, lineOf(s.at) - line);
@@ -264,30 +266,21 @@ void App::editNotes(WORD item) {
         SendMessageW(notes_, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(notes_, nullptr, TRUE);
     }
-    if (item == kDropRepeats) {
-        auto ends = [](std::wstring_view part) { return std::count(part.begin(), part.end(), L'\r'); };
-        setMessage(digits(ends(std::wstring_view(text).substr(s.from, s.to - s.from)) - ends(s.text)) +
-                   L" line(s) deleted");
-    }
+    if (item == kDropRepeats) setMessage(digits(s.lines) + L" line(s) deleted");
 }
 
-// Copy this column on the notes' menu (5.12): what Delete this column would take out goes to the clipboard, a line for
-// each line of the table.
+// Copy this column on the notes' menu (5.12): its cells go to the clipboard, a line for each line of the table.
 void App::copyColumn() {
     DWORD from = 0, to = 0;
     const std::wstring all = notesPicked(notes_, from, to);
     const NoteEdit s = cutLines(all, from, to, LineCut::allButColumn);
     if (s.from == s.to) return;   // no column is meant there, and the item is gray
     std::wstring text;
-    size_t lines = 1;
     for (wchar_t c : s.text) {
         text += c;
-        if (c == L'\r') {
-            text += L'\n';
-            ++lines;
-        }
+        if (c == L'\r') text += L'\n';
     }
-    if (copyText(wnd_, text)) setMessage(digits(lines) + L" line(s) copied");
+    if (copyText(wnd_, text)) setMessage(digits(s.lines) + L" line(s) copied");
     else warn(L"Can't put the column on the clipboard");
 }
 

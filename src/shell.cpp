@@ -5,6 +5,7 @@
 #include <richole.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <tom.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1638,6 +1639,20 @@ std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to) {
     std::erase(text, L'\n');
     SendMessageW(notes, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
     return text;
+}
+
+// tom.h gives it none
+__CRT_UUID_DECL(ITextDocument, 0x8CC497C0, 0xA1DF, 0x11CE, 0x80, 0x98, 0, 0xAA, 0, 0x47, 0xBE, 0x5D)
+
+// Not over a selection, by EM_REPLACESEL: Undo would select that again and show its end.
+void notesPut(HWND notes, size_t from, size_t to, const std::wstring& text) {
+    Com<IUnknown> box;
+    Com<ITextRange> part;
+    SendMessageW(notes, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(box.put()));
+    const Com<ITextDocument> all = box.as<ITextDocument>();
+    BSTR s = SysAllocStringLen(text.c_str(), UINT(text.size()));   // without it SetText would delete the part
+    if (s && all && SUCCEEDED(all->Range(LONG(from), LONG(to), part.put()))) part->SetText(s);
+    SysFreeString(s);
 }
 
 std::wstring lockedIn(HWND notes) {

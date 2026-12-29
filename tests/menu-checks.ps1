@@ -251,11 +251,11 @@ function Open-ByKey {   # VK_APPS, down and up
   Post $box 0x101 0x5D
 }
 [void][Ui]::SendMessage($box, 7, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_SETFOCUS: keys go where that is
-[void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`ntea`t12`r`nmilk`t3")   # WM_SETTEXT
+[void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`nmilk`t12`r`ntea`t3")   # WM_SETTEXT
 [void][Ui]::SendMessage($box, 0xB1, [IntPtr]5, [IntPtr]9)   # EM_SETSEL, "left": Cut isn't gray then, and has no T
 Open-ByKey
 Press 'T1'
-$sorted = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "name`tleft`r`nmilk`t3`r`ntea`t12") { $t } } 5000
+$sorted = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "name`tleft`r`ntea`t3`r`nmilk`t12") { $t } } 5000
 Check ([bool]$sorted) "the menu key, T and 1 in the notes sort a table by the column of the cell selected"
 Post $box 0x100 0x31 0x40000001   # WM_KEYDOWN, a repeat of a key held
 Start-Sleep -Milliseconds 500
@@ -274,12 +274,12 @@ $t2 = [Ui]::ItemText($win, $notes)
 Check ($t -eq 'tea 12' -and $t2 -ceq 'TEA 12') `
   "where there is no table, T and 1 type no 1 over what is selected; L and 8 make that uppercase ('$t', '$t2')"
 foreach ($how in 'the menu key', 'Shift+F10') {
-  [void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`ntea`t12`r`nmilk`t3" + "`r`n" * 60)
+  [void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "name`tleft`r`nmilk`t12`r`ntea`t3" + "`r`n" * 60)
   [void][Ui]::SendMessage($box, 0xB1, [IntPtr]6, [IntPtr]6)   # in "left", then out of view: EM_LINESCROLL
   [void][Ui]::SendMessage($box, 0xB6, [IntPtr]::Zero, [IntPtr]40)
   if ($how -eq 'Shift+F10') { Post $box 0x7B $box.ToInt64() -1 } else { Open-ByKey }   # WM_CONTEXTMENU, as Windows does
   Press 'T1'
-  $sorted = WaitFor { [Ui]::ItemText($win, $notes).StartsWith("name`tleft`r`nmilk`t3`r`ntea`t12`r`n") } 5000
+  $sorted = WaitFor { [Ui]::ItemText($win, $notes).StartsWith("name`tleft`r`ntea`t3`r`nmilk`t12`r`n") } 5000
   $first = [Ui]::SendMessage($box, 0xCE, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64()   # EM_GETFIRSTVISIBLELINE
   Check ($sorted -and $first -eq 0) "$how opens it at the caret, scrolled into view: T and 1 sort the table there"
 }

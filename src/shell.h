@@ -266,6 +266,8 @@ void scrollAcross(HWND notes, LONG x);
 HMENU notesMenu(HWND notes, bool selected);
 // The notes' text, each line ended by one character as the box itself counts them, and where its selection is in it.
 std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to);
+// Puts `text` over [from, to) of it, one step for Undo, which puts the caret back where it was.
+void notesPut(HWND notes, size_t from, size_t to, const std::wstring& text);
 // The locked text the notes' caret or selection is inside (5.12): its letters from "lock:" up to its "}"; empty for
 // none.
 std::wstring lockedIn(HWND notes);

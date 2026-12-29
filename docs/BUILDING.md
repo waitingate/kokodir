@@ -93,7 +93,7 @@ $flags = '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-DNOMINMAX', '-D_WIN32_WINNT=0x
 windres res\kokodir.rc -O coff -o kokodir-res.o
 gcc -std=c99 @flags -Os -w -fwhole-program -DBLAKE2_NO_UNROLLING -c src\lockunit.c
 g++ -std=c++20 @flags -O2 -c src\sorting.cpp src\rows.cpp
-g++ -std=c++20 @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ -std=c++20 @flags -Os -mwindows -municode -static '-Wl,--gc-sections' -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -loleaut32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 This makes `kokodir.exe` in under a minute, the same program as the CMake build
@@ -116,7 +116,7 @@ set flags=-DNDEBUG -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVE
 windres res\kokodir.rc -O coff -o kokodir-res.o
 gcc -std=c99 %flags% -Os -w -fwhole-program -DBLAKE2_NO_UNROLLING -c src\lockunit.c
 g++ -std=c++20 %flags% -O2 -c src\sorting.cpp src\rows.cpp
-g++ -std=c++20 %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -lshell32 -lshlwapi -lcomctl32 -luuid
+g++ -std=c++20 %flags% -Os -mwindows -municode -static -Wl,--gc-sections -s src\main.cpp src\window.cpp src\folder.cpp src\filelist.cpp src\tree.cpp src\shell.cpp src\crashlog.cpp sorting.o rows.o lockunit.o kokodir-res.o -o kokodir.exe -lole32 -loleaut32 -lshell32 -lshlwapi -lcomctl32 -luuid
 ```
 
 Skip the first line if a compiler is on the PATH already; the next three find

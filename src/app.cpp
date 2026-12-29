@@ -1385,7 +1385,7 @@ bool App::handleKey(const MSG& m) {
     if (m.message != WM_KEYDOWN && m.message != WM_SYSKEYDOWN && m.message != WM_CHAR) return false;
     // Only our own window: never steal keys from dialogs such as Properties.
     if (!wnd_ || (m.hwnd != wnd_ && !IsChild(wnd_, m.hwnd))) return false;
-    // The key that chose from a menu, still held, does nothing more: a number would type over the lines it sorted (5.9).
+    // The key that chose from a menu, still held, does nothing more: a number would go over the lines it sorted (5.9).
     const bool repeat = m.lParam & (1 << 30);
     if (!repeat) heldInMenu_ = false;
     if (heldInMenu_) return true;

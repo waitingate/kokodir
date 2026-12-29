@@ -1620,6 +1620,7 @@ int main(int argc, char** argv) {
     CHECK_EQ(lineSort(L"file 10\rfile 9\rfile 100", 0, 0, false), L"0-23 file 9\rfile 10\rfile 100");
     CHECK_EQ(lineSort(L"-3\r2.5\ra\r.5\r+1\r1.2.3\r 7 \r \t\r1e3", 0, 0, false), L"0-31  7 \r.5\r+1\r1.2.3\r1e3\r2.5\r-3\ra\r \t");
     CHECK_EQ(lineSort(L"b\ra\r", 0, 0, false), L"0-4 a\rb\r");
+    CHECK_EQ(lineSort(L"\u3000\rb\r\u00A0\ra", 0, 0, false), L"0-7 a\rb\r\u3000\r\u00A0");   // blank to the eye
     CHECK_EQ(lineSort(L"c\rb\ra\rz", 3, 5, false), L"2-5 a\rb");   // from b's line end into a's line
     CHECK_EQ(lineSort(L"c\rb\ra\rz", 2, 6, false), L"2-5 a\rb");   // up to z's start: z stays
     CHECK_EQ(lineSort(L"b\ra", 0, 99, false), L"0-3 a\rb");
@@ -1760,13 +1761,15 @@ int main(int argc, char** argv) {
     CHECK_EQ(byColumn(stock, 13, 23, false, true), L"none");
     CHECK_EQ(byColumn(stock, 18, 26, false, true), L"none");
     CHECK_EQ(byColumn(L"", 0, 0, false, true), L"none");
-    // Numbers in every form Excel copies them in, by value; what is no number behind them, as file names sort.
+    // Numbers in the forms of 5.12, by value; what is no number behind them, as file names sort.
     const std::vector<std::wstring>
-        numbers{L" $(1,234.50)", L" (1,200.00)", L" NT$-1,100.00 ", L"-NT$1,000.00", L"-20", L"($2.00)", L"-1.5",
-                L"-0.50 \u20AC", L"-1%", L" $-   ", L"9.5%", L".25", L"50%", L"+2", L"$7.5", L"NT$8", L"\u20AC 9",
-                L" 9.50 ", L"10", L"12.25 \u20AC", L"1000.5", L"1,068", L" US$1,068.50 ", L"1,068,000"},
-        texts{L"$", L".", L"1,2,3", L"1,2345", L"1.2.3", L"1.234,5", L"5%5", L"10:30", L"12 pcs", L"2026-12-29",
-              L"4711234567890123456", L"4711234567890123457", L"A1$80", L"b", L"\u904B\u8CBB$80"};
+        numbers{L"-1,234,567,890,123,456", L" $(1,234.50)", L" (1,200.00)", L" NT$-1,100.00 ", L"-NT$1,000.00", L"-20",
+                L"($2.00)", L"-1.5", L"-0.50 \u20AC", L"-1%", L" $-   ", L"9.5%", L".25", L"50%", L"+2", L"$7.5",
+                L"NT$8", L"S$8.50", L"\u20AC 9", L" 9.50 ", L"10", L"12.25 \u20AC", L"\u20A9900", L"1000.5", L"1,068",
+                L" US$1,068.50 ", L"\u20B9 1,070", L"1,068,000", L"999,999,999,999,999"},
+        texts{L"--", L"$", L"()", L",123", L".", L"1,2,3", L"1,2345", L"1.2.3", L"1.234,5", L"5%5", L"10:30", L"12 pcs",
+              L"2026-12-29", L"1234567890123456", L"4711234567890123456", L"4711234567890123457", L"A1$80", L"b",
+              L"\u904B\u8CBB$80"};
     for (bool descending : {false, true}) {
         std::wstring mixed = L"x\ty", inOrder = L"x\t|y";
         auto add = [](std::wstring& s, const std::wstring& cell) { s += L"\r\t" + cell; };
@@ -1774,9 +1777,12 @@ int main(int argc, char** argv) {
         cells.insert(cells.end(), texts.begin(), texts.end());
         if (descending) std::ranges::reverse(cells);
         for (const std::wstring& cell : cells) add(inOrder, cell);
-        for (size_t i = 0; i < cells.size(); ++i) add(mixed, cells[(i * 11 + 5) % cells.size()]);   // 39 cells
+        for (size_t i = 0; i < cells.size(); ++i) add(mixed, cells[(i * 11 + 5) % cells.size()]);   // 48 cells
         CHECK_EQ(byColumn(mixed, 2, 2, descending, true), inOrder);
     }
+    // A cell that can't be seen, a wide blank or a no-break one, is as good as none.
+    CHECK_EQ(byColumn(L"\u3000\ta\r5\tb\r\u00A0\tc\rx\td", 0, 0, false, false), L"|5\tb\rx\td\r\u3000\ta\r\u00A0\tc");
+    CHECK_EQ(byColumn(L"\u3000\ta\r5\tb\r\u00A0\tc\rx\td", 0, 0, true, false), L"|x\td\r5\tb\r\u3000\ta\r\u00A0\tc");
     // Of one value they keep their order both ways, however they are written.
     CHECK_EQ(byColumn(L"9.50\tb\r9.5\tc\r9.50\ta", 0, 0, false, false), L"|9.50\tb\r9.5\tc\r9.50\ta");
     CHECK_EQ(byColumn(L"9.50\tb\r9.5\tc\r9.50\ta", 0, 0, true, false), L"|9.50\tb\r9.5\tc\r9.50\ta");
@@ -1819,11 +1825,23 @@ int main(int argc, char** argv) {
     CHECK_EQ(swapped(L"a,b\rc,d\r\re,f\rg,h", 5, 13), L"a,b\r[c\td\r\re\tf]\rg,h");
     CHECK_EQ(swapped(L"a,b\r1\t2,3", 0, 99), L"[\"a,b\"\r1,\"2,3\"]");   // a tab in one: they part the cells of all
     CHECK_EQ(swapped(L"a,b\r\"c\rd\"\rf,g", 0, 6), L"[a\tb\r\"c\rd\"]\rf,g");   // to the end of a cell's line
+    // Whole as the table's lines are, from or to anywhere inside a cell with line ends.
+    CHECK_EQ(swapped(L"a,b\r\"c\rd\",e\rf,g", 0, 6), L"[a\tb\r\"c\rd\"\te]\rf,g");
+    CHECK_EQ(swapped(L"a,b\r1,\"c\rd, x\",e\rf,g", 9, 99), L"a,b\r[1\t\"c\rd, x\"\te\rf\tg]");
+    CHECK_EQ(swapped(L"a\tb\r\"c\rd\"\te\rf\tg", 7, 13), L"a\tb\r[\"c\rd\",e\rf,g]");
+    CHECK_EQ(swapped(L"1,\"b\rc, x\rd\",e\rf,g", 5, 11), L"[1\t\"b\rc, x\rd\"\te]\rf,g");   // all of it in that cell
+    CHECK(tableMark(L"1\t\"a\rb, x\rc\rd\"\te", 5, 11) == L'\t');   // two lines of a cell are no CSV of their own
     CHECK_EQ(swapped(L"a\tb\r\t", 0, 5), L"[a,b\r,]");   // a last line of empty cells
     CHECK_EQ(swapped(L"a b\rc", 0, 0), L"none");
     CHECK_EQ(swapped(L"a\tb\r\rc\td", 4, 4), L"none");   // in the empty line between two
     CHECK_EQ(swapped(L"\"a,b\"", 2, 2), L"none");       // one cell
     CHECK_EQ(swapped(L"", 0, 0), L"none");
+    {   // a long cell with many quotes, such as a line of JSON beside a tab, takes no longer than any other text
+        std::wstring json(600000, L'"');
+        for (size_t i = 1; i < json.size(); i += 2) json[i] = L'x';
+        ULONGLONG start = GetTickCount64();
+        CHECK(swapMarks(L"a\t{" + json, 0, 0).text.size() == 900005 && GetTickCount64() - start < 1500);
+    }
     CHECK(tableMark(L"a,b\r\rc\td", 0, 0) == L',' && tableMark(L"a,b\r\rc\td", 6, 6) == L'\t' &&
           !tableMark(L"a", 0, 0));
     // Lines that look the same as one before go (5.12), blanks at their end aside, but not blank ones. Case counts.
@@ -1833,14 +1851,19 @@ int main(int argc, char** argv) {
     };
     CHECK_EQ(once(L"b\ra\rb\r\rA\r\ra \t\rb\r a\r", 0, 0), L"[b\ra\r\rA\r\r a\r]");
     CHECK_EQ(once(L"a\ra\rb\ra\ra", 3, 7), L"a\r[a\rb]\ra");   // from a's line into the next a's: only those
-    CHECK_EQ(once(L"a \ra", 0, 0), L"[a ]");
+    CHECK_EQ(once(L"a \ra\ra\u00A0\ra\u3000", 0, 0), L"[a ]");
     CHECK_EQ(once(L"a\tb\ra\tb\ra\tc", 0, 0), L"[a\tb\ra\tc]");
     CHECK_EQ(once(L"", 0, 0), L"[]");
     // A table's line counts whole, with the line ends that its cells hold.
     CHECK_EQ(once(L"\"Lin\rTaipei\"\r\"Wu\rTaipei\"\r\"Lin\rTaipei\"", 0, 0), L"[\"Lin\rTaipei\"\r\"Wu\rTaipei\"]");
     CHECK_EQ(once(L"1\t\"x\ry\"\r2\t\"z\ry\"\r1\t\"x\ry\"", 0, 0), L"[1\t\"x\ry\"\r2\t\"z\ry\"]");
     CHECK_EQ(once(L"a\r\"x\ra\"\ra", 0, 3), L"[a\r\"x\ra\"]\ra");   // to the end of a cell's line
+    CHECK_EQ(once(L"\"a\rb\rb\"\t1\rb\rx", 3, 11), L"[\"a\rb\rb\"\t1\rb]\rx");   // from its start: b is no line there
+    CHECK_EQ(once(L"x\r1,\"a\rb\"\r1,\"a\rb\"", 7, 99), L"x\r[1,\"a\rb\"]");
     CHECK_EQ(once(L"1,\"x\ry\"\r1,\"x\ry\",2\r1", 0, 11), L"[1,\"x\ry\"\r1,\"x\ry\",2]\r1");   // or of its table's
+    // Counted for the status bar as the table's lines, whatever line ends their cells hold.
+    CHECK(dropRepeats(L"1\t\"x\ry\"\r\r1\t\"x\ry\"\r\ra\ra", 0, 0).lines == 2 && !dropRepeats(L"a\r\r\rb", 0, 0).lines);
+    CHECK(cutLines(L"n\tq\r\"x\ry\"\t2\rz", 0, 0, allButColumn).lines == 3);
     // So do those of CSV in a note that has tabs as well, and the other way round.
     CHECK_EQ(once(L"x\ty\r\rLin,\"A\rTaipei\"\rWu,\"B\rTaipei\"\rx\ty", 0, 0),
              L"[x\ty\r\rLin,\"A\rTaipei\"\rWu,\"B\rTaipei\"]");
@@ -1948,9 +1971,9 @@ int main(int argc, char** argv) {
         }
         CHECK_EQ(sorted, L"");
         // Columns deleted from a table, copied or moved (5.12), against the same table made without them, of them, or
-        // with them in the other place: cells as
-        // Excel writes them between tabs and as CSV has them, here and there a line of one, the caret anywhere in one
-        // of them or some selected in one line; alone in the note, ended with a line end, or among other tables.
+        // with them in the other place: cells as Excel writes them between tabs and as CSV has them, here and there a
+        // line of one, the caret anywhere in one of them or some selected in one line; alone in the note, ended with a
+        // line end, or among other tables.
         std::wstring uncut;
         const std::vector<std::wstring>
             tabbed{L"", L"a b", L"1,068", L"5\" pipe", L"\"", L"\"q\" z", L"\"x\r\ry\"", L"\"\"\"x\"\"\ry\""},
@@ -2000,7 +2023,8 @@ int main(int argc, char** argv) {
                 NoteEdit s = cutLines(note, above.size() + from, above.size() + to, what);
                 if (what == allButColumn) note = above + s.text + below;   // that is copied, and the note stays
                 else note.replace(s.from, s.to - s.from, s.text);
-                if (all ? s.from != s.to : note != above + kept[int(what) - int(column)] + below)
+                const bool counted = what != allButColumn || s.lines == rows;
+                if (all ? s.from != s.to : note != above + kept[int(what) - int(column)] + below || !counted)
                     uncut = table + L" | " + picked + L" | " + s.text;
             }
             for (bool toEnd : {false, true}) {

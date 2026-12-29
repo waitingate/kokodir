@@ -1778,7 +1778,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(notes_, EM_UNDO, 0, 0);
         },
         [=, this] {
-            return *sortSeen == L"9\r\n10\r\nApple\r\npear\r\n 0-16" && windowText(notes_) == L"pear\r\n10\r\n\r\nApple\r\n9";
+            return *sortSeen == L"9\r\n10\r\nApple\r\npear\r\n 0-16" && selection() == L"3-3" &&
+                   windowText(notes_) == L"pear\r\n10\r\n\r\nApple\r\n9";
         });
     add(L"Sort Z to A with lines selected sorts the lines the selection touches, whole, and only them (5.12)",
         [=, this] {
@@ -1846,7 +1847,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                        L"&8 Delete this column|&9 Delete other columns|" &&
                    itemNames(kSortNotes, kLowerNotes) == L"&1 Sort A to Z|&2 Sort Z to A|&8 Uppercase|&9 Lowercase|";
         });
-    // The box takes a text that starts with U+FE0F for the end of the one it replaces, and loses what is before it.
     add(L"Delete first character takes an emoji with the unseen U+FE0F behind it, and changes only the lines "
         L"selected (5.12)",
         [=, this] {
@@ -1855,6 +1855,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             cutNotesBy(LineCut::firstChar);
         },
         [=, this] { return windowText(notes_) == L"Buy:\r\n milk\r\n tea\r\nor cake" && selection() == L"5-15"; });
+    // The box takes such a part for one with the line end in front of it, or with the end of the text it goes over.
+    add(L"...an emoji's colour alone, first in a table, costs no line end as its lines are sorted, nor a keycap's "
+        L"frame put first in a note another character (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"x\r\n\U0001F3FD 5\ttea\r\n7\tmilk");
+            SendMessageW(notes_, EM_SETSEL, 8, 8);   // in "tea"
+            sortNotesBy(WORD(kSortColumn + 2));
+            *sortSeen = windowText(notes_) + L" / ";
+            SetWindowTextW(notes_, L"tea\t\u20E3 5\r\nmilk\t7");
+            SendMessageW(notes_, EM_SETSEL, 6, 6);   // before the 5
+            sortNotesBy(kMoveColumn);
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen + windowText(notes_);
+            return selfTest_->note == L"x\r\n7\tmilk\r\n\U0001F3FD 5\ttea / \u20E3 5\ttea\r\n7\tmilk";
+        });
     // The lines of Table on the notes' menu, 1 to 9 and 0, with this selected, or the caret there: gray (-) or not (+).
     auto columnItems = [this](int from, int to) {
         SendMessageW(notes_, EM_SETSEL, WPARAM(from), to);
@@ -1939,7 +1955,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 sortNotesBy(WORD(kSortColumn + i));
                 *sortSeen += windowText(notes_).substr(5) + selection();
                 SendMessageW(notes_, EM_UNDO, 0, 0);
-                *sortSeen += windowText(notes_) == table ? L" / " : L" not undone / ";
+                const bool back = selection() == std::to_wstring(clicked) + L"-" + std::to_wstring(clicked);
+                *sortSeen += windowText(notes_) == table && back ? L" / " : L" not undone / ";
             }
         },
         [=, this] {
@@ -1962,7 +1979,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *sortSeen += windowText(notes_) + selection() + L" / ";
             SendMessageW(notes_, EM_UNDO, 0, 0);
             *sortSeen += windowText(notes_) + L" / ";
-            SetWindowTextW(notes_, L"name\tleft\r\nChen, Ltd.\t3");
+            sortNotesBy(kSwapMarks);   // once more, and back with the table selected as that leaves it
             *sortSeen += itemNames(kSwapMarks, kSwapMarks);
             sortNotesBy(kSwapMarks);
             *sortSeen += windowText(notes_) + selection() + L" / ";
@@ -1973,7 +1990,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *sortSeen;
             return *sortSeen == L"&0 Commas to tabs|a, b\r\n\r\nname\tleft\r\nChen, Ltd.\t3\r\n6-28 / "
                                 L"a, b\r\n\r\nname,left\r\n\"Chen, Ltd.\",3\r\n / "
-                                L"&0 Tabs to commas|name,left\r\n\"Chen, Ltd.\",30-24 / "
+                                L"&0 Tabs to commas|a, b\r\n\r\nname,left\r\n\"Chen, Ltd.\",3\r\n6-30 / "
                                 L"&0 Commas to tabs|---------- ";
         });
     add(L"Move this column puts the caret's before the others or behind them, in a line too short as well, but not a "
@@ -2022,6 +2039,12 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         POINTL place{};
         SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&place), LPARAM(i));
         return place;
+    };
+    auto inView = [=, this](size_t i) {   // that place
+        const POINTL place = placeOf(i);
+        RECT box{};
+        GetClientRect(notes_, &box);
+        return PtInRect(&box, {place.x, place.y}) != 0;
     };
     // The right button is not let go: the menu would come up (tests\menu-checks.ps1 lets go).
     add(L"a right click on an empty cell of a table, near the next one, puts the caret in it (5.12)",
@@ -2128,7 +2151,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) > 2;
         });
     add(L"Delete this column and Sort by this column in a long, wide table leave the line clicked where it was in "
-        L"view, with Word wrap off, also scrolled sideways, and on (5.12)",
+        L"view, with Word wrap off, also scrolled sideways, and on, and Undo shows it again (5.12)",
         [=, this] {
             std::wstring table;
             for (int i = 0; i < 300; ++i) {
@@ -2156,6 +2179,9 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                             (!sort || now.find(L"\r\n3\t") < 200);   // the lines with "a" come first
                 bool stays = done && notesWrap(notes_) == wrap && (wrap || right > 0) && right == across().first &&
                              before.y == after.y;
+                SendMessageW(notes_, EM_UNDO, 0, 0);
+                SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
+                stays = stays && caret == place && inView(place);
                 *wrapSeen += std::to_wstring(right) + L", " + std::to_wstring(before.y) +
                              (stays ? L" stays; " : L" goes to " + std::to_wstring(across().first) + L", " +
                                                         std::to_wstring(after.y) + L"; ");
@@ -2211,10 +2237,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                     sortNotesBy(WORD(item));
                     DWORD caret = 0;
                     SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
-                    RECT box{};
-                    GetClientRect(notes_, &box);
                     const POINTL left = placeOf(caret);
-                    const bool shown = past && caret && PtInRect(&box, {left.x, left.y}) && notesWrap(notes_) == wrap;
+                    const bool shown = past && caret && inView(caret) && notesWrap(notes_) == wrap;
                     *wrapSeen += std::to_wstring(left.x) + L", " + std::to_wstring(left.y) +
                                  (shown ? L" is in view; " : L" is not; ");
                 }

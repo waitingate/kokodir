@@ -264,11 +264,13 @@ The notes (5.12):
   become paths, every drag is a copy, and a right click gets an edit menu whose
   items come back as `WM_COMMAND` numbered as the messages that do them, plus
   `kSortNotes`, `kUpperNotes`, `kRunNoteLine` and the others by them in
-  `shell.h`. A drop with
-  the right button gets no menu. With nothing selected `hintProc` shows it for
-  a right click and for the menu key: the box would do it for the place nearest
-  to the menu, not the caret's. A key held on after it chose from a menu, this
-  one or another, is dropped in `App::handleKey` (`heldInMenu_`, 5.9).
+  `shell.h`. A drop with the right button gets no menu. What Lines and Table do
+  goes in through the box's own objects (`notesPut`, `ITextRange`), not over a
+  selection, which Undo would select again. With nothing selected `hintProc`
+  shows the menu for a right click and for the menu key: the box would do it
+  for the place nearest to the menu, not the caret's. A key held on after it
+  chose from a menu, this one or another, is dropped in `App::handleKey`
+  (`heldInMenu_`, 5.9).
 - The notes lie under the tree or across the bottom of the window
   (`notesBottom_`, Ctrl+Shift+M). It is one `layout` for both: only the notes'
   width and the list's height differ, and `notesVisible` says when they show.
