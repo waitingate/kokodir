@@ -169,8 +169,9 @@ NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descendi
 NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper);
 // Something deleted from each line of a note (5.12): the first or last word or character of the lines sortLines would
 // sort; or, in the table that the caret or the cells selected in one line are in, their columns, or all the others.
-// Without such a table nothing: an empty part, for nothing.
-enum class LineCut { firstWord, lastWord, firstChar, lastChar, column, otherColumns };
+// Without such a table nothing: an empty part, for nothing. A line of one cell, such as a title, stays; allButColumn
+// leaves what Copy this column copies, those columns alone, and an empty line of each line without such a cell.
+enum class LineCut { firstWord, lastWord, firstChar, lastChar, column, otherColumns, allButColumn };
 NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut);
 
 // ---------------------------------------------------------------- reading a folder

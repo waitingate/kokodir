@@ -1789,10 +1789,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    windowText(notes_) == L"one two" && SendMessageW(notes_, EM_GETMODIFY, 0, 0);
         });
     auto cutNotesBy = [=](LineCut what) { sortNotesBy(WORD(kCutLines + int(what))); };
-    auto cutNames = [this] {   // as the menu names them, in LineCut's order
+    auto itemNames = [this](UINT first, UINT last) {   // as the menu names them
         HMENU m = notesMenu(notes_, false);
         std::wstring names;
-        for (UINT id = kCutLines; id < kSortNotes; ++id) {
+        for (UINT id = first; id <= last; ++id) {
             wchar_t name[32] = {};
             GetMenuStringW(m, id, name, 32, MF_BYCOMMAND);
             (names += name) += L'|';
@@ -1819,8 +1819,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             const std::wstring list = L"1. milk,\r\n2. bread,\r\n3. tea,";
             selfTest_->note = *sortSeen + L" / " + windowText(notes_);
             return *sortSeen == L"milk,\r\nbread,\r\ntea, 6-6 / " + list + L" / 1. milk,\r\n2. bread\r\n3. tea 9-24" &&
-                   windowText(notes_) == list &&
-                   cutNames() == L"First word|Last word|First character|Last character|This column|Other columns|";
+                   windowText(notes_) == list && itemNames(kCutLines, kCutLines + 5) ==
+                       L"First word|Last word|First character|Last character|This column|Other columns|";
         });
     // The box takes a text that starts with U+FE0F for the end of the one it replaces, and loses what is before it.
     add(L"First character takes an emoji with the unseen U+FE0F behind it, and changes only the lines selected (5.12)",
@@ -1830,18 +1830,19 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             cutNotesBy(LineCut::firstChar);
         },
         [=, this] { return windowText(notes_) == L"Buy:\r\n milk\r\n tea\r\nor cake" && selection() == L"5-15"; });
-    // This column and Other columns with this selected, or the caret there: gray (-) or not (+).
+    // This column, Other columns and Copy this column with this selected, or the caret there: gray (-) or not (+).
     auto columnItems = [this](int from, int to) {
         SendMessageW(notes_, EM_SETSEL, WPARAM(from), to);
         HMENU m = notesMenu(notes_, from != to);
         std::wstring states;
-        for (LineCut what : {LineCut::column, LineCut::otherColumns})
-            states += GetMenuState(m, UINT(kCutLines + int(what)), MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
+        for (UINT id : {kCutLines + UINT(LineCut::column), kCutLines + UINT(LineCut::otherColumns), UINT(kCopyColumn)})
+            states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
     };
     add(L"This column there takes the caret's from its table, up to an empty line; Other columns leaves those of the "
-        L"cells selected; one Undo takes each back; both are gray in a line of one cell and over two lines (5.12)",
+        L"cells selected; one Undo takes each back; both, and Copy this column, are gray in a line of one cell and "
+        L"over two lines (5.12)",
         [=, this] {
             SetWindowTextW(notes_, L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb");
             *sortSeen = columnItems(2, 2) + columnItems(8, 30) + columnItems(6, 15) + columnItems(12, 12);
@@ -1856,10 +1857,45 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = *sortSeen + L" / " + windowText(notes_);
-            return *sortSeen == L"----++++ Stock\r\nname\tprice\r\ntea\t9.50\r\n\r\na\tb 10-10 / "
+            return *sortSeen == L"------++++++ Stock\r\nname\tprice\r\ntea\t9.50\r\n\r\na\tb 10-10 / "
                                 L"Stock\r\nname\tleft\r\ntea\t3\r\n\r\na\tb 6-6" &&
                    windowText(notes_) == L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb";
         });
+    add(L"Copy this column puts the caret's on the clipboard, a line for each of its table's, an empty one for a "
+        L"title, and those of the cells selected, also where the notes can only be read, and says how many lines; the "
+        L"notes and what is selected stay (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n");   // its end as Excel gives it
+            SendMessageW(notes_, EM_SETSEL, 12, 12);   // in "left"
+            sortNotesBy(kCopyColumn);
+            *sortSeen = clipboardText() + L" " + message() + L" " + selection();
+            SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
+            *sortSeen += L" / " + columnItems(6, 15).substr(2);   // "name" and "left"
+            sortNotesBy(kCopyColumn);
+            SendMessageW(notes_, EM_SETREADONLY, FALSE, 0);
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen + L" / " + clipboardText() + L" " + selection();
+            return *sortSeen == L"\r\nleft\r\n3 3 line(s) copied 12-12 / +" &&
+                   clipboardText() == L"Stock\r\nname\tleft\r\ntea\t3" && selection() == L"6-15" &&
+                   itemNames(kCopyColumn, kCopyColumn) == L"Copy this column|" &&
+                   windowText(notes_) == L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n" &&
+                   !SendMessageW(notes_, EM_GETMODIFY, 0, 0);
+        }).copies = true;
+    add(L"...it leaves the clipboard alone with two lines selected, and says so where another window holds it (5.12)",
+        [=, this] {
+            for (int tries = 0; tries < 30 && !copyText(wnd_, L"plain"); ++tries) Sleep(10);
+            SendMessageW(notes_, EM_SETSEL, 8, 30);
+            sortNotesBy(kCopyColumn);
+            SendMessageW(notes_, EM_SETSEL, 12, 12);
+            for (int tries = 0; tries < 30 && !OpenClipboard(notes_); ++tries) Sleep(10);
+            sortNotesBy(kCopyColumn);
+            CloseClipboard();
+        },
+        [=, this] {
+            selfTest_->note = message() + L" / " + clipboardText();
+            return message() == L"Can't put the column on the clipboard" && clipboardText() == L"plain";
+        }).copies = true;
     auto placeOf = [this](size_t i) {   // of a character of the notes, in their box
         POINTL place{};
         SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&place), LPARAM(i));

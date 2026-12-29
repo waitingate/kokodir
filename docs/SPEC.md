@@ -1495,8 +1495,9 @@ place, if that is on a monitor.
   has Run this line (Ctrl+Enter),
   grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
   while it's empty or read-only; Uppercase and Lowercase, grayed out with
-  nothing selected or read-only; Delete from each line (below), grayed out as
-  the sorts are; Word wrap, with a check mark while it is on;
+  nothing selected or read-only; Copy this column (below); Delete from each
+  line (below), grayed out as the sorts are; Word wrap, with a check mark while
+  it is on;
   Change note title; Lock a text… or Copy this locked text (above); and
   Commands and codes, a box that says how to run a line, what each code gives,
   two examples and where one's own tools go, as a user who never saw the guide
@@ -1537,6 +1538,12 @@ place, if that is on a monitor.
   the six is one step that Ctrl+Z undoes. Lines that were selected stay so
   until they are empty; else the caret stays in its line, and that line where
   it was in view; where columns went, the caret is in view all the same.
+- Copy this column puts the cells that This column would take out on the
+  clipboard, as they are in the notes: a line for each line of the table, an
+  empty one where it has no such cell, so that the rows stay in step, as in
+  Excel. It is grayed out where This column is, but not for notes that can only
+  be read, as it changes nothing in them. The status bar says how many lines
+  were copied, or that they can't be put on the clipboard.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -1873,7 +1880,9 @@ At least these, with concrete examples:
   one line, or all the others: empty cells, one selected alone, a title, short
   lines, another table above and below, quotes, also in the text above, commas,
   line ends and empty lines inside a cell, a quote alone for "the same"; none
-  over two lines, with a whole line or without a table.
+  over two lines, with a whole line or without a table. The same columns to be
+  copied, with an empty line for a title or a line too short, and none for the
+  empty lines around the table.
 - The lock (5.12), in its plain C files as another program would use them:
   Argon2id's check value from RFC 9106; the form's worked example, letter for
   letter, which other programs make the same (7.5); the same text and key
@@ -1933,8 +1942,8 @@ At least these, with concrete examples:
   the plain path; `--tab=` folders and code values coming back whole through
   CommandLineToArgvW; two spellings being one name in lower case exactly when
   Windows' comparison says so (not past U+FFFF: U+10400 and U+10428 are two).
-  And columns deleted from tables of Excel's and CSV's cells (5.12), compared
-  with the same tables made without them.
+  And columns deleted from tables of Excel's and CSV's cells, or copied (5.12),
+  compared with the same tables made without them, or of them alone.
 
 ### 7.2 Self-test (`kokodir-test --selftest`)
 `kokodir-test.exe` is the same compiled app as `kokodir.exe` plus the self-test,
@@ -2336,7 +2345,12 @@ expected result:
     selected takes each line's, and Last character only those of the two lines
     selected; This column takes the caret's out of the table around it, and
     Other columns leaves those of two cells selected; one Undo takes each back,
-    and both are gray where no column is meant. First character takes an emoji
+    and both are gray where no column is meant. Copy this column puts the
+    caret's on the clipboard, with an empty line for the title, and those of
+    two cells selected, also in notes that can only be read, and changes
+    neither them nor the selection; with two lines selected it leaves the
+    clipboard alone, and where another window holds that open, the status bar
+    says so. First character takes an emoji
     with the U+FE0F behind it and changes no other line, and a right-click near
     the end of an empty cell puts the caret in it. In a table of 300 lines the
     line clicked stays where it was in view, with Word wrap off, scrolled
@@ -3097,7 +3111,8 @@ Write down what goes wrong, with the step:
     the mouse, each sorts them and Ctrl+Z undoes it. Delete from each line is
     grayed out there too; in a table copied from Excel, This column takes out
     the column clicked, an empty cell double-clicked as well, and what is left,
-    copied, goes into Excel's cells again. Uppercase
+    copied, goes into Excel's cells again; Copy this column, pasted there,
+    fills one column, the rows in step. Uppercase
     and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
     Word wrap has its check mark; clicked, long lines run on, and the scroll bar

@@ -1702,6 +1702,23 @@ int main(int argc, char** argv) {
     CHECK_EQ(cut(gaps, 2, 5, otherColumns), L"|\t\td\r2\t3\t4\r6\t7\t");
     CHECK_EQ(cut(L"a\tb\t\r1\t2\t3", 4, 5, column), L"a\tb|\r1\t2");
     CHECK_EQ(cut(L"a\tb\t\r1\t2\t3", 2, 5, otherColumns), L"|b\t\r2\t3");
+    // Columns to be copied: a line for each of the table's, as in Excel, an empty one where it has no such cell.
+    auto copied = [](const std::wstring& text, size_t from, size_t to) {
+        NoteEdit s = cutLines(text, from, to, allButColumn);
+        return s.from == s.to ? L"none" : s.text;
+    };
+    CHECK_EQ(copied(sales, 8, 8), L"\rq\r\r2");
+    CHECK_EQ(copied(sales, 6, 6), L"Sales\rn\ra\rb");   // the title is a cell of the first
+    CHECK_EQ(copied(L"n\tq\tp\ra\t1\rb\t2\t8", 4, 4), L"p\r\r8");
+    CHECK_EQ(copied(L"n\tq\tp\ra\t1\rb\t2\t8", 2, 5), L"q\tp\r1\r2\t8");
+    CHECK_EQ(copied(L"d,c,a\r1,\"Chen, Ltd.\",5\r2,Lin,6", 14, 14), L"c\r\"Chen, Ltd.\"\rLin");
+    CHECK_EQ(copied(L"a\tb\r1\t2\r\rc\td\r3\t4\r\re\tf", 9, 9), L"c\r3");   // without the empty line above it
+    CHECK_EQ(copied(L"\r\r\ra\tb\rc\td", 5, 5), L"b\rd");
+    CHECK_EQ(copied(L"\ra,b\rc,d", 1, 1), L"a\rc");
+    CHECK_EQ(copied(L"a\tb\r1\t2\r", 0, 0), L"a\r1");   // nor that below: Excel ends the last row, too
+    CHECK_EQ(copied(L"a\tb\r1\t\r", 2, 2), L"b\r");      // an empty cell in it is one
+    CHECK_EQ(copied(four, 0, 7), L"none");
+    CHECK_EQ(copied(sales, 2, 2), L"none");
     // None is meant with more than one line selected, or the caret in a line of one cell or an empty one.
     CHECK_EQ(cut(four, 0, 9, column), L"[]" + four);
     CHECK_EQ(cut(four, 0, 99, otherColumns), L"[]" + four);
@@ -1812,8 +1829,9 @@ int main(int argc, char** argv) {
                 if (StrCmpLogicalW(v[i - 1].name.c_str(), v[i].name.c_str()) > 0) sorted = v[i - 1].name + L" | " + v[i].name;
         }
         CHECK_EQ(sorted, L"");
-        // Columns deleted from a table (5.12), against the same table made without them: cells as Excel writes them
-        // between tabs and as CSV has them, the caret anywhere in one of them or some selected in one line.
+        // Columns deleted from a table or copied (5.12), against the same table made without them or of them: cells as
+        // Excel writes them between tabs and as CSV has them, here and there a line of one, the caret anywhere in one
+        // of them or some selected in one line; alone in the note, ended with a line end, or among other tables.
         std::wstring uncut;
         const std::vector<std::wstring>
             tabbed{L"", L"a b", L"1,068", L"5\" pipe", L"\"", L"\"q\" z", L"\"x\r\ry\"", L"\"\"\"x\"\"\ry\""},
@@ -1823,10 +1841,15 @@ int main(int argc, char** argv) {
             const wchar_t mark = round % 2 ? L'\t' : L',';
             const unsigned rows = 1 + rng() % 4, columns = 2 + rng() % 4, row = rng() % rows, low = rng() % columns,
                            high = rng() % 2 ? low : low + rng() % (columns - low);
-            std::wstring table, kept[2];   // all its columns but those meant, and those alone
+            std::wstring table, kept[3];   // all its columns but those meant, those alone, and those copied
             size_t from = 0, to = 0;
             for (unsigned r = 0; r < rows; ++r) {
-                for (std::wstring* s : {&table, &kept[0], &kept[1]}) *s += r ? L"\r" : L"";
+                for (std::wstring* s : {&table, &kept[0], &kept[1], &kept[2]}) *s += r ? L"\r" : L"";
+                if (r != row && rng() % 6 == 0) {   // it stays, and only the first column has its cell
+                    for (std::wstring* s : {&table, &kept[0], &kept[1]}) *s += L"Title";
+                    if (!low) kept[2] += L"Title";
+                    continue;
+                }
                 bool some[2] = {};   // a cell in this line so far
                 for (unsigned c = 0; c < columns; ++c) {
                     std::wstring cell = cells[rng() % cells.size()];
@@ -1836,8 +1859,9 @@ int main(int argc, char** argv) {
                     table += cell;
                     if (r == row && c == high) to = table.size();
                     const bool meant = c >= low && c <= high;
-                    if (std::exchange(some[meant], true)) kept[meant] += mark;
+                    if (std::exchange(some[meant], true)) cell = mark + cell;
                     kept[meant] += cell;
+                    if (meant) kept[2] += cell;
                 }
             }
             const std::wstring picked = table.substr(from, to - from);
@@ -1845,10 +1869,15 @@ int main(int argc, char** argv) {
             else if (picked.find(L'\r') != picked.npos) continue;
             else if (to < table.size() && rng() % 2) ++to;   // with the tab, comma or line end behind them
             else if (picked.empty() || picked.back() == mark) continue;   // that is no way to select an empty cell
-            const bool all = from < to && !low && high == columns - 1;   // a whole line: neither has any to take
-            for (bool others : {false, true}) {
-                NoteEdit s = cutLines(table, from, to, others ? otherColumns : column);
-                if (all ? s.from != s.to : s.from || s.to != table.size() || s.text != kept[others])
+            const bool all = from < to && !low && high == columns - 1;   // a whole line: none has any to take
+            const std::wstring above = rng() % 2 ? L"" : L"x\ty,z\r\r",
+                               below = std::vector<std::wstring>{L"", L"\r", L"\r\rx\ty,z"}[rng() % 3];
+            for (LineCut what : {column, otherColumns, allButColumn}) {
+                std::wstring note = above + table + below;
+                NoteEdit s = cutLines(note, above.size() + from, above.size() + to, what);
+                if (what == allButColumn) note = above + s.text + below;   // that is copied, and the note stays
+                else note.replace(s.from, s.to - s.from, s.text);
+                if (all ? s.from != s.to : note != above + kept[int(what) - int(column)] + below)
                     uncut = table + L" | " + picked + L" | " + s.text;
             }
         }

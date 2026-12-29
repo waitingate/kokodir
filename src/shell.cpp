@@ -1579,6 +1579,7 @@ HMENU notesMenu(HWND notes, bool selected) {
     const std::wstring all = notesPicked(notes, from, to);
     const NoteEdit column = cutLines(all, from, to, LineCut::column);
     const UINT table = column.from < column.to ? MF_STRING : MF_GRAYED;
+    AppendMenuW(menu, table, kCopyColumn, L"Copy this column");   // read-only too
     HMENU cuts = CreatePopupMenu();   // freed with the menu it is in
     AppendMenuW(cuts, MF_STRING, kCutLines, L"First word");
     AppendMenuW(cuts, MF_STRING, kCutLines + 1, L"Last word");

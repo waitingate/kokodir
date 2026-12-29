@@ -285,6 +285,7 @@ private:
     void openNoteLine();   // Ctrl+Enter in the notes: the caret's line, as if typed in the address bar
     // The menu's Sort A to Z or Z to A, Uppercase, Lowercase, or one of the six of Delete from each line.
     void editNotes(WORD item);
+    void copyColumn();           // the menu's Copy this column
     void switchNotesWrap();      // the menu's Word wrap: long lines wrap, or run on past the edge
     std::wstring notesText() const;   // every note, the one shown as the box has it now, as the file keeps them
     void showNote(int note);          // another note in the box (5.12): past the last, a new one

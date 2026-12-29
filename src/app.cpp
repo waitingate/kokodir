@@ -756,6 +756,10 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             editNotes(WORD(id));
             return 0;
         }
+        if (!lp && id == kCopyColumn) {
+            copyColumn();
+            return 0;
+        }
         if (!lp && id == kRunNoteLine) {
             openNoteLine();
             return 0;

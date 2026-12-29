@@ -464,7 +464,7 @@ static size_t cellEnd(std::wstring_view text, size_t at, wchar_t mark) {
     return std::min(text.find_first_of(ends, at), text.size());
 }
 
-static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, bool others) {
+static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, LineCut cut) {
     to = std::min(to, text.size());
     from = std::min(from, to);
     if (from < to && wcschr(L"\t,\r", text[to - 1])) --to;   // selected with a cell, what parts it from the next
@@ -475,7 +475,8 @@ static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, bool 
     size_t start = 0, first = 0, end = 0;   // the columns meant: `first` to `last`
     wchar_t mark = 0;
     auto more = [&] { return end < text.size() && text[end] == mark; };   // another cell in its line
-    auto over = [&] { return end == text.size() || text.substr(end, 2) == L"\r\r"; };   // the table ends here
+    // The table ends here: at an empty line, or the note's end or last line end, as Excel's tables have one.
+    auto over = [&] { return text.substr(end, 2).find_first_not_of(L'\r') == text.npos; };
     for (size_t at = 0;; at = end + 1) {
         if (at == start) {
             mark = L'\t';
@@ -491,12 +492,15 @@ static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, bool 
     size_t last = first;
     for (; end < to; end = cellEnd(text, end + 1, mark)) ++last;
     if (!first && !more()) return none;   // all the line's cells, or its only one: every column would be meant
+    if (cut == LineCut::allButColumn && text[start] == L'\r') ++start;   // the empty line above is not copied
+    const bool others = cut != LineCut::column;
     const size_t front = others ? first : first ? 0 : last + 1;   // the first column left
     NoteEdit s{start, 0, {}};
     for (size_t at = start, column = 0;; at = end + 1) {
         end = cellEnd(text, at, mark);
         if (at <= from) s.at = start + s.text.size();
-        if ((!column && !more()) || (column >= first && column <= last) == others) {   // a line of one cell stays
+        const bool title = !column && !more() && cut != LineCut::allButColumn;   // a line of one cell stays
+        if (title || (column >= first && column <= last) == others) {
             if (column > front) s.text += mark;
             s.text += text.substr(at, end - at);
         }
@@ -517,7 +521,7 @@ static bool hangs(const std::wstring& s) {
 }
 
 NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut) {
-    if (cut >= LineCut::column) return cutColumns(text, from, to, cut == LineCut::otherColumns);
+    if (cut >= LineCut::column) return cutColumns(text, from, to, cut);
     const wchar_t* blanks = L" \t\u3000";
     NoteEdit s = touchedLines(text, from, to);
     for (size_t at = s.from; at <= s.to;) {

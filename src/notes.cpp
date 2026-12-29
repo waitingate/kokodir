@@ -262,6 +262,26 @@ void App::editNotes(WORD item) {
     }
 }
 
+// Copy this column on the notes' menu (5.12): what This column would take out goes to the clipboard, a line for each
+// line of the table.
+void App::copyColumn() {
+    DWORD from = 0, to = 0;
+    const std::wstring all = notesPicked(notes_, from, to);
+    const NoteEdit s = cutLines(all, from, to, LineCut::allButColumn);
+    if (s.from == s.to) return;   // no column is meant there, and the item is gray
+    std::wstring text;
+    size_t lines = 1;
+    for (wchar_t c : s.text) {
+        text += c;
+        if (c == L'\r') {
+            text += L'\n';
+            ++lines;
+        }
+    }
+    if (copyText(wnd_, text)) setMessage(digits(lines) + L" line(s) copied");
+    else warn(L"Can't put the column on the clipboard");
+}
+
 // Word wrap on the notes' menu (5.12): off, a line is as long as its text, and the box has a scroll bar along the bottom
 // while one is wider than it. The box keeps the text, the selection, the undo list and the line at its top.
 void App::switchNotesWrap() {
