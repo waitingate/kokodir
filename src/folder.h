@@ -177,6 +177,9 @@ NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut);
 // value, then the others as sortLines has them, lines without such a cell last. With `header` its first line stays on
 // top; lines of one cell above that do in any case. Nothing where no column is meant.
 NoteEdit sortColumn(std::wstring_view text, size_t from, size_t to, bool descending, bool header);
+// That table with the columns meant before its others, or behind them (5.12). A line too short gets the empty cells it
+// lacks there, so that the columns stay in step; one of a single cell, such as a title, stays.
+NoteEdit moveColumns(std::wstring_view text, size_t from, size_t to, bool toEnd);
 // That table, or the lines that a longer selection touches, with commas between the cells instead of tabs, or tabs
 // instead of commas (5.12), and quotes where a cell needs them there. tableMark: what parts them now; 0: no table.
 NoteEdit swapMarks(std::wstring_view text, size_t from, size_t to);

@@ -1730,11 +1730,12 @@ int main(int argc, char** argv) {
     CHECK_EQ(cut(L"", 0, 0, column), L"[]");
     // A table's lines sorted by the caret's column (5.12): the note then, "|" where the caret goes. The first line
     // stays on top, and a title over it; numbers go by value and before text, and a line without such a cell last.
-    auto byColumn = [](std::wstring text, size_t from, size_t to, bool descending, bool header) {
-        NoteEdit s = sortColumn(text, from, to, descending, header);
+    auto edited = [](std::wstring text, const NoteEdit& s) {
         if (s.from == s.to) return std::wstring(L"none");
-        text.replace(s.from, s.to - s.from, s.text);
-        return text.insert(s.at, 1, L'|');
+        return text.replace(s.from, s.to - s.from, s.text).insert(s.at, 1, L'|');
+    };
+    auto byColumn = [&](const std::wstring& text, size_t from, size_t to, bool descending, bool header) {
+        return edited(text, sortColumn(text, from, to, descending, header));
     };
     const std::wstring stock =
         L"z\ty\r\rStock\rname\tprice\rtea\t10.25\rmilk\t9.50\rjam\rBread\t1,068\ragar\t9.50\r\rb\ta";
@@ -1779,6 +1780,30 @@ int main(int argc, char** argv) {
     // Of one value they keep their order both ways, however they are written.
     CHECK_EQ(byColumn(L"9.50\tb\r9.5\tc\r9.50\ta", 0, 0, false, false), L"|9.50\tb\r9.5\tc\r9.50\ta");
     CHECK_EQ(byColumn(L"9.50\tb\r9.5\tc\r9.50\ta", 0, 0, true, false), L"|9.50\tb\r9.5\tc\r9.50\ta");
+    // Columns moved before a table's others, or behind them (5.12), the caret with them; lines of one cell stay.
+    auto moved = [&](const std::wstring& text, size_t from, size_t to, bool toEnd) {
+        return edited(text, moveColumns(text, from, to, toEnd));
+    };
+    const std::wstring goods = L"x\ty\r\rStock\rname\tleft\tprice\rtea\t3\t9.50\rjam\r\"Lin\rWu\"\t\t1\r\ra\tb\r";
+    CHECK_EQ(moved(goods, 31, 31, false),   // in the 3 that is left
+             L"x\ty\r\rStock\rleft\tname\tprice\r|3\ttea\t9.50\rjam\r\t\"Lin\rWu\"\t1\r\ra\tb\r");
+    CHECK_EQ(moved(goods, 31, 31, true),
+             L"x\ty\r\rStock\rname\tprice\tleft\rtea\t9.50\t|3\rjam\r\"Lin\rWu\"\t1\t\r\ra\tb\r");
+    CHECK_EQ(moved(goods, 11, 11, true),
+             L"x\ty\r\rStock\rleft\tprice\t|name\r3\t9.50\ttea\rjam\r\t1\t\"Lin\rWu\"\r\ra\tb\r");
+    CHECK_EQ(moved(L"a\tb\tc\td\r5\t6\r1\t2\t3\t4", 2, 5, false), L"|b\tc\ta\td\r6\t\t5\r2\t3\t1\t4");   // two selected
+    CHECK_EQ(moved(L"a\tb\tc\td\r5\t6\r1\t2\t3\t4", 2, 5, true), L"a\td\t|b\tc\r5\t\t6\r1\t4\t2\t3");
+    // A short line gets the empty cells it lacks, or its others would get out of step, and none where none are needed.
+    CHECK_EQ(moved(L"a,b,c,d\r1,2\r5,6,7", 2, 2, true), L"a,c,d,|b\r1,,,2\r5,7,,6");
+    CHECK_EQ(moved(L"a,b,c,d\r1,2\r5,6,7", 6, 6, false), L"|d,a,b,c\r,1,2\r,5,6,7");
+    CHECK_EQ(moved(L"a,b,c,d\r1,2\r5,6,7", 6, 6, true), L"a,b,c,|d\r1,2\r5,6,7");
+    CHECK_EQ(moved(L"a\tb\r1\t2\t3", 2, 2, true), L"a\t\t|b\r1\t3\t2");   // the longest is another than the caret's
+    CHECK_EQ(moved(L"a\tb\tc\td\r1\t2", 0, 5, false), L"|a\tb\tc\td\r1\t2");   // there already
+    // No column meant, as for This column: nothing.
+    CHECK_EQ(moved(goods, 7, 7, true), L"none");
+    CHECK_EQ(moved(goods, 11, 30, true), L"none");
+    CHECK_EQ(moved(goods, 11, 26, false), L"none");
+    CHECK_EQ(moved(L"", 0, 0, true), L"none");
     // Cells parted by commas instead of tabs, or by tabs instead of commas (5.12), what is changed in "[" and "]": in
     // quotes where they need them there, and without them where they don't. Pasted, Excel reads the tabs' form so.
     auto swapped = [](std::wstring text, size_t from, size_t to) {
@@ -1922,7 +1947,8 @@ int main(int argc, char** argv) {
                 if (StrCmpLogicalW(v[i - 1].name.c_str(), v[i].name.c_str()) > 0) sorted = v[i - 1].name + L" | " + v[i].name;
         }
         CHECK_EQ(sorted, L"");
-        // Columns deleted from a table or copied (5.12), against the same table made without them or of them: cells as
+        // Columns deleted from a table, copied or moved (5.12), against the same table made without them, of them, or
+        // with them in the other place: cells as
         // Excel writes them between tabs and as CSV has them, here and there a line of one, the caret anywhere in one
         // of them or some selected in one line; alone in the note, ended with a line end, or among other tables.
         std::wstring uncut;
@@ -1935,15 +1961,17 @@ int main(int argc, char** argv) {
             const unsigned rows = 1 + rng() % 4, columns = 2 + rng() % 4, row = rng() % rows, low = rng() % columns,
                            high = rng() % 2 ? low : low + rng() % (columns - low);
             std::wstring table, kept[3];   // all its columns but those meant, those alone, and those copied
+            std::wstring front, end;       // those before the others, and behind them
             size_t from = 0, to = 0;
             for (unsigned r = 0; r < rows; ++r) {
-                for (std::wstring* s : {&table, &kept[0], &kept[1], &kept[2]}) *s += r ? L"\r" : L"";
+                for (std::wstring* s : {&table, &kept[0], &kept[1], &kept[2], &front, &end}) *s += r ? L"\r" : L"";
                 if (r != row && rng() % 6 == 0) {   // it stays, and only the first column has its cell
-                    for (std::wstring* s : {&table, &kept[0], &kept[1]}) *s += L"Title";
+                    for (std::wstring* s : {&table, &kept[0], &kept[1], &front, &end}) *s += L"Title";
                     if (!low) kept[2] += L"Title";
                     continue;
                 }
                 bool some[2] = {};   // a cell in this line so far
+                const size_t others = kept[0].size(), those = kept[1].size();
                 for (unsigned c = 0; c < columns; ++c) {
                     std::wstring cell = cells[rng() % cells.size()];
                     if (!c && cell == L"\"") cell = L"a b";   // first in its line it could end the cell before it
@@ -1956,6 +1984,8 @@ int main(int argc, char** argv) {
                     kept[meant] += cell;
                     if (meant) kept[2] += cell;
                 }
+                (front += kept[1].substr(those) + mark) += kept[0].substr(others);
+                (end += kept[0].substr(others) + mark) += kept[1].substr(those);
             }
             const std::wstring picked = table.substr(from, to - from);
             if (low == high && rng() % 2) from = to = from + rng() % (picked.size() + 1);
@@ -1972,6 +2002,13 @@ int main(int argc, char** argv) {
                 else note.replace(s.from, s.to - s.from, s.text);
                 if (all ? s.from != s.to : note != above + kept[int(what) - int(column)] + below)
                     uncut = table + L" | " + picked + L" | " + s.text;
+            }
+            for (bool toEnd : {false, true}) {
+                std::wstring note = above + table + below;
+                NoteEdit s = moveColumns(note, above.size() + from, above.size() + to, toEnd);
+                note.replace(s.from, s.to - s.from, s.text);
+                if (all ? s.from != s.to : note != above + (toEnd ? end : front) + below)
+                    uncut = table + L" | " + picked + L" moved | " + s.text;
             }
         }
         CHECK_EQ(uncut, L"");

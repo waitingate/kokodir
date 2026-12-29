@@ -224,9 +224,9 @@ void App::fitNotesBar() {
 }
 
 // Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort;
-// Uppercase or Lowercase: the selection; the six of Delete from each line, the four of Sort by this column, Commas to
-// tabs or Tabs to commas, and Delete duplicate lines, which says how many. One step that Ctrl+Z takes back, and the
-// text is left selected, or the caret where cutLines or sortColumn has it.
+// Uppercase or Lowercase: the selection; the six of Delete from each line, the four of Sort by this column, the two of
+// Move this column, Commas to tabs or Tabs to commas, and Delete duplicate lines, which says how many. One step that
+// Ctrl+Z takes back, and the text is left selected, or the caret where the edit has it.
 void App::editNotes(WORD item) {
     DWORD from = 0, to = 0;
     std::wstring text = notesPicked(notes_, from, to);
@@ -237,7 +237,8 @@ void App::editNotes(WORD item) {
     const LRESULT line = lineOf(from);
     const LONG across = notesAcross(notes_);
     const int order = item - kSortColumn;
-    NoteEdit s = item == kSwapMarks       ? swapMarks(text, from, to)
+    NoteEdit s = item < kSwapMarks        ? moveColumns(text, from, to, item > kMoveColumn)
+                 : item == kSwapMarks     ? swapMarks(text, from, to)
                  : item == kDropRepeats   ? dropRepeats(text, from, to)
                  : item < kCutLines       ? sortColumn(text, from, to, order % 2, order < 2)
                  : item < kSortNotes      ? cutLines(text, from, to, LineCut(item - kCutLines))
@@ -260,8 +261,8 @@ void App::editNotes(WORD item) {
         text.replace(s.from, s.to - s.from, s.text);
         SendMessageW(notes_, EM_LINESCROLL, 0, lineOf(s.at) - line);
         scrollAcross(notes_, across);
-        // Where columns went the caret is shown all the same: what is left can end left of the view now, or above it.
-        if (item >= kCutLines + int(LineCut::column)) SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
+        // Where columns went or moved the caret is shown all the same: it can be left of the view now, or above it.
+        if (item < kSwapMarks || item >= kCutLines + int(LineCut::column)) SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
         SendMessageW(notes_, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(notes_, nullptr, TRUE);
     }

@@ -635,6 +635,37 @@ NoteEdit sortColumn(std::wstring_view text, size_t from, size_t to, bool descend
     return s;
 }
 
+NoteEdit moveColumns(std::wstring_view text, size_t from, size_t to, bool toEnd) {
+    const NoteTable t = tableAt(text, from, to);
+    if (!t.columns) return {t.caret, t.caret, {}};
+    size_t width = 0, end;   // the most cells a line of it has
+    for (size_t at = t.from, cells = 1; at <= t.to; at = end + 1) {
+        end = cellEnd(text, at, t.mark);
+        width = std::max(width, cells);
+        cells = end < t.to && text[end] == t.mark ? cells + 1 : 1;
+    }
+    NoteEdit s{t.from, t.to, {}};
+    std::wstring moved, others;   // a line's cells, the mark before each
+    for (size_t at = t.from, start = at, cells = 0; at <= t.to; at = end + 1) {
+        end = cellEnd(text, at, t.mark);
+        ((cells < t.first || cells > t.last ? others : moved) += t.mark) += text.substr(at, end - at);
+        ++cells;
+        if (end < t.to && text[end] == t.mark) continue;
+        std::wstring &front = toEnd ? others : moved, &back = toEnd ? moved : others;
+        if (cells > 1 && !back.empty())   // the cells it lacks before those behind are put in empty
+            front.append(toEnd ? width - std::max(cells, t.last + 1)
+                               : t.last + 1 - std::clamp(cells, t.first, t.last + 1), t.mark);
+        if (start <= t.caret) s.at = t.from + s.text.size() + (toEnd ? front.size() : 0);
+        s.text.append(front + back, 1) += L'\r';
+        moved.clear();
+        others.clear();
+        cells = 0;
+        start = end + 1;
+    }
+    s.text.pop_back();
+    return s;
+}
+
 wchar_t tableMark(std::wstring_view text, size_t from, size_t to) { return tableAt(text, from, to).mark; }
 
 NoteEdit swapMarks(std::wstring_view text, size_t from, size_t to) {

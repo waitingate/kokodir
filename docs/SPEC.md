@@ -1496,9 +1496,9 @@ place, if that is on a monitor.
   grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
   while it's empty or read-only; Sort by this column (below); Uppercase and
   Lowercase, grayed out with nothing selected or read-only; Commas to tabs or
-  Tabs to commas, and Copy this column (below); Delete duplicate lines and
-  Delete from each line (below), grayed out as the sorts are; Word wrap, with a
-  check mark while it is on;
+  Tabs to commas, Copy this column and Move this column (below); Delete
+  duplicate lines and Delete from each line (below), grayed out as the sorts
+  are; Word wrap, with a check mark while it is on;
   Change note title; Lock a text… or Copy this locked text (above); and
   Commands and codes, a box that says how to run a line, what each code gives,
   two examples and where one's own tools go, as a user who never saw the guide
@@ -1565,12 +1565,18 @@ place, if that is on a monitor.
   only where it needs them: with a comma, a quote or a line end in CSV; between
   tabs with a line end, or with a quote first, which Excel would take for the
   start of a cell in quotes.
+- Move this column opens a menu of two: To the beginning puts the column
+  clicked, or those of the cells selected in one line, before the table's
+  others, To the end behind them. A line that lacks cells there gets them,
+  empty, so that the columns stay in step; one of a single cell, such as a
+  title, stays. It is grayed out where This column is. The caret goes with its
+  cell, and is in view.
 - Delete duplicate lines takes the lines a sort would take and leaves the first
   of those that look the same: blanks at a line's end don't count, letter case
   does. Blank lines stay. A table's line counts whole, with the line ends in
   its cells. The status bar says how many lines went.
-- Each of these three is one step that Ctrl+Z undoes. What the last two leave
-  is selected, to be copied at once.
+- Each of these four is one step that Ctrl+Z undoes. What Commas to tabs, Tabs
+  to commas and Delete duplicate lines leave is selected, to be copied at once.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -1916,7 +1922,9 @@ At least these, with concrete examples:
   ends, a title above, a line without the cell, equal ones, other tables above
   and below, and where the caret goes. The same table as CSV and with tabs,
   each made of the other, by the caret or with the lines selected: quotes
-  added, kept and taken away. Lines that look the same deleted but for the
+  added, kept and taken away. Its columns moved to the beginning and to the
+  end, one or several, with lines too short, in front or at the end already.
+  Lines that look the same deleted but for the
   first: blanks at the end, letter case, blank lines, selected lines only, and
   a table's line with line ends in its cells, also in a note with both kinds.
 - The lock (5.12), in its plain C files as another program would use them:
@@ -1978,8 +1986,9 @@ At least these, with concrete examples:
   the plain path; `--tab=` folders and code values coming back whole through
   CommandLineToArgvW; two spellings being one name in lower case exactly when
   Windows' comparison says so (not past U+FFFF: U+10400 and U+10428 are two).
-  And columns deleted from tables of Excel's and CSV's cells, or copied (5.12),
-  compared with the same tables made without them, or of them alone.
+  And columns deleted from tables of Excel's and CSV's cells, copied or moved
+  (5.12), compared with the same tables made without them, of them alone, or
+  with them in the other place.
 
 ### 7.2 Self-test (`kokodir-test --selftest`)
 `kokodir-test.exe` is the same compiled app as `kokodir.exe` plus the self-test,
@@ -2382,11 +2391,14 @@ expected result:
     selected takes each line's, and Last character only those of the two lines
     selected; This column takes the caret's out of the table around it, and
     Other columns leaves those of two cells selected; one Undo takes each back,
-    and both are gray where no column is meant, as is Sort by this column. Its
-    four sort a table with a title above by the caret's column, the first line
-    staying on top or sorted too, and one Undo takes each back. Commas to tabs
+    and both are gray where no column is meant, as are Sort by this column and
+    Move this column. The four of the first sort a table with a title above by
+    the caret's column, the first line staying on top or sorted too, and one
+    Undo takes each back. Commas to tabs
     changes the CSV table around the caret, leaves it selected and is then
     called Tabs to commas, which changes it back; gray where there is no table.
+    Move this column puts the caret's, or those of two cells selected, first or
+    last, in a line too short as well, but not a title; the caret goes with it.
     Delete duplicate lines leaves the first of each and the blank ones, says
     how many went, and with lines selected looks only at those. Copy this
     column puts the
@@ -2401,7 +2413,8 @@ expected result:
     and when the table is sorted by it, with Word wrap off, scrolled
     sideways, and on; so does a wrapped line clicked in its last row, and
     nothing flashes; a long line selected with Word wrap off shows its start,
-    and what Other columns leaves is in view. With Word wrap off, a long line
+    and what Other columns leaves is in view, as is a cell moved from the end
+    to the beginning. With Word wrap off, a long line
     is one line, the bar
     along the bottom is there, the text, the selection and Undo are as before,
     and typing at the line's end scrolls to it; Shift and the wheel and a
@@ -3159,8 +3172,9 @@ Write down what goes wrong, with the step:
     copied, goes into Excel's cells again; Copy this column, pasted there,
     fills one column, the rows in step. Sort by this column, A to Z, sorts
     that table by the price clicked, its header on top. Commas to tabs on a few
-    lines of a CSV file, copied and pasted in Excel, fills its columns. Delete
-    duplicate lines on a list with a line twice leaves one. Uppercase
+    lines of a CSV file, copied and pasted in Excel, fills its columns. Move
+    this column, To the end, puts the column clicked last. Delete duplicate
+    lines on a list with a line twice leaves one. Uppercase
     and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
     Word wrap has its check mark; clicked, long lines run on, and the scroll bar

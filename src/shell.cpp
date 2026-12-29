@@ -1590,6 +1590,11 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, readOnly || !mark ? MF_GRAYED : MF_STRING, kSwapMarks,   // T for both
                 mark == L'\t' ? L"&Tabs to commas" : L"Commas to &tabs");
     AppendMenuW(menu, table, kCopyColumn, L"Copy this column");   // read-only too
+    HMENU moves = CreatePopupMenu();
+    AppendMenuW(moves, MF_STRING, kMoveColumn, L"To the &beginning");
+    AppendMenuW(moves, MF_STRING, kMoveColumn + 1, L"To the &end");
+    AppendMenuW(menu, MF_POPUP | (readOnly ? MF_GRAYED : table), reinterpret_cast<UINT_PTR>(moves),
+                L"Move this column");
     AppendMenuW(menu, sort, kDropRepeats, L"Delete dupl&icate lines");   // I, as below
     HMENU cuts = CreatePopupMenu();
     AppendMenuW(cuts, MF_STRING, kCutLines, L"First word");

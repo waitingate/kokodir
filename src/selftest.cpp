@@ -1598,15 +1598,15 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return notesFile() == "x" && message() == L"Notes saved" && !exists(path(L"Bookmarks\\Tabs")); });
     // The notes' own menu, as their box asks for it on a right-click: what can't be done is gray. Cut, Copy, Delete,
-    // Run this line, Sort, Change note title, Uppercase, Word wrap, Delete duplicate lines, Sort by this column and
-    // Delete from each line, + or - each.
+    // Run this line, Sort, Change note title, Uppercase, Word wrap, Delete duplicate lines, Sort by this column, Move
+    // this column and Delete from each line, + or - each.
     auto notesMenuOf = [this](bool selected) {
         HMENU m = notesMenu(notes_, selected);
         std::wstring states;
         for (UINT id : {UINT(WM_CUT), UINT(WM_COPY), UINT(WM_CLEAR), UINT(kRunNoteLine), UINT(kSortNotes),
                         UINT(kNoteTitle), UINT(kUpperNotes), UINT(kWrapNotes), UINT(kDropRepeats)})
             states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
-        for (int i = 0; i < GetMenuItemCount(m); ++i)   // the last two have no id, but a menu of their own
+        for (int i = 0; i < GetMenuItemCount(m); ++i)   // the last three have no id, but a menu of their own
             if (GetSubMenu(m, i)) states += GetMenuState(m, UINT(i), MF_BYPOSITION) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
@@ -1614,7 +1614,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     static std::wstring notesMenus;
     add(L"the notes' menu grays Cut, Copy, Delete and Uppercase with nothing selected, and in notes that can only be "
         L"read Cut, Delete, Sort, Change note title, Uppercase, Delete duplicate lines and Delete from each line, but "
-        L"not Run this line or Word wrap; Sort by this column where there is no table (5.12)",
+        L"not Run this line or Word wrap; Sort by and Move this column where there is no table (5.12)",
         [=, this] {
             notesMenus = notesMenuOf(false) + L" " + notesMenuOf(true);
             SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
@@ -1623,11 +1623,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = notesMenus;
-            return notesMenus == L"---+++-++-+ +++++++++-+ -+-+---+---";
+            return notesMenus == L"---+++-++--+ +++++++++--+ -+-+---+----";
         });
     emptyNotes(L"(and empty them)");
     add(L"...and in empty notes Run this line, Sort, Delete duplicate lines and Delete from each line as well (5.12)",
-        nullptr, [=, this] { return notesMenuOf(false) == L"-----+-+---"; });
+        nullptr, [=, this] { return notesMenuOf(false) == L"-----+-+----"; });
     add(L"text dropped on the address bar is put there, its first line only, with the focus, ready for Enter (5.3)",
         [=, this] {
             Com<IDataObject> data = textDrag(L"D:\\logs\r\nmore");
@@ -1831,8 +1831,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             cutNotesBy(LineCut::firstChar);
         },
         [=, this] { return windowText(notes_) == L"Buy:\r\n milk\r\n tea\r\nor cake" && selection() == L"5-15"; });
-    // This column, Other columns, Copy this column, Commas to tabs or Tabs to commas and Sort by this column with this
-    // selected, or the caret there: gray (-) or not (+).
+    // This column, Other columns, Copy this column, Commas to tabs or Tabs to commas, Sort by this column and Move this
+    // column with this selected, or the caret there: gray (-) or not (+).
     auto columnItems = [this](int from, int to) {
         SendMessageW(notes_, EM_SETSEL, WPARAM(from), to);
         HMENU m = notesMenu(notes_, from != to);
@@ -1840,15 +1840,14 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         for (UINT id : {kCutLines + UINT(LineCut::column), kCutLines + UINT(LineCut::otherColumns), UINT(kCopyColumn),
                         UINT(kSwapMarks)})
             states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
-        int sorts = 0;   // it has no id, but a menu of its own, the first
-        while (!GetSubMenu(m, sorts)) ++sorts;
-        states += GetMenuState(m, UINT(sorts), MF_BYPOSITION) & MF_GRAYED ? L'-' : L'+';
+        for (UINT i = 0; states.size() < 6; ++i)   // the last two have no id, but a menu of their own, the first ones
+            if (GetSubMenu(m, int(i))) states += GetMenuState(m, i, MF_BYPOSITION) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
     };
     add(L"This column there takes the caret's from its table, up to an empty line; Other columns leaves those of the "
-        L"cells selected; one Undo takes each back; both, Copy this column and Sort by this column are gray in a line "
-        L"of one cell and over two lines, and Tabs to commas is not (5.12)",
+        L"cells selected; one Undo takes each back; both, Copy, Sort by and Move this column are gray in a line of one "
+        L"cell and over two lines, and Tabs to commas is not (5.12)",
         [=, this] {
             SetWindowTextW(notes_, L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb");
             *sortSeen = columnItems(2, 2) + columnItems(8, 30) + columnItems(6, 15) + columnItems(12, 12);
@@ -1863,7 +1862,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = *sortSeen + L" / " + windowText(notes_);
-            return *sortSeen == L"---+----+-++++++++++ Stock\r\nname\tprice\r\ntea\t9.50\r\n\r\na\tb 10-10 / "
+            return *sortSeen == L"---+-----+--++++++++++++ Stock\r\nname\tprice\r\ntea\t9.50\r\n\r\na\tb 10-10 / "
                                 L"Stock\r\nname\tleft\r\ntea\t3\r\n\r\na\tb 6-6" &&
                    windowText(notes_) == L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb";
         });
@@ -1882,7 +1881,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = *sortSeen + L" / " + clipboardText() + L" " + selection();
-            return *sortSeen == L"\r\nleft\r\n3 3 line(s) copied 12-12 / +++--" &&
+            return *sortSeen == L"\r\nleft\r\n3 3 line(s) copied 12-12 / +++---" &&
                    clipboardText() == L"Stock\r\nname\tleft\r\ntea\t3" && selection() == L"6-15" &&
                    itemNames(kCopyColumn, kCopyColumn) == L"Copy this column|" &&
                    windowText(notes_) == L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n" &&
@@ -1948,7 +1947,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *sortSeen;
             return *sortSeen == L"Commas to &tabs|a, b\r\n\r\nname\tleft\r\nChen, Ltd.\t3\r\n6-28 / "
                                 L"a, b\r\n\r\nname,left\r\n\"Chen, Ltd.\",3\r\n / "
-                                L"&Tabs to commas|name,left\r\n\"Chen, Ltd.\",30-24 / Commas to &tabs|-----";
+                                L"&Tabs to commas|name,left\r\n\"Chen, Ltd.\",30-24 / Commas to &tabs|------";
+        });
+    add(L"Move this column puts the caret's before the others or behind them, in a line too short as well, but not a "
+        L"title, and the caret goes with it; so do those of the cells selected; one Undo takes each back (5.12)",
+        [=, this] {
+            const std::wstring table = L"Stock\r\nname\tleft\tprice\r\ntea\t3\r\n";
+            SetWindowTextW(notes_, table.c_str());
+            *sortSeen = itemNames(kMoveColumn, kMoveColumn + 1);
+            for (int i = 0; i < 3; ++i) {
+                SendMessageW(notes_, EM_SETSEL, i < 2 ? 12 : 6, i < 2 ? 12 : 15);   // in "left"; "name" and "left"
+                sortNotesBy(WORD(kMoveColumn + (i > 0)));
+                *sortSeen += windowText(notes_) + selection();
+                SendMessageW(notes_, EM_UNDO, 0, 0);
+                *sortSeen += windowText(notes_) == table ? L" / " : L" not undone / ";
+            }
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen;
+            return *sortSeen == L"To the &beginning|To the &end|"
+                                L"Stock\r\nleft\tname\tprice\r\n3\ttea\r\n6-6 / "
+                                L"Stock\r\nname\tprice\tleft\r\ntea\t\t3\r\n17-17 / "
+                                L"Stock\r\nprice\tname\tleft\r\n\ttea\t3\r\n12-12 / ";
         });
     add(L"Delete duplicate lines leaves the first of those that look the same, and blank ones, says how many went, and "
         L"one Undo brings them back; with lines selected only theirs go (5.12)",
@@ -2120,7 +2140,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     add(L"First word, the caret in the last row of a wrapped line, leaves the line where it was in view, without a "
         L"flash, and a long line selected with Word wrap off shows its start; Other columns, scrolled past what it "
-        L"leaves, shows it, with Word wrap on and off (5.12)",
+        L"leaves, shows it, and Move this column the cell that it moved, with Word wrap on and off (5.12)",
         [=, this] {
             std::wstring text, table(600, L'-');
             for (int i = 0; i < 20; ++i) {
@@ -2153,22 +2173,24 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                     cutNotesBy(LineCut::firstWord);
                     *wrapSeen += across().first ? L"scrolled to its end, is not; " : L"at its start; ";
                 }
-                SetWindowTextW(notes_, table.c_str());
-                const size_t start = table.find(L"\r9\t") + 1, last = table.find(L"column 8", start) + 3;
-                SendMessageW(notes_, EM_SETSEL, last, LPARAM(last));
-                SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
-                SendMessageW(notes_, EM_LINESCROLL, 0, SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, LPARAM(last)) -
-                                                           SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
-                const bool past = wrap ? placeOf(start).y < 0 : across().first > 0;
-                cutNotesBy(LineCut::otherColumns);
-                DWORD caret = 0;
-                SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
-                RECT box{};
-                GetClientRect(notes_, &box);
-                const POINTL left = placeOf(caret);
-                *wrapSeen += std::to_wstring(left.x) + L", " + std::to_wstring(left.y) +
-                             (past && PtInRect(&box, {left.x, left.y}) && notesWrap(notes_) == wrap ? L" is in view; "
-                                                                                                    : L" is not; ");
+                for (int item : {kCutLines + int(LineCut::otherColumns), int(kMoveColumn)}) {
+                    SetWindowTextW(notes_, table.c_str());
+                    const size_t start = table.find(L"\r9\t") + 1, last = table.find(L"column 8", start) + 3;
+                    SendMessageW(notes_, EM_SETSEL, last, LPARAM(last));
+                    SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
+                    SendMessageW(notes_, EM_LINESCROLL, 0, SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, LPARAM(last)) -
+                                                               SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+                    const bool past = wrap ? placeOf(start).y < 0 : across().first > 0;
+                    sortNotesBy(WORD(item));
+                    DWORD caret = 0;
+                    SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
+                    RECT box{};
+                    GetClientRect(notes_, &box);
+                    const POINTL left = placeOf(caret);
+                    const bool shown = past && caret && PtInRect(&box, {left.x, left.y}) && notesWrap(notes_) == wrap;
+                    *wrapSeen += std::to_wstring(left.x) + L", " + std::to_wstring(left.y) +
+                                 (shown ? L" is in view; " : L" is not; ");
+                }
                 sortNotesBy(kWrapNotes);
             }
         },
