@@ -12452,7 +12452,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return message() == L"Unlocked two2.txt.klock" && hands->saw == L"[open" + filesBox &&
                    sameOnDisk(inWords(L"two2.txt"), "from the Internet", wordsDate) &&
                    fileText(inWords(L"two2.txt:Zone.Identifier")) == zoneMark && lockPass_ == master &&
-                   partsLeft() == onePart;
+                   partsLeft() == onePart && listed(L"two2.txt");   // the next step counts the rows
         }, 20000);
     add(L"with no master password held :check asks at once, once, and what is typed is not held (5.14)",
         [=, this] {
