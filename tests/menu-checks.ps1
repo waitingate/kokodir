@@ -131,7 +131,8 @@ function Start-Copy([string]$arguments, [string]$title) {   # $p and $win: the c
 function Boxes { [Ui]::Windows($p.Id, '#32770') }
 function Open-Menu($control) { Post $win 0x7B ([Ui]::GetDlgItem($win, $control).ToInt64()) -1 }   # WM_CONTEXTMENU, by its key
 # Waits for a menu, reads its lines, and chooses one as the arrow keys and Enter do, or none (Esc). Gives the lines.
-function Choose([string]$line) {
+# $under: the line to choose then in the menu that $line opens.
+function Choose([string]$line, [string]$under) {
   $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Select-Object -First 1 }
   if (-not $menu) { return @() }
   $lines = [Ui]::Lines($menu)
@@ -139,6 +140,14 @@ function Choose([string]$line) {
   if ($at -ge 0) {
     [void][Ui]::SendMessage($menu, 0x1E5, [IntPtr]$at, [IntPtr]::Zero)   # MN_SELECTITEM
     Post $menu 0x100 0x0D   # WM_KEYDOWN, VK_RETURN
+    if ($under) {
+      $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Where-Object { [Ui]::Lines($_) -contains $under } |
+        Select-Object -First 1 }
+      if ($menu) {
+        [void][Ui]::SendMessage($menu, 0x1E5, [IntPtr][Array]::IndexOf([Ui]::Lines($menu), $under), [IntPtr]::Zero)
+        Post $menu 0x100 0x0D
+      }
+    }
   } else { Post $menu 0x100 0x1B }   # VK_ESCAPE
   [void](WaitFor { -not [Ui]::Windows($p.Id, '#32768') } 5000)
   "menu: $($lines -join '|')" | Write-Host   # shown when a check failed
@@ -233,6 +242,16 @@ $during = [Ui]::ItemText($win, $notes)
 [void](Choose '')
 $after = WaitFor { Post $win 0x113 5; $t = [Ui]::ItemText($win, $notes); if ($t -eq 'two') { $t } } 5000
 Check ($menu -and $during -eq 'one' -and $after -eq 'two') "the notes another window saved are not read while the notes' menu is up, but once it has closed ('$during', then '$after')"
+
+# A line of that menu that has one of its own: Delete from each line, This column (5.12). By the right button, pressed
+# and let go near the end of an empty cell: the box itself would go on to the next one then.
+[void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, "a`t`tb`r`nc`t`td")   # WM_SETTEXT
+$at = [Ui]::SendMessage($box, 0xD6, [IntPtr]3, [IntPtr]::Zero).ToInt64() + 0x2FFFD   # EM_POSFROMCHAR, b: 3 left, 3 down
+Post $box 0x204 2 $at   # WM_RBUTTONDOWN, MK_RBUTTON
+Post $box 0x205 0 $at
+[void](Choose 'Delete from each line' 'This column')
+$left = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "a`tb`r`nc`td") { $t } } 5000
+Check ([bool]$left) "Delete from each line, This column on the notes' menu takes the column clicked, an empty one, too"
 
 # The notes' question (5.12): a held Enter does not answer it, Cancel runs nothing, Run runs the line, and Don't ask
 # again is in kokodir.ini at once. The line starts a second Kokodir, from kokodir-tools: a console program's window would

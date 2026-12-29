@@ -125,16 +125,40 @@ LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
         scrollAcross(h, notesAcross(h) + (msg == WM_MOUSEHWHEEL ? step : -step));
         return 0;
     }
+    // As the right button is let go with nothing selected, the box would put the caret at the nearest place once more:
+    // in a table's next cell, or below a line that the press has scrolled into view. So the menu is shown here then, if
+    // the button was pressed here too, which gave the notes the focus.
+    if (notes && msg == WM_RBUTTONUP && GetFocus() == h && SendMessageW(h, EM_SELECTIONTYPE, 0, 0) == SEL_EMPTY) {
+        POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        ClientToScreen(h, &pt);
+        TrackPopupMenuEx(Menu(notesMenu(h, false)).get(), TPM_RIGHTBUTTON, pt.x, pt.y, GetParent(h), nullptr);
+        return 0;
+    }
     LRESULT r = DefSubclassProc(h, msg, wp, lp);
     // In the notes a right click outside the selection puts the caret there first, as Notepad does: the menu's Run
     // this line and Copy this locked text go by the caret, and would take another line, or another password, than the
-    // one clicked (5.12). After the box's own part: given the focus by the click, the notes may have been read again.
+    // one clicked (5.12). It gives them the focus after that: before, the box would scroll to where the caret was. They
+    // may be read again then (followNotes): if they changed, the caret goes to the line now under the pointer.
     if (notes && msg == WM_RBUTTONDOWN) {
-        POINTL pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-        LONG at = LONG(SendMessageW(h, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pt)));
-        CHARRANGE sel{};
-        SendMessageW(h, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
-        if (at < sel.cpMin || at > sel.cpMax) SendMessageW(h, EM_SETSEL, WPARAM(at), at);
+        std::wstring text;
+        do {
+            text = windowText(h);
+            POINTL pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            LONG at = LONG(SendMessageW(h, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pt)));
+            // That is the nearest place: on a tab's right half the one behind it, in a table the next cell's.
+            wchar_t before[2] = {};
+            TEXTRANGEW one{{at - 1, at}, before};
+            if (at && SendMessageW(h, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&one)) && *before == L'\t') {
+                POINTL left{}, right{};
+                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&left), at - 1);
+                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&right), at);
+                if (left.x <= pt.x && pt.x < right.x) --at;   // on it, not past a row that wraps there
+            }
+            CHARRANGE sel{};
+            SendMessageW(h, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
+            if (at < sel.cpMin || at > sel.cpMax) SendMessageW(h, EM_SETSEL, WPARAM(at), at);
+            SetFocus(h);
+        } while (windowText(h) != text);
     }
     if ((msg == WM_PAINT || msg == WM_PRINTCLIENT) && GetWindowTextLengthW(h) == 0) {
         HDC dc = msg == WM_PAINT ? GetDC(h) : reinterpret_cast<HDC>(wp);
@@ -728,7 +752,7 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(notes_, UINT(id), 0, id == EM_SETSEL ? -1 : 0);
             return 0;
         }
-        if (!lp && id >= kSortNotes && id <= kLowerNotes) {
+        if (!lp && id >= kCutLines && id <= kLowerNotes) {
             editNotes(WORD(id));
             return 0;
         }
@@ -781,6 +805,9 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CONTEXTMENU:
         onContextMenu(reinterpret_cast<HWND>(wp), {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
         return 0;
+    case WM_ENTERMENULOOP:
+        enterInNotes_ = false;   // an Enter that chooses from a menu over the notes, still held, types nothing in them
+        break;
     case WM_INITMENUPOPUP:
     case WM_DRAWITEM:
     case WM_MEASUREITEM:

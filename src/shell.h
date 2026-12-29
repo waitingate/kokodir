@@ -245,9 +245,10 @@ bool putItems(HWND owner, const std::vector<PCIDLIST_ABSOLUTE>& ids, const std::
 // leave their paths, a line each, where the box itself would refuse them; every drag is a copy, in and out; and a
 // right click shows an edit box's menu, whose items reach the box's parent as WM_COMMAND, numbered as the messages
 // that do them (WM_CUT and so on, EM_SETSEL for Select All), and Run this line, Sort A to Z and Z to A, Uppercase,
-// Lowercase, Word wrap and Change note title as these, Commands and codes, the help for running a line, and Lock a text or
-// Copy this locked text.
-constexpr WORD kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,   // editNotes
+// Lowercase, the six of Delete from each line, Word wrap and Change note title as these, Commands and codes, the help
+// for running a line, and Lock a text or Copy this locked text.
+constexpr WORD kCutLines = 194,   // and the five after it, in LineCut's order: editNotes, as the next four
+               kSortNotes = 200, kSortNotesDown = 201, kUpperNotes = 202, kLowerNotes = 203,
                kNotesHelp = 204, kRunNoteLine = 205, kNoteTitle = 206, kLockText = 207, kCopyLocked = 208,
                kWrapNotes = 209;
 void serveNotes(HWND notes);

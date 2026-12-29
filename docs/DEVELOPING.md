@@ -265,7 +265,8 @@ The notes (5.12):
   items come back as `WM_COMMAND` numbered as the messages that do them, plus
   `kSortNotes`, `kUpperNotes`, `kRunNoteLine` and the others by them in
   `shell.h`. A drop with
-  the right button gets no menu.
+  the right button gets no menu. With nothing selected `hintProc` shows it for
+  a right click, as the box would move the caret once more.
 - The notes lie under the tree or across the bottom of the window
   (`notesBottom_`, Ctrl+Shift+M). It is one `layout` for both: only the notes'
   width and the list's height differ, and `notesVisible` says when they show.

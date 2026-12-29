@@ -223,16 +223,43 @@ void App::fitNotesBar() {
     SetWindowPos(titleBox_, nullptr, left, tab.top, width, tab.bottom - tab.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort; and
-// Uppercase or Lowercase: the selection. One step that Ctrl+Z takes back, and the text is left selected.
+// Sort A to Z or Z to A on the notes' menu (5.12): the lines the selection touches, or all, as file names sort;
+// Uppercase or Lowercase: the selection; and the six of Delete from each line. One step that Ctrl+Z takes back, and the
+// text is left selected, or the caret where cutLines has it.
 void App::editNotes(WORD item) {
     DWORD from = 0, to = 0;
     std::wstring text = notesPicked(notes_, from, to);
-    NoteEdit s = item <= kSortNotesDown ? sortLines(text, from, to, item == kSortNotesDown)
-                                        : changeCase(text, from, to, item == kUpperNotes);
+    auto lineOf = [&](size_t at) {   // the row its line starts in, counted from the first one in view
+        return SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, LPARAM(at ? text.rfind(L'\r', at - 1) + 1 : 0)) -
+               SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0);
+    };
+    const LRESULT line = lineOf(from);
+    const LONG across = notesAcross(notes_);
+    NoteEdit s = item < kSortNotes        ? cutLines(text, from, to, LineCut(item - kCutLines))
+                 : item <= kSortNotesDown ? sortLines(text, from, to, item == kSortNotesDown)
+                                          : changeCase(text, from, to, item == kUpperNotes);
+    const bool changes = text.compare(s.from, s.to - s.from, s.text) != 0;
+    if (const wchar_t* why = changes ? holdNotes() : nullptr) {   // not made, then undone: the caret and the view stay
+        followNotes(false, true);
+        return warn(why);
+    }
+    const bool lines = s.at == std::wstring::npos;   // lines were selected, and stay so
+    if (!lines) SendMessageW(notes_, WM_SETREDRAW, FALSE, 0);   // or all that is put in shows selected for a moment
     SendMessageW(notes_, EM_SETSEL, s.from, s.to);
-    if (text.compare(s.from, s.to - s.from, s.text)) SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(s.text.c_str()));
-    SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());
+    if (changes) SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(s.text.c_str()));
+    if (lines) {
+        SendMessageW(notes_, EM_SETSEL, s.from, s.from + s.text.size());
+        if (!across) scrollAcross(notes_, 0);   // the box shows the selection's end, in a long line far to the right
+    } else {   // its line stays where it was in view: the box shows the end of what was put in
+        SendMessageW(notes_, EM_SETSEL, s.at, s.at);
+        text.replace(s.from, s.to - s.from, s.text);
+        SendMessageW(notes_, EM_LINESCROLL, 0, lineOf(s.at) - line);
+        scrollAcross(notes_, across);
+        // Where columns went the caret is shown all the same: what is left can end left of the view now, or above it.
+        if (item >= kCutLines + int(LineCut::column)) SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
+        SendMessageW(notes_, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(notes_, nullptr, TRUE);
+    }
 }
 
 // Word wrap on the notes' menu (5.12): off, a line is as long as its text, and the box has a scroll bar along the bottom

@@ -1598,19 +1598,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] { return notesFile() == "x" && message() == L"Notes saved" && !exists(path(L"Bookmarks\\Tabs")); });
     // The notes' own menu, as their box asks for it on a right-click: what can't be done is gray. Cut, Copy, Delete,
-    // Run this line, Sort, Change note title, Uppercase and Word wrap, + or - each.
+    // Run this line, Sort, Change note title, Uppercase, Word wrap and Delete from each line, + or - each.
     auto notesMenuOf = [this](bool selected) {
         HMENU m = notesMenu(notes_, selected);
         std::wstring states;
         for (UINT id : {UINT(WM_CUT), UINT(WM_COPY), UINT(WM_CLEAR), UINT(kRunNoteLine), UINT(kSortNotes),
                         UINT(kNoteTitle), UINT(kUpperNotes), UINT(kWrapNotes)})
             states += GetMenuState(m, id, MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
+        for (int i = 0; i < GetMenuItemCount(m); ++i)   // the last has no id, but a menu of its own
+            if (GetSubMenu(m, i)) states += GetMenuState(m, UINT(i), MF_BYPOSITION) & MF_GRAYED ? L'-' : L'+';
         DestroyMenu(m);
         return states;
     };
     static std::wstring notesMenus;
     add(L"the notes' menu grays Cut, Copy, Delete and Uppercase with nothing selected, and in notes that can only be "
-        L"read Cut, Delete, Sort, Change note title and Uppercase, but not Run this line or Word wrap (5.12)",
+        L"read Cut, Delete, Sort, Change note title, Uppercase and Delete from each line, but not Run this line or "
+        L"Word wrap (5.12)",
         [=, this] {
             notesMenus = notesMenuOf(false) + L" " + notesMenuOf(true);
             SendMessageW(notes_, EM_SETREADONLY, TRUE, 0);
@@ -1619,11 +1622,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         },
         [=, this] {
             selfTest_->note = notesMenus;
-            return notesMenus == L"---+++-+ ++++++++ -+-+---+";
+            return notesMenus == L"---+++-++ +++++++++ -+-+---+-";
         });
     emptyNotes(L"(and empty them)");
-    add(L"...and in empty notes Run this line and Sort as well (5.12)", nullptr,
-        [=, this] { return notesMenuOf(false) == L"-----+-+"; });
+    add(L"...and in empty notes Run this line, Sort and Delete from each line as well (5.12)", nullptr,
+        [=, this] { return notesMenuOf(false) == L"-----+-+-"; });
     add(L"text dropped on the address bar is put there, its first line only, with the focus, ready for Enter (5.3)",
         [=, this] {
             Com<IDataObject> data = textDrag(L"D:\\logs\r\nmore");
@@ -1785,6 +1788,96 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return *sortSeen == L"oNE\r\nTWO %{lock:Ab} THree 1-21 / one\r\ntwo %{lock:Ab} three / same" &&
                    windowText(notes_) == L"one two" && SendMessageW(notes_, EM_GETMODIFY, 0, 0);
         });
+    auto cutNotesBy = [=](LineCut what) { sortNotesBy(WORD(kCutLines + int(what))); };
+    auto cutNames = [this] {   // as the menu names them, in LineCut's order
+        HMENU m = notesMenu(notes_, false);
+        std::wstring names;
+        for (UINT id = kCutLines; id < kSortNotes; ++id) {
+            wchar_t name[32] = {};
+            GetMenuStringW(m, id, name, 32, MF_BYCOMMAND);
+            (names += name) += L'|';
+        }
+        DestroyMenu(m);
+        return names;
+    };
+    add(L"Delete from each line on the notes' menu has its six; First word, nothing selected, takes each line's, and "
+        L"the caret stays in its line; Last character with lines selected takes only theirs, and they stay selected; "
+        L"one Undo takes each back (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"1. milk,\r\n2. bread,\r\n3. tea,");
+            SendMessageW(notes_, EM_SETSEL, 12, 12);   // in the second line
+            cutNotesBy(LineCut::firstWord);
+            *sortSeen = windowText(notes_) + L" " + selection();
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+            *sortSeen += L" / " + windowText(notes_);
+            SendMessageW(notes_, EM_SETSEL, 12, 20);
+            cutNotesBy(LineCut::lastChar);
+            *sortSeen += L" / " + windowText(notes_) + L" " + selection();
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+        },
+        [=, this] {
+            const std::wstring list = L"1. milk,\r\n2. bread,\r\n3. tea,";
+            selfTest_->note = *sortSeen + L" / " + windowText(notes_);
+            return *sortSeen == L"milk,\r\nbread,\r\ntea, 6-6 / " + list + L" / 1. milk,\r\n2. bread\r\n3. tea 9-24" &&
+                   windowText(notes_) == list &&
+                   cutNames() == L"First word|Last word|First character|Last character|This column|Other columns|";
+        });
+    // The box takes a text that starts with U+FE0F for the end of the one it replaces, and loses what is before it.
+    add(L"First character takes an emoji with the unseen U+FE0F behind it, and changes only the lines selected (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"Buy:\r\n\u2714\uFE0F milk\r\n\u2714\uFE0F tea\r\nor cake");
+            SendMessageW(notes_, EM_SETSEL, 5, 18);
+            cutNotesBy(LineCut::firstChar);
+        },
+        [=, this] { return windowText(notes_) == L"Buy:\r\n milk\r\n tea\r\nor cake" && selection() == L"5-15"; });
+    // This column and Other columns with this selected, or the caret there: gray (-) or not (+).
+    auto columnItems = [this](int from, int to) {
+        SendMessageW(notes_, EM_SETSEL, WPARAM(from), to);
+        HMENU m = notesMenu(notes_, from != to);
+        std::wstring states;
+        for (LineCut what : {LineCut::column, LineCut::otherColumns})
+            states += GetMenuState(m, UINT(kCutLines + int(what)), MF_BYCOMMAND) & MF_GRAYED ? L'-' : L'+';
+        DestroyMenu(m);
+        return states;
+    };
+    add(L"This column there takes the caret's from its table, up to an empty line; Other columns leaves those of the "
+        L"cells selected; one Undo takes each back; both are gray in a line of one cell and over two lines (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb");
+            *sortSeen = columnItems(2, 2) + columnItems(8, 30) + columnItems(6, 15) + columnItems(12, 12);
+            SendMessageW(notes_, EM_SETSEL, 12, 12);   // in "left"
+            cutNotesBy(LineCut::column);
+            *sortSeen += L" " + windowText(notes_) + L" " + selection();
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+            SendMessageW(notes_, EM_SETSEL, 6, 15);   // "name" and "left"
+            cutNotesBy(LineCut::otherColumns);
+            *sortSeen += L" / " + windowText(notes_) + L" " + selection();
+            SendMessageW(notes_, EM_UNDO, 0, 0);
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen + L" / " + windowText(notes_);
+            return *sortSeen == L"----++++ Stock\r\nname\tprice\r\ntea\t9.50\r\n\r\na\tb 10-10 / "
+                                L"Stock\r\nname\tleft\r\ntea\t3\r\n\r\na\tb 6-6" &&
+                   windowText(notes_) == L"Stock\r\nname\tleft\tprice\r\ntea\t3\t9.50\r\n\r\na\tb";
+        });
+    auto placeOf = [this](size_t i) {   // of a character of the notes, in their box
+        POINTL place{};
+        SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&place), LPARAM(i));
+        return place;
+    };
+    // The right button is not let go: the menu would come up (tests\menu-checks.ps1 lets go).
+    add(L"a right click on an empty cell of a table, near the next one, puts the caret in it, for This column (5.12)",
+        [=, this] {
+            SetWindowTextW(notes_, L"a\tb\tc\r\n1\t\t3");
+            const POINTL three = placeOf(9);
+            SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(three.x - 3, three.y + 3));
+            *sortSeen = selection();
+            cutNotesBy(LineCut::column);
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen + L" / " + windowText(notes_);
+            return *sortSeen == L"8-8" && windowText(notes_) == L"a\tc\r\n1\t3";
+        });
     // Word wrap (5.12): the lines the box has, its bottom scroll bar ("bar"), and the menu's check mark ("on").
     auto wrapSeen = std::make_shared<std::wstring>();
     auto wrapState = [this] {
@@ -1875,6 +1968,100 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *wrapSeen + L", " + wrapState();
             return *wrapSeen == L"1 off, 2 off bar, then 0" && wrapState().ends_with(L" on") && across().first == 0 &&
                    SendMessageW(notes_, EM_GETLINECOUNT, 0, 0) > 2;
+        });
+    add(L"This column in a long, wide table leaves the line clicked where it was in view, with Word wrap off, also "
+        L"scrolled sideways, and on (5.12)",
+        [=, this] {
+            std::wstring table;
+            for (int i = 0; i < 300; ++i) {
+                table += (i ? L"\r" : L"") + std::to_wstring(i);
+                for (int c = 0; c < 9; ++c) table += L"\tcolumn " + std::to_wstring(c);
+            }
+            SetFocus(notes_);
+            wrapSeen->clear();
+            for (bool wrap : {false, true}) {
+                sortNotesBy(kWrapNotes);
+                SetWindowTextW(notes_, table.c_str());
+                size_t place = table.find(L"column 5", table.find(L"\r150\t")) + 3;
+                SendMessageW(notes_, EM_SETSEL, place, LPARAM(place));
+                SendMessageW(notes_, EM_LINESCROLL, 0, 2);
+                POINTL before{}, after{};
+                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&before), LPARAM(place));
+                LONG right = across().first;
+                cutNotesBy(LineCut::column);
+                DWORD caret = 0;
+                SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
+                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&after), LPARAM(caret));
+                bool done = GetWindowTextLengthW(notes_) == int(table.size()) + 299 - 300 * 9;   // it counts CR LF
+                bool stays = done && notesWrap(notes_) == wrap && (wrap || right > 0) && right == across().first &&
+                             before.y == after.y;
+                *wrapSeen += std::to_wstring(right) + L", " + std::to_wstring(before.y) +
+                             (stays ? L" stays; " : L" goes to " + std::to_wstring(across().first) + L", " +
+                                                        std::to_wstring(after.y) + L"; ");
+            }
+        },
+        [=, this] {
+            selfTest_->note = *wrapSeen;
+            return wrapSeen->find(L"goes") == wrapSeen->npos;
+        });
+    add(L"First word, the caret in the last row of a wrapped line, leaves the line where it was in view, without a "
+        L"flash, and a long line selected with Word wrap off shows its start; Other columns, scrolled past what it "
+        L"leaves, shows it, with Word wrap on and off (5.12)",
+        [=, this] {
+            std::wstring text, table(600, L'-');
+            for (int i = 0; i < 20; ++i) {
+                text += L"line";
+                for (int c = 0; c < 40; ++c) text += L" word";
+                text += L"\r";
+                table += L"\r" + std::to_wstring(i);
+                for (int c = 0; c < 9; ++c) table += L"\tcolumn " + std::to_wstring(c);
+            }
+            SetWindowTextW(notes_, text.c_str());
+            const size_t line = 10 * (text.size() / 20), clicked = line + 200;
+            SendMessageW(notes_, EM_SETSEL, clicked, LPARAM(clicked));
+            const LONG before = placeOf(line).y, row = placeOf(clicked).y;
+            static int paints;   // on the way, with what is put in selected: a flash
+            paints = 0;
+            SUBCLASSPROC counted = [](HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+                paints += msg == WM_PAINT;
+                return DefSubclassProc(h, msg, wp, lp);
+            };
+            SetWindowSubclass(notes_, counted, 2, 0);
+            cutNotesBy(LineCut::firstWord);
+            RemoveWindowSubclass(notes_, counted, 2);
+            const size_t now = line - 10 * 5;   // ten lines above it are "line " shorter
+            *wrapSeen = std::to_wstring(before) + (placeOf(now).y == before && row > before ? L" stays" : L" goes") +
+                        (paints ? L" and flashes; " : L"; ");
+            for (bool wrap : {true, false}) {   // the line's start is above the view, or left of it
+                if (!wrap) {
+                    SetWindowTextW(notes_, text.c_str());
+                    SendMessageW(notes_, EM_SETSEL, line, LPARAM(line + text.size() / 20));
+                    cutNotesBy(LineCut::firstWord);
+                    *wrapSeen += across().first ? L"scrolled to its end, is not; " : L"at its start; ";
+                }
+                SetWindowTextW(notes_, table.c_str());
+                const size_t start = table.find(L"\r9\t") + 1, last = table.find(L"column 8", start) + 3;
+                SendMessageW(notes_, EM_SETSEL, last, LPARAM(last));
+                SendMessageW(notes_, EM_SCROLLCARET, 0, 0);
+                SendMessageW(notes_, EM_LINESCROLL, 0, SendMessageW(notes_, EM_EXLINEFROMCHAR, 0, LPARAM(last)) -
+                                                           SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+                const bool past = wrap ? placeOf(start).y < 0 : across().first > 0;
+                cutNotesBy(LineCut::otherColumns);
+                DWORD caret = 0;
+                SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
+                RECT box{};
+                GetClientRect(notes_, &box);
+                const POINTL left = placeOf(caret);
+                *wrapSeen += std::to_wstring(left.x) + L", " + std::to_wstring(left.y) +
+                             (past && PtInRect(&box, {left.x, left.y}) && notesWrap(notes_) == wrap ? L" is in view; "
+                                                                                                    : L" is not; ");
+                sortNotesBy(kWrapNotes);
+            }
+        },
+        [=, this] {
+            selfTest_->note = *wrapSeen;
+            return wrapSeen->find(L" stays; ") != wrapSeen->npos && wrapSeen->find(L" is not") == wrapSeen->npos &&
+                   notesWrap(notes_);
         });
     emptyNotes(L"(empty the notes again)");
     // Several notes (5.12): the strip over them has a tab for each and "+" last, the one shown chosen.
@@ -1997,7 +2184,8 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
     // The Enter that kept the title is still held: each repeat is a key-down of its own, now for the notes, which have
     // the focus. An Enter pressed in the notes themselves types a line, and so does each of its repeats.
     add(L"a held Enter that kept a note's title types nothing in the notes, which have the focus then; pressed in the "
-        L"notes, it types a line at each repeat, until the notes have lost the focus and have it back (5.9)",
+        L"notes, it types a line at each repeat, until a menu opens, or the notes have lost the focus and have it back "
+        L"(5.9)",
         [=, this] {
             openTitleBox();
             selfTestKey(VK_RETURN);
@@ -2007,14 +2195,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             *titleSeen = std::wstring(L"held: ") + enter(true);
             *titleSeen += std::wstring(L", pressed: ") + enter(false);
             *titleSeen += std::wstring(L", its repeat: ") + enter(true);
+            SendMessageW(wnd_, WM_ENTERMENULOOP, TRUE, 0);   // the notes' menu, where an Enter chooses
+            *titleSeen += std::wstring(L", after a menu: ") + enter(true);
+            enter(false);
             SetFocus(list_.hwnd());   // as a question takes the focus, and gives it back answered by an Enter of its own
             SetFocus(notes_);
             *titleSeen += std::wstring(L", back: ") + enter(true);
         },
         [=, this] {
             selfTest_->note = *titleSeen;
-            return *titleSeen == L"held: taken, pressed: typed, its repeat: typed, back: taken" && !titleBox_ &&
-                   GetFocus() == notes_ && windowText(notes_) == L"tea";
+            return *titleSeen == L"held: taken, pressed: typed, its repeat: typed, after a menu: taken, back: taken" &&
+                   !titleBox_ && GetFocus() == notes_ && windowText(notes_) == L"tea";
         });
     add(L"a click on another tab keeps the title typed, and the note, titled, stays though empty; blanks only take the "
         L"title away, the number back, and a note's own first line \"title: tea\" stays its text (5.12)",
@@ -9703,6 +9894,47 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             return tells(L"The notes are being changed elsewhere: try again in a moment") && !titleBox_ &&
                    label(0) == L"1" && notesFile() == "milk";
+        });
+    add(L"...and This column takes nothing out then, and the caret stays in its cell (5.12)",
+        [=, this] {
+            writeOther("1\ttea\n2\tmilk");
+            SetFocus(list_.hwnd());
+            SetFocus(notes_);   // which reads them again
+            SendMessageW(notes_, EM_SETSEL, 10, 10);
+            setMessage(L"");
+            cutNotesBy(LineCut::column);
+        },
+        [=, this] {
+            return tells(L"The notes are being changed elsewhere: try again in a moment") && selection() == L"10-10" &&
+                   windowText(notes_) == L"1\ttea\r\n2\tmilk" && !modified();
+        });
+    // Pressed only: let go, the menu would come up.
+    add(L"a right click in the notes, their caret out of view, gives them the focus and puts the caret in the line "
+        L"under the pointer, the lines in view staying; changed there since, they are read again first (5.12)",
+        [=, this] {
+            std::string lines;
+            for (int i = 0; i < 60; ++i) lines += "line\n";
+            sortSeen->clear();
+            for (const std::string& there : {lines, "new\n" + lines}) {
+                writeOther(lines);
+                SetFocus(list_.hwnd());
+                SetFocus(notes_);
+                SetFocus(list_.hwnd());
+                SendMessageW(notes_, EM_SETSEL, 0, 0);   // as at the start: given the focus, the box would scroll there
+                SendMessageW(notes_, EM_LINESCROLL, 0, 40 - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
+                writeOther(there);
+                POINTL second{};   // the second line in view
+                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&second),
+                             SendMessageW(notes_, EM_LINEINDEX, 41, 0));
+                SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(second.x + 1, second.y + 3));
+                *sortSeen += selection() + L" from line " +
+                             std::to_wstring(SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0)) +
+                             (GetFocus() == notes_ ? L"; " : L", no focus; ");
+            }
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen;
+            return *sortSeen == L"205-205 from line 40; 204-204 from line 40; ";   // behind 41 lines; one is "new"
         });
     // Their file written by the other window twice: the second time just after another note is shown, before the read
     // that the window coming to the front asks for a moment later.

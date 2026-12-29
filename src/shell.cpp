@@ -1575,6 +1575,19 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, sort, kSortNotesDown, L"Sort Z to A");
     AppendMenuW(menu, gone, kUpperNotes, L"Uppercase");
     AppendMenuW(menu, gone, kLowerNotes, L"Lowercase");
+    DWORD from = 0, to = 0;
+    const std::wstring all = notesPicked(notes, from, to);
+    const NoteEdit column = cutLines(all, from, to, LineCut::column);
+    const UINT table = column.from < column.to ? MF_STRING : MF_GRAYED;
+    HMENU cuts = CreatePopupMenu();   // freed with the menu it is in
+    AppendMenuW(cuts, MF_STRING, kCutLines, L"First word");
+    AppendMenuW(cuts, MF_STRING, kCutLines + 1, L"Last word");
+    AppendMenuW(cuts, MF_STRING, kCutLines + 2, L"First character");
+    AppendMenuW(cuts, MF_STRING, kCutLines + 3, L"Last character");
+    AppendMenuW(cuts, table, kCutLines + 4, L"This column");
+    AppendMenuW(cuts, table, kCutLines + 5, L"Other columns");
+    // Its letter is E: a D still deletes at once.
+    AppendMenuW(menu, MF_POPUP | sort, reinterpret_cast<UINT_PTR>(cuts), L"Delete from &each line");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, notesWrap(notes) ? MF_CHECKED : MF_STRING, kWrapNotes, L"Word wrap");   // read-only too
     AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change note title");

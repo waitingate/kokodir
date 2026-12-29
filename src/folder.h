@@ -161,11 +161,17 @@ const wchar_t* extPtr(const std::wstring& name);
 struct NoteEdit {   // what takes the place of a part of a note
     size_t from = 0, to = 0;   // the part's place in `text`; sorted lines' last line end is left out
     std::wstring text;
+    size_t at = std::wstring::npos;   // where the caret goes; npos: what was put in is selected
 };
 NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending);
 // [from, to) of a note in capital or small letters (5.12), as long as before. A locked text in it, or partly in it,
 // stays as it is: in other letters it would never open again.
 NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper);
+// Something deleted from each line of a note (5.12): the first or last word or character of the lines sortLines would
+// sort; or, in the table that the caret or the cells selected in one line are in, their columns, or all the others.
+// Without such a table nothing: an empty part, for nothing.
+enum class LineCut { firstWord, lastWord, firstChar, lastChar, column, otherColumns };
+NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut);
 
 // ---------------------------------------------------------------- reading a folder
 

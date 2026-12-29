@@ -922,8 +922,8 @@ press; the repeats must not reach anything that gets the focus after it, such
 as the list after a folder opened from the address bar or the notes, the notes
 after a note's title (5.12), or a question Kokodir asks right then: before a
 notes line runs (5.12), or before more than 15 files open (5.4). In the notes,
-Enter alone still types new lines: the Enter pressed in them, until they are
-given the focus anew.
+Enter alone still types new lines: the Enter pressed in them, until a menu
+opens or they are given the focus anew.
 
 ### 5.10 Command line
 Options start with `-`; the folder options take their folder after `=`. No
@@ -1487,13 +1487,16 @@ place, if that is on a monitor.
     in view on it, with the title's box over it. Another note comes back at
     the text it showed, though its lines wrap anew.
 - In the notes, the keys and the right-click menu are a normal edit box's
-  (Undo, Cut, Copy, Paste, Delete, Select All). A right-click outside the
-  selection puts the caret there first, as Notepad does: the menu's items go by
-  the caret, and so by the line, or the locked text, that was clicked. One
-  inside the selection leaves it. The menu then has Run this line (Ctrl+Enter),
+  (Undo, Cut, Copy, Paste, Delete, Select All). A right-click gives the notes
+  the focus and, outside the selection, puts the caret there first, as Notepad
+  does; on a tab it puts it before that tab, in a table the cell clicked: the
+  menu's items go by the caret, and so by the line, the locked text or the
+  column that was clicked. One inside the selection leaves it. The menu then
+  has Run this line (Ctrl+Enter),
   grayed out while the note is empty; Sort A to Z and Sort Z to A, grayed out
   while it's empty or read-only; Uppercase and Lowercase, grayed out with
-  nothing selected or read-only; Word wrap, with a check mark while it is on;
+  nothing selected or read-only; Delete from each line (below), grayed out as
+  the sorts are; Word wrap, with a check mark while it is on;
   Change note title; Lock a text… or Copy this locked text (above); and
   Commands and codes, a box that says how to run a line, what each code gives,
   two examples and where one's own tools go, as a user who never saw the guide
@@ -1511,6 +1514,29 @@ place, if that is on a monitor.
   no text and shows the lines from their start, and the selection, what Ctrl+Z
   undoes and the line at the top stay. Esc goes to the list, Tab moves on
   (5.9), and the window's keys work here, except Ctrl+S.
+- Delete from each line opens a menu of six. First word, Last word, First
+  character and Last character change the lines a sort would take; one of
+  nothing but blanks stays. Blanks (tabs and the wide U+3000 too) part words:
+  the first goes with the blanks after it, so an indented line stays indented,
+  the last with those on both sides. The first character may be a blank; the
+  last is the last that shows, and goes with the blanks after it. An emoji goes
+  with its colour and the unseen U+FE0F behind many. A locked text loses no
+  character, or it would never open again, but goes as a word. This column
+  takes the column clicked out of its table, or those of the cells selected in
+  one line; Other columns takes out all but those. The tab, comma or line end
+  behind a cell counts as the cell's: a double-click on an empty cell selects
+  that alone. A table is the lines around the caret up to an empty one, its
+  cells parted by tabs, as pasted from Excel, or where it has none by commas,
+  as in a CSV file. A cell in quotes may hold line ends, empty lines and, in
+  CSV, commas, but no tab. A quote alone stands for "the same", also as the
+  last cell of a line and the first of the next; where that first cell ends in
+  a quote otherwise (`7"`), the two are taken for one in quotes, which they
+  can't be told from. A line of one cell, such as a title, stays. In one, in an
+  empty line, with a whole line selected, where every column would be meant,
+  and with more than one, also inside one cell, both are grayed out. Each of
+  the six is one step that Ctrl+Z undoes. Lines that were selected stay so
+  until they are empty; else the caret stays in its line, and that line where
+  it was in view; where columns went, the caret is in view all the same.
 - Dragging out of the notes, the menu, the question box and the lock's boxes
   are checked by hand (7.6): the self-test moves no mouse, shows no menu or
   box, and answers the question itself. The lock's boxes it makes without
@@ -1838,6 +1864,16 @@ At least these, with concrete examples:
 - Sorting a note's lines (5.12): like file names (`file 9` before `file 10`),
   ignoring case, blank lines last both ways, equal lines in order, the lines a
   selection touches, whole, not one whose start it only reaches.
+- Something deleted from each line of a note (5.12): the first word with the
+  blanks after it, the last with those around it, in an indented line and one
+  of a single word; the first and the last character, a blank, two units that
+  are one, what hangs on one, and none of a locked text, which goes as a word;
+  all lines or those a selection touches, and where the caret goes. The
+  caret's column of a table from Excel or CSV, or those of cells selected in
+  one line, or all the others: empty cells, one selected alone, a title, short
+  lines, another table above and below, quotes, also in the text above, commas,
+  line ends and empty lines inside a cell, a quote alone for "the same"; none
+  over two lines, with a whole line or without a table.
 - The lock (5.12), in its plain C files as another program would use them:
   Argon2id's check value from RFC 9106; the form's worked example, letter for
   letter, which other programs make the same (7.5); the same text and key
@@ -1897,6 +1933,8 @@ At least these, with concrete examples:
   the plain path; `--tab=` folders and code values coming back whole through
   CommandLineToArgvW; two spellings being one name in lower case exactly when
   Windows' comparison says so (not past U+FFFF: U+10400 and U+10428 are two).
+  And columns deleted from tables of Excel's and CSV's cells (5.12), compared
+  with the same tables made without them.
 
 ### 7.2 Self-test (`kokodir-test --selftest`)
 `kokodir-test.exe` is the same compiled app as `kokodir.exe` plus the self-test,
@@ -2268,8 +2306,9 @@ expected result:
     another kind of medium than memory leaves nothing. What was dropped is
     saved, and another program can read the file but not write it. The notes'
     menu grays Cut, Copy and Delete with nothing selected; in notes that can
-    only be read, Cut, Delete, Sort and Change note title, not Run this line;
-    in empty notes, Run this line and Sort as well. Ctrl+M in the
+    only be read, Cut, Delete, Sort, Delete from each line and Change note
+    title, not Run this line; in empty notes, Run this line, Sort and Delete
+    from each line as well. Ctrl+M in the
     notes hides them (the tree takes their place, the list gets the focus); with
     the tree hidden too, Ctrl+M brings both back. Ctrl+Shift+M in the notes
     puts them across the bottom of the window, as high as before and with the
@@ -2293,7 +2332,18 @@ expected result:
     lines sorts only those. Uppercase changes only the selected part of two
     lines, but for a locked text in it, leaves it selected, and one Undo takes
     it back; with nothing selected it changes nothing; Lowercase with all
-    selected changes all. With Word wrap off, a long line is one line, the bar
+    selected changes all. Under Delete from each line, First word with nothing
+    selected takes each line's, and Last character only those of the two lines
+    selected; This column takes the caret's out of the table around it, and
+    Other columns leaves those of two cells selected; one Undo takes each back,
+    and both are gray where no column is meant. First character takes an emoji
+    with the U+FE0F behind it and changes no other line, and a right-click near
+    the end of an empty cell puts the caret in it. In a table of 300 lines the
+    line clicked stays where it was in view, with Word wrap off, scrolled
+    sideways, and on; so does a wrapped line clicked in its last row, and
+    nothing flashes; a long line selected with Word wrap off shows its start,
+    and what Other columns leaves is in view. With Word wrap off, a long line
+    is one line, the bar
     along the bottom is there, the text, the selection and Undo are as before,
     and typing at the line's end scrolls to it; Shift and the wheel and a
     sideways wheel scroll to the longest line's end and no further; a short
@@ -2311,8 +2361,9 @@ expected result:
     & more", which the tab shows instead of its number, the note's text
     unchanged and the file starting `title: Shopping & more`; Esc keeps the old
     title. The Enter that kept a title, held on, types no line in the notes;
-    one pressed in them types one at each repeat, until they lose the focus
-    and have it back (5.9). A click on another tab while the box is open keeps
+    one pressed in them types one at each repeat, until a menu opens, or they
+    lose the focus and have it back (5.9). A click on another tab while the box
+    is open keeps
     the typed title,
     and that note, emptied, stays; only blanks brings the number back, and a
     note's own first line `title: tea` stays text. Ctrl+S in the box keeps the
@@ -2497,7 +2548,10 @@ expected result:
 69. Notes changed in another window (its hold on their file, while it has a
     change to save, simulated by a handle the test keeps): a key typed then is
     undone at once, the caret staying, and the status bar says why; so is a
-    title kept with Ctrl+S, which then doesn't say "Notes saved"; showing
+    title kept with Ctrl+S, which then doesn't say "Notes saved"; This column
+    takes nothing out then, the caret staying; a right-click, the caret out of
+    view, gives them the focus and so shows a change written then, the lines in
+    view staying and the caret in the line under the pointer; showing
     another note leaves the re-read two and a half seconds after the window came
     to the front, which shows a change written then; Ctrl+S with nothing to save
     reads them at once. Saved there again and let go, with no read in between, a
@@ -2783,6 +2837,8 @@ judged by what it leaves:
   name ends in a blank or a period is opened by the next start (5.1).
 - The notes' question (5.12): a held Enter doesn't answer it, Cancel runs
   nothing, Run runs the line, and Don't ask again is kept at once.
+- Delete from each line on the notes' menu, and This column on the one that it
+  opens, take the column clicked out, an empty one, too (5.12).
 - What another window saves in the notes while their menu is up is read once
   the menu has closed: its lines go by the line that was clicked (5.12).
 - Closing with four tabs asks: Cancel stays, Yes saves all four and closes (5.7).
@@ -3037,8 +3093,12 @@ Write down what goes wrong, with the step:
     the next start opens the user folder and says why.
 16. The notes' menu (5.12): Run this line, grayed out only on an empty note,
     does what Ctrl+Enter does. Sort A to Z and Sort Z to A are grayed out on an
-    empty note and in a second window; on a few lines picked with the mouse,
-    each sorts them and Ctrl+Z undoes it. Uppercase and Lowercase are grayed
+    empty note and in notes that can only be read; on a few lines picked with
+    the mouse, each sorts them and Ctrl+Z undoes it. Delete from each line is
+    grayed out there too; in a table copied from Excel, This column takes out
+    the column clicked, an empty cell double-clicked as well, and what is left,
+    copied, goes into Excel's cells again. Uppercase
+    and Lowercase are grayed
     out with nothing selected; on a word picked with the mouse each changes it.
     Word wrap has its check mark; clicked, long lines run on, and the scroll bar
     at the bottom, Shift and the wheel, and two fingers sideways on a touchpad

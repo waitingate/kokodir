@@ -413,13 +413,16 @@ std::wstring titled(std::wstring title, const std::wstring& text) {
     return std::wstring(kTitleLine) + title + L"\r\n" + text;
 }
 
-NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
+// The lines [from, to) touches, whole, but for one that it only reaches the start of; all of them when it is empty.
+static NoteEdit touchedLines(std::wstring_view text, size_t from, size_t to) {
     to = std::min(to, text.size());
-    NoteEdit s{0, text.size(), {}};
-    if (from < to) {   // whole lines, from the first one touched; one that the selection only reaches the start of is left
-        s.from = from ? text.rfind(L'\r', from - 1) + 1 : 0;   // npos + 1: the first line
-        s.to = text[to - 1] == L'\r' ? to - 1 : std::min(text.find(L'\r', to), text.size());
-    }
+    if (from >= to) return {0, text.size(), {}};
+    return {from ? text.rfind(L'\r', from - 1) + 1 : 0,   // npos + 1: the first line
+            text[to - 1] == L'\r' ? to - 1 : std::min(text.find(L'\r', to), text.size()), {}};
+}
+
+NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descending) {
+    NoteEdit s = touchedLines(text, from, to);
     std::vector<std::wstring> lines;   // each ends in a zero, as StrCmpLogicalW takes them
     for (size_t at = s.from, end; at <= s.to; at = end + 1) {
         end = std::min(text.find(L'\r', at), s.to);
@@ -445,6 +448,107 @@ NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper) 
         if (end != text.npos && text[end] == L'}') std::copy(&text[at], &text[end], &s[at]);
     }
     return {from, to, s.substr(from, to - from)};
+}
+
+// Where the cell of a table that starts at `at` ends: at the next `mark` or line end. One in quotes may hold line ends,
+// and commas between commas, and has two quotes for each of its own; but no tab, which can't be typed in Excel's cells:
+// a quote with one behind it is one that stands for "the same", or one in the text over a table. Two of those, last in
+// a line and first in the next, are no cell of a line end.
+static size_t cellEnd(std::wstring_view text, size_t at, wchar_t mark) {
+    const wchar_t ends[] = {mark, L'\r', 0};
+    if (at < text.size() && text[at] == L'"' && text.substr(at, 4) != L"\"\r\"\t")
+        for (size_t i = at + 1; (i = text.find_first_of(L"\"\t", i)) != text.npos && text[i] == L'"'; i += 2) {
+            if (i + 1 == text.size() || wcschr(ends, text[i + 1])) return i + 1;
+            if (text[i + 1] != L'"') break;
+        }
+    return std::min(text.find_first_of(ends, at), text.size());
+}
+
+static NoteEdit cutColumns(std::wstring_view text, size_t from, size_t to, bool others) {
+    to = std::min(to, text.size());
+    from = std::min(from, to);
+    if (from < to && wcschr(L"\t,\r", text[to - 1])) --to;   // selected with a cell, what parts it from the next
+    const NoteEdit none{from, from, {}};
+    if (text.substr(from, to - from).find(L'\r') != text.npos) return none;
+    // The table: the lines around, up to an empty one; found from the note's start, as a cell can hold one too. Tabs
+    // part its cells, or commas where it has none.
+    size_t start = 0, first = 0, end = 0;   // the columns meant: `first` to `last`
+    wchar_t mark = 0;
+    auto more = [&] { return end < text.size() && text[end] == mark; };   // another cell in its line
+    auto over = [&] { return end == text.size() || text.substr(end, 2) == L"\r\r"; };   // the table ends here
+    for (size_t at = 0;; at = end + 1) {
+        if (at == start) {
+            mark = L'\t';
+            for (end = cellEnd(text, at, mark); !more() && !over();) end = cellEnd(text, end + 1, mark);
+            if (!more()) mark = L',';
+        }
+        end = cellEnd(text, at, mark);
+        if (at < from && from == end && from < to) ++from;   // only what is behind this cell is selected
+        if (end >= from) break;
+        first = more() ? first + 1 : 0;
+        if (over()) start = end + 1;
+    }
+    size_t last = first;
+    for (; end < to; end = cellEnd(text, end + 1, mark)) ++last;
+    if (!first && !more()) return none;   // all the line's cells, or its only one: every column would be meant
+    const size_t front = others ? first : first ? 0 : last + 1;   // the first column left
+    NoteEdit s{start, 0, {}};
+    for (size_t at = start, column = 0;; at = end + 1) {
+        end = cellEnd(text, at, mark);
+        if (at <= from) s.at = start + s.text.size();
+        if ((!column && !more()) || (column >= first && column <= last) == others) {   // a line of one cell stays
+            if (column > front) s.text += mark;
+            s.text += text.substr(at, end - at);
+        }
+        if (over()) {
+            s.to = end;
+            return s;
+        }
+        column = more() ? column + 1 : 0;
+        if (!column) s.text += L'\r';
+    }
+}
+
+// Whether `s` starts with what goes with the character before it: unseen, as behind many an emoji, a keycap's frame
+// (U+20E3) or an emoji's skin colour (U+1F3FB on).
+static bool hangs(const std::wstring& s) {
+    return s[0] == 0x20E3 || (s[0] == 0xD83C && s[1] >= 0xDFFB) ||
+           hasUnseen(s.substr(0, IS_SURROGATE_PAIR(s[0], s[1]) ? 2 : 1));
+}
+
+NoteEdit cutLines(std::wstring_view text, size_t from, size_t to, LineCut cut) {
+    if (cut >= LineCut::column) return cutColumns(text, from, to, cut == LineCut::otherColumns);
+    const wchar_t* blanks = L" \t\u3000";
+    NoteEdit s = touchedLines(text, from, to);
+    for (size_t at = s.from; at <= s.to;) {
+        std::wstring line(text.substr(at, std::min(text.find(L'\r', at), text.size()) - at));
+        if (at > s.from) s.text += L'\r';
+        if (from >= to && at <= from) s.at = s.text.size();   // nothing selected: the caret stays in its line
+        at += line.size() + 1;
+        size_t first = line.find_first_not_of(blanks), last = line.find_last_not_of(blanks);
+        if (first == line.npos) {
+            // Nothing but blanks, if that: it stays.
+        } else if (cut == LineCut::firstWord) {   // with the blanks behind it
+            line.erase(first, line.find_first_not_of(blanks, line.find_first_of(blanks, first)) - first);
+        } else if (cut == LineCut::lastWord) {   // with those before it
+            const size_t blank = line.find_last_of(blanks, last);
+            line.erase(blank == line.npos ? 0 : line.find_last_not_of(blanks, blank) + 1);
+        } else if (cut == LineCut::firstChar) {   // a blank too; none of a locked text, which would never open again
+            // And what hangs on it: first in a line, the box would join that to the text before, and lose some of it.
+            size_t size = 0;
+            do size += IS_SURROGATE_PAIR(line[size], line[size + 1]) ? 2 : 1;
+            while (hangs(line.substr(size, 2)));
+            if (!lockedAt(line, 0, 1).second) line.erase(0, size);
+        } else {   // with the blanks behind it, which can't be seen, a no-break space too, and what hangs on it
+            for (;; --last) {
+                if (last && IS_SURROGATE_PAIR(line[last - 1], line[last])) --last;
+                if (!last || !(wcschr(L" \t\u3000\u00A0", line[last]) || hangs(line.substr(last, 2)))) break;
+            }
+            if (!lockedAt(line, last, last + 1).second) line.erase(last);
+        }
+        s.text += line;
+    }
+    return s;
 }
 
 bool windowsFileSystem(const std::wstring& name) {

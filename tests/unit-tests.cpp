@@ -1640,6 +1640,97 @@ int main(int argc, char** argv) {
     CHECK_EQ(inCase(L"pw %{lock:AbC_d} x", 11, 18, false), L"11-18 bC_d} x");
     CHECK_EQ(inCase(L"pw %{lock:AbC_d} X", 0, 12, true), L"0-12 PW %{lock:Ab");
     CHECK_EQ(inCase(L"%{lock:ab\rc}", 0, 99, true), L"0-12 %{LOCK:AB\rC}");
+    // Something deleted from each line (5.12): the note then, "|" where the caret goes or "[" and "]" round what is
+    // selected. Nothing selected, all lines change and the caret stays in its own.
+    auto cut = [](std::wstring text, size_t from, size_t to, LineCut what) {
+        NoteEdit s = cutLines(text, from, to, what);
+        const bool caret = s.at != std::wstring::npos;
+        text.replace(s.from, s.to - s.from, caret ? s.text : L"[" + s.text + L"]");
+        return caret ? text.insert(s.at, 1, L'|') : text;
+    };
+    using enum LineCut;
+    // The first word goes with the blanks behind it, the last with those round it; a line of blanks stays.
+    CHECK_EQ(cut(L"one two  three\rfour\r\r  - five\r \t ", 0, 0, firstWord), L"|two  three\r\r\r  five\r \t ");
+    CHECK_EQ(cut(L"one two  three \rfour\r\r  - five", 16, 16, lastWord), L"one two\r|\r\r  -");
+    CHECK_EQ(cut(L"1.\tone\r\u6570\u91CF\u3000two", 3, 3, firstWord), L"|one\rtwo");
+    // The first character, a blank too; the last that can be seen, with the blanks behind it. One of two units is one.
+    CHECK_EQ(cut(L"> a\r b\r\r ", 5, 5, firstChar), L" a\r|b\r\r ");
+    CHECK_EQ(cut(L"a, \rb;\r\rc", 0, 0, lastChar), L"|a\rb\r\r");
+    CHECK_EQ(cut(L"x\U0001F600\r\U0001F600y", 0, 0, firstChar), L"|\U0001F600\ry");
+    CHECK_EQ(cut(L"x\U0001F600 \r\U0001F600y", 0, 0, lastChar), L"|x\r\U0001F600");
+    // With what hangs on it: unseen, as U+FE0F behind many an emoji or a joiner, a keycap's frame, a skin colour; and a
+    // no-break space at the end.
+    CHECK_EQ(cut(L"\u2714\uFE0F a\r1\uFE0F\u20E3 b\r\U0001F468\u200D\U0001F469\rx\uFE0F", 0, 0, firstChar),
+             L"| a\r b\r\U0001F469\r");
+    CHECK_EQ(cut(L"\U0001F44D\U0001F3FD a\r\u845B\U000E0100b\r\U0001F3FD", 0, 0, firstChar), L"| a\rb\r");
+    CHECK_EQ(cut(L"\U0001F34E\U0001F34F", 0, 0, firstChar), L"|\U0001F34F");   // but not another emoji
+    CHECK_EQ(cut(L"a \u2714\uFE0F\rb 1\uFE0F\u20E3\rc\uFE0F \r\uFE0F", 0, 0, lastChar), L"|a \rb \r\r");
+    CHECK_EQ(cut(L"a\U0001F44D\U0001F3FD \r\u845B\U000E0100\r\U0001F3FD", 0, 0, lastChar), L"|a\r\r");
+    CHECK_EQ(cut(L"a,\u00A0\rb, \u00A0 \r\u00A0\r%{lock:AgAB}\u00A0", 0, 0, lastChar), L"|a\rb\r\r%{lock:AgAB}\u00A0");
+    // A locked text loses no character, but goes as a word.
+    CHECK_EQ(cut(L"%{lock:AgAB} a\r;b", 0, 0, firstChar), L"|%{lock:AgAB} a\rb");
+    CHECK_EQ(cut(L"a %{lock:AgAB}\rb;", 0, 0, lastChar), L"|a %{lock:AgAB}\rb");
+    CHECK_EQ(cut(L"a %{lock:AgAB}\rb c", 0, 0, lastWord), L"|a\rb");
+    // Lines selected: those alone, as a sort takes them, and they stay selected.
+    CHECK_EQ(cut(L"a 1\rb 2\rc 3\rd 4", 5, 9, firstWord), L"a 1\r[2\r3]\rd 4");
+    CHECK_EQ(cut(L"a 1\rb 2\rc 3", 0, 8, lastChar), L"[a \rb ]\rc 3");   // up to c's start: c stays
+    CHECK_EQ(cut(L"a,\rb,", 0, 99, lastChar), L"[a\rb]");
+    CHECK_EQ(cut(L"", 0, 0, firstWord), L"|");
+    // The caret's column of a table from Excel, or all others. An empty cell counts, a title over the table stays, and
+    // so does a line too short to have the column.
+    const std::wstring sales = L"Sales\rn\tq\tp\ra\t\t7\rb\t2\t8";
+    CHECK_EQ(cut(sales, 8, 8, column), L"Sales\rn|\tp\ra\t7\rb\t8");
+    CHECK_EQ(cut(sales, 14, 14, column), L"Sales\rn\tp\ra|\t7\rb\t8");
+    CHECK_EQ(cut(sales, 6, 6, column), L"Sales\r|q\tp\r\t7\r2\t8");
+    CHECK_EQ(cut(sales, 22, 22, column), L"Sales\rn\tq\ra\t\rb\t2|");
+    CHECK_EQ(cut(sales, 8, 8, otherColumns), L"Sales\r|q\r\r2");
+    CHECK_EQ(cut(L"n\tq\tp\ra\t1\rb\t2\t8", 4, 4, column), L"n\tq|\ra\t1\rb\t2");
+    CHECK_EQ(cut(L"n\tq\tp\ra\t1\rb\t2\t8", 4, 4, otherColumns), L"|p\r\r8");
+    // Cells selected in one line: their columns; a tab or a line end selected with them counts for nothing.
+    const std::wstring four = L"a\tb\tc\td\r1\t2\t3\t4";
+    CHECK_EQ(cut(four, 2, 5, column), L"a|\td\r1\t4");
+    CHECK_EQ(cut(four, 2, 5, otherColumns), L"|b\tc\r2\t3");
+    CHECK_EQ(cut(four, 2, 4, column), L"a|\tc\td\r1\t3\t4");
+    CHECK_EQ(cut(four, 1, 3, column), L"a|\tc\td\r1\t3\t4");
+    CHECK_EQ(cut(four, 6, 8, column), L"a\tb\tc|\r1\t2\t3");
+    CHECK_EQ(cut(four, 0, 7, column), L"[]" + four);   // a whole line: every column would be meant
+    CHECK_EQ(cut(four, 0, 8, otherColumns), L"[]" + four);
+    // An empty cell selected is meant too: a double-click on it selects the tab or line end behind it alone.
+    const std::wstring gaps = L"a\t\t\td\r1\t2\t3\t4\r5\t6\t7\t";
+    CHECK_EQ(cut(gaps, 2, 3, column), L"a|\t\td\r1\t3\t4\r5\t7\t");
+    CHECK_EQ(cut(gaps, 1, 4, column), L"a|\td\r1\t4\r5\t");
+    CHECK_EQ(cut(gaps, 2, 5, otherColumns), L"|\t\td\r2\t3\t4\r6\t7\t");
+    CHECK_EQ(cut(L"a\tb\t\r1\t2\t3", 4, 5, column), L"a\tb|\r1\t2");
+    CHECK_EQ(cut(L"a\tb\t\r1\t2\t3", 2, 5, otherColumns), L"|b\t\r2\t3");
+    // None is meant with more than one line selected, or the caret in a line of one cell or an empty one.
+    CHECK_EQ(cut(four, 0, 9, column), L"[]" + four);
+    CHECK_EQ(cut(four, 0, 99, otherColumns), L"[]" + four);
+    CHECK_EQ(cut(sales, 2, 2, column), L"Sa[]" + sales.substr(2));
+    CHECK_EQ(cut(four, 7, 8, column), L"a\tb\tc|\r1\t2\t3");   // but its line end alone is the last cell's
+    CHECK_EQ(cut(L"1\t2\r\t\r3\t4", 0, 6, column), L"[]1\t2\r\t\r3\t4");
+    CHECK_EQ(cut(L"a\tb\r\rc\td", 4, 4, otherColumns), L"a\tb\r[]\rc\td");
+    CHECK_EQ(cut(L"a\tb\r\rc\td", 4, 5, column), L"a\tb\r[]\rc\td");
+    CHECK_EQ(cut(L"", 0, 0, column), L"[]");
+    // The table ends at an empty line: one above or below it stays.
+    CHECK_EQ(cut(L"a\tb\r1\t2\r\rc\td\r3\t4\r\re\tf", 9, 9, column), L"a\tb\r1\t2\r\r|d\r4\r\re\tf");
+    CHECK_EQ(cut(L"a\tb\r\rc,d\re,f\r\rg\th", 5, 5, column), L"a\tb\r\r|d\rf\r\rg\th");
+    // CSV: a comma in quotes is the cell's, and a quote inside a cell a letter. A table with tabs is none of CSV.
+    CHECK_EQ(cut(L"d,c,a\r1,\"Chen, Ltd.\",5\r2,Lin,6", 14, 14, column), L"d,a\r1|,5\r2,6");
+    CHECK_EQ(cut(L"d,c,a\r1,\"Chen, Ltd.\",5\r2,Lin,6", 14, 14, otherColumns), L"c\r|\"Chen, Ltd.\"\rLin");
+    CHECK_EQ(cut(L"\"a \"\"b\"\", c\",d\re,f", 13, 13, column), L"\"a \"\"b\"\", c\"|\re");
+    CHECK_EQ(cut(L"5\" pipe,12\r\"6,9", 0, 0, column), L"|12\r9");
+    CHECK_EQ(cut(L"a\t1,068\tb\rc\t2,475\td", 0, 0, column), L"|1,068\tb\r2,475\td");
+    // Excel's cell of two lines, in quotes, is one, also with an empty line in it, which ends no table; a quote alone,
+    // for "the same", is no such cell's start.
+    CHECK_EQ(cut(L"a\t\"x\ry\"\tb\rc\td\te", 5, 5, column), L"a|\tb\rc\te");
+    CHECK_EQ(cut(L"a\t\"x\r\ry\"\tb\rc\td\te", 9, 9, column), L"a\t\"x\r\ry\"|\rc\td");
+    CHECK_EQ(cut(L"a\t\"x\r\ry\"\tb\rc\td\te", 16, 16, otherColumns), L"b\r|e");
+    CHECK_EQ(cut(L"Sales\r\"x\r\ry\"\tb\rc\td", 15, 15, column), L"Sales\rb\r|d");   // in the table's first cell
+    CHECK_EQ(cut(L"Pen\t\"\t5\rInk\t\"\t7", 4, 4, column), L"Pen|\t5\rInk\t7");
+    CHECK_EQ(cut(L"Pen\tred\t\"\r\"\tblue\t\"\r\"\tgray\t\"", 5, 5, column), L"Pen|\t\"\r\"\t\"\r\"\t\"");
+    // Nor is one in the text above, behind a comma: it ends at the table's first tab.
+    CHECK_EQ(cut(L"Ask \"now,\" he said.\r\rpart\tsize\rbolt\t5\"\rnut\t6\"", 28, 28, column),
+             L"Ask \"now,\" he said.\r\rpart|\rbolt\rnut");
 
     // A library error that would throw stops the program with exit code 3, and the crash log names it, as an
     // exception nothing caught (4.10).
@@ -1721,6 +1812,47 @@ int main(int argc, char** argv) {
                 if (StrCmpLogicalW(v[i - 1].name.c_str(), v[i].name.c_str()) > 0) sorted = v[i - 1].name + L" | " + v[i].name;
         }
         CHECK_EQ(sorted, L"");
+        // Columns deleted from a table (5.12), against the same table made without them: cells as Excel writes them
+        // between tabs and as CSV has them, the caret anywhere in one of them or some selected in one line.
+        std::wstring uncut;
+        const std::vector<std::wstring>
+            tabbed{L"", L"a b", L"1,068", L"5\" pipe", L"\"", L"\"q\" z", L"\"x\r\ry\"", L"\"\"\"x\"\"\ry\""},
+            csv{L"", L"a b", L"5\" pipe", L"\"\"", L"\"Chen, Ltd.\"", L"\"\"\"q\"\", z\"", L"\"x\r\ry\""};
+        for (int round = 0; round < 4000 && uncut.empty(); ++round) {
+            const std::vector<std::wstring>& cells = round % 2 ? tabbed : csv;
+            const wchar_t mark = round % 2 ? L'\t' : L',';
+            const unsigned rows = 1 + rng() % 4, columns = 2 + rng() % 4, row = rng() % rows, low = rng() % columns,
+                           high = rng() % 2 ? low : low + rng() % (columns - low);
+            std::wstring table, kept[2];   // all its columns but those meant, and those alone
+            size_t from = 0, to = 0;
+            for (unsigned r = 0; r < rows; ++r) {
+                for (std::wstring* s : {&table, &kept[0], &kept[1]}) *s += r ? L"\r" : L"";
+                bool some[2] = {};   // a cell in this line so far
+                for (unsigned c = 0; c < columns; ++c) {
+                    std::wstring cell = cells[rng() % cells.size()];
+                    if (!c && cell == L"\"") cell = L"a b";   // first in its line it could end the cell before it
+                    if (c) table += mark;
+                    if (r == row && c == low) from = table.size();
+                    table += cell;
+                    if (r == row && c == high) to = table.size();
+                    const bool meant = c >= low && c <= high;
+                    if (std::exchange(some[meant], true)) kept[meant] += mark;
+                    kept[meant] += cell;
+                }
+            }
+            const std::wstring picked = table.substr(from, to - from);
+            if (low == high && rng() % 2) from = to = from + rng() % (picked.size() + 1);
+            else if (picked.find(L'\r') != picked.npos) continue;
+            else if (to < table.size() && rng() % 2) ++to;   // with the tab, comma or line end behind them
+            else if (picked.empty() || picked.back() == mark) continue;   // that is no way to select an empty cell
+            const bool all = from < to && !low && high == columns - 1;   // a whole line: neither has any to take
+            for (bool others : {false, true}) {
+                NoteEdit s = cutLines(table, from, to, others ? otherColumns : column);
+                if (all ? s.from != s.to : s.from || s.to != table.size() || s.text != kept[others])
+                    uncut = table + L" | " + picked + L" | " + s.text;
+            }
+        }
+        CHECK_EQ(uncut, L"");
         // Wildcard filters, as PathMatchSpecW matches them, with patterns it reads the same way: no "." (it makes "*.*"
         // match every name), no run of stars (there "a**" takes no "a", where a run is one star), no "?" at the end
         // (there it may take no character, as in DOS, where "?" is one), and short ones (it tries every way of

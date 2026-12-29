@@ -151,7 +151,10 @@ The notes are a plain text box under the tree. Drag files onto it to get
 their paths. You can keep several notes and switch between them with the
 tabs above the box; Change note title on the right-click menu names one.
 Sort A to Z and Z to A sort the lines, and Uppercase and Lowercase change
-the selected text. Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts
+the selected text. Delete from each line takes out the first or last word or
+character of the selected lines, or of all with nothing selected; in a table
+pasted from Excel or a CSV file, it takes out the column you right-click, or
+all the others. Ctrl+M hides the notes. For long lines, Ctrl+Shift+M puts
 the notes across the bottom of the window, and back under the tree; without
 Word wrap (on the right-click menu) they run on past the edge, and Shift and
 the mouse wheel scrolls sideways. For a font whose letters are all as wide,
