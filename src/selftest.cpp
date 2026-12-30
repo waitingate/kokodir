@@ -1854,7 +1854,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             SendMessageW(notes_, EM_SETSEL, 5, 18);
             cutNotesBy(LineCut::firstChar);
         },
-        [=, this] { return windowText(notes_) == L"Buy:\r\n milk\r\n tea\r\nor cake" && selection() == L"5-15"; });
+        [=, this] {
+            selfTest_->note = windowText(notes_) + L" " + selection();
+            return selfTest_->note == L"Buy:\r\n milk\r\n tea\r\nor cake 5-15";
+        });
     // The box takes such a part for one with the line end in front of it, or with the end of the text it goes over.
     add(L"...an emoji's colour alone, first in a table, costs no line end as its lines are sorted, nor a keycap's "
         L"frame put first in a note another character (5.12)",
@@ -13124,7 +13127,9 @@ void App::selfTestTick() {
         }
         if (!ok) ++t.failures;
         std::wstring line = (ok ? L"ok    " : L"FAIL  ") + s.name + (t.note.empty() ? L"" : L"   [" + t.note + L"]");
+        if (!ok && !message().empty()) line += L"   (status bar: " + message() + L")";   // it can say why
         if (elapsed > 500) line += L"   (slow step: " + std::to_wstring(elapsed) + L" ms)";
+        std::replace_if(line.begin(), line.end(), [](wchar_t c) { return c < L' '; }, L' ');   // a note's line ends
         selfTestLog(line + L"\n");
         ++t.index;
         t.started = false;
