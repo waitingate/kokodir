@@ -658,6 +658,17 @@ CloseIt $p
 $saved = [IO.File]::ReadAllText($notesFile)
 Check ($closed -and $saved -eq 'typed just now') `
   "notes changed just before the window closes are saved as it closes ('$saved', closed at once: $closed)"
+# Lines that start with an emoji: Windows' box can lose the line end in front of the first (clearStack in src\shell.h),
+# in one window and not in the next, and notes it doesn't give back as their file has them can only be read.
+$emoji = "$([char]0x2714)$([char]0xFE0F)"   # a check mark, with the unseen U+FE0F behind it
+$list = "Buy:`r`n$emoji milk`r`n$emoji tea"
+[IO.File]::WriteAllText($notesFile, $list)
+$windows = @(1..8 | ForEach-Object { StartOnPublic })
+$other = @($windows | ForEach-Object { Notes $_ } | Where-Object { $_.Has -ne 'write' -or $_.Text -ne $list })
+$windows | ForEach-Object { CloseIt $_ }
+$said = $(if ($other) { ", not in $($other.Count): " + ($other.ForEach{ "$($_.Has) '$($_.Text)'" } -join ', ') }) -replace '\s*\n', '|'
+Check (-not $other) `
+  "notes whose lines start with an emoji are shown as their file has them, to be changed, in each of 8 windows$said"
 # Several notes, a page break between each and the next: the one shown as the window closed comes back (5.11, 5.12).
 [IO.File]::WriteAllText($notesFile, "milk`ftea`fjuice")
 Set-Content -Path $ini -Value "[Window]`r`nNotesPage=2"

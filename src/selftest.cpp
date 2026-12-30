@@ -347,6 +347,12 @@ bool sameOnDisk(const std::wstring& p, const std::string& bytes, FILETIME writte
            CompareFileTime(&a.ftLastWriteTime, &written) == 0 && fileText(p) == bytes;
 }
 
+// Does it that many bytes further down the stack.
+[[gnu::noinline]] void deeper(size_t bytes, const std::function<void()>& what) {
+    static_cast<volatile char*>(__builtin_alloca(bytes + 1))[0] = 0;
+    what();
+}
+
 // A junction at 'link' (made here) to the folder 'target', as mklink /J makes one. Its reparse data: the tag, the data's
 // length and a reserved word, then the two names' offsets and lengths in bytes, then the names, each with a zero after
 // it: the target as Windows' own path ("\??\C:\...") and as shown.
@@ -1873,6 +1879,32 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             selfTest_->note = *sortSeen + windowText(notes_);
             return selfTest_->note == L"x\r\n7\tmilk\r\n\U0001F3FD 5\ttea / \u20E3 5\ttea\r\n7\tmilk";
+        });
+    // Windows' box can lose the character in front of such an emoji by where on the stack it is called (clearStack).
+    add(L"a line end in front of an emoji with U+FE0F behind it stays, from wherever on the stack the notes are shown, "
+        L"a tool or a drop puts lines in, and Undo and Redo put them back (5.12)",
+        [=, this] {
+            const std::wstring list = L"Buy:\r\n\u2714\uFE0F milk\r\n\u2714\uFE0F tea";
+            sortSeen->clear();
+            for (size_t down = 0; down < 64 * 1024; down += 512) {
+                auto stays = [&](const wchar_t* way, const std::function<void()>& what) {
+                    deeper(down, what);
+                    if (windowText(notes_) != list) *sortSeen += way + std::to_wstring(down) + L" ";
+                };
+                stays(L"shown ", [&] { SetWindowTextW(notes_, list.c_str()); });
+                SetWindowTextW(notes_, L"old");
+                stays(L"by a tool ", [&] { notesPut(notes_, 0, 3, L"Buy:\r\u2714\uFE0F milk\r\u2714\uFE0F tea"); });
+                SendMessageW(notes_, EM_UNDO, 0, 0);
+                stays(L"by Redo ", [&] { SendMessageW(notes_, EM_REDO, 0, 0); });
+                SendMessageW(notes_, EM_SETSEL, 0, -1);
+                stays(L"by a drop ", [&] { SendMessageW(notes_, EM_REPLACESEL, TRUE, LPARAM(list.c_str())); });
+                notesPut(notes_, 0, list.size(), L"new");
+                stays(L"by Undo ", [&] { SendMessageW(notes_, EM_UNDO, 0, 0); });
+            }
+        },
+        [=, this] {
+            selfTest_->note = *sortSeen;
+            return sortSeen->empty();
         });
     // The lines of Table on the notes' menu, 1 to 9 and 0, with this selected, or the caret there: gray (-) or not (+).
     auto columnItems = [this](int from, int to) {

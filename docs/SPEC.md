@@ -2430,7 +2430,10 @@ expected result:
     the status bar says so. Delete first character takes an emoji with the
     U+FE0F behind it and changes no other line; an emoji's colour alone, first
     in a table, costs no line end as its lines are sorted, nor a keycap's frame
-    put first in a note another character. A right-click near the end of an
+    put first in a note another character. The line end in front of an emoji
+    with the U+FE0F stays, from 128 places on the stack, 512 bytes apart: as
+    the notes are shown, as a tool or a drop puts lines in, and as Undo and
+    Redo put them back. A right-click near the end of an
     empty cell puts the caret in it. In a table of 300 lines the line clicked
     stays where it was in view, both when its column is deleted and when the
     table is sorted by it, with Word wrap off, scrolled sideways, and on, and
@@ -2907,7 +2910,9 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   the active window because of it. A change made in the second is saved too,
   and the first shows it once it comes to the front. Notes saved as UTF-16 are
   only shown, and the file is unchanged after an edit by message and the close.
-  A change made just before closing is saved at once as it closes.
+  A change made just before closing is saved at once as it closes. Notes whose
+  lines start with an emoji are shown as their file has them, to be changed, in
+  each of eight windows.
 - A command typed just before the window closes (posted once the list shows
   the folder) is still looked up: along a PATH whose first folder is on a
   server that never answers (one of `192.0.2.100` to `.254`, chosen at random,

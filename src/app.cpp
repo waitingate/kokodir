@@ -141,6 +141,7 @@ LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
         TrackPopupMenuEx(Menu(notesMenu(h, false)).get(), TPM_RIGHTBUTTON, pt.x, pt.y, GetParent(h), nullptr);
         return 0;
     }
+    if (notes) clearStack();
     LRESULT r = DefSubclassProc(h, msg, wp, lp);
     // In the notes a right click outside the selection puts the caret there first, as Notepad does: the menu's Run
     // this line and Copy this locked text go by the caret, and would take another line, or another password, than the
