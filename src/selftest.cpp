@@ -2046,12 +2046,16 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         GetClientRect(notes_, &box);
         return PtInRect(&box, {place.x, place.y}) != 0;
     };
-    // The right button is not let go: the menu would come up (tests\menu-checks.ps1 lets go).
+    // The right button pressed near that place, as the mouse sends it. Not let go: the menu would come up
+    // (tests\menu-checks.ps1 lets go).
+    auto rightPress = [=, this](size_t i, LONG beside = 1) {
+        const POINTL place = placeOf(i);
+        SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(place.x + beside, place.y + 3));
+    };
     add(L"a right click on an empty cell of a table, near the next one, puts the caret in it (5.12)",
         [=, this] {
             SetWindowTextW(notes_, L"a\tb\tc\r\n1\t\t3");
-            const POINTL three = placeOf(9);
-            SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(three.x - 3, three.y + 3));
+            rightPress(9, -3);   // left of the 3
             *sortSeen = selection();
             cutNotesBy(LineCut::column);
         },
@@ -2167,24 +2171,22 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 size_t place = table.find(L"column 5", table.find(L"\r150\t")) + 3;
                 SendMessageW(notes_, EM_SETSEL, place, LPARAM(place));
                 SendMessageW(notes_, EM_LINESCROLL, 0, 2);
-                POINTL before{}, after{};
-                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&before), LPARAM(place));
-                LONG right = across().first;
+                const LONG before = placeOf(place).y, right = across().first;
                 sortNotesBy(sort ? kSortColumn : WORD(kCutLines + int(LineCut::column)));
                 DWORD caret = 0;
                 SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
-                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&after), LPARAM(caret));
+                const LONG after = placeOf(caret).y;
                 const std::wstring now = windowText(notes_);   // each line end two characters, a column gone ten a line
                 bool done = now.size() == table.size() + 299 - (sort ? 0 : 300 * 10) &&
                             (!sort || now.find(L"\r\n3\t") < 200);   // the lines with "a" come first
                 bool stays = done && notesWrap(notes_) == wrap && (wrap || right > 0) && right == across().first &&
-                             before.y == after.y;
+                             before == after;
                 SendMessageW(notes_, EM_UNDO, 0, 0);
                 SendMessageW(notes_, EM_GETSEL, reinterpret_cast<WPARAM>(&caret), 0);
                 stays = stays && caret == place && inView(place);
-                *wrapSeen += std::to_wstring(right) + L", " + std::to_wstring(before.y) +
+                *wrapSeen += std::to_wstring(right) + L", " + std::to_wstring(before) +
                              (stays ? L" stays; " : L" goes to " + std::to_wstring(across().first) + L", " +
-                                                        std::to_wstring(after.y) + L"; ");
+                                                        std::to_wstring(after) + L"; ");
             }
         },
         [=, this] {
@@ -10110,7 +10112,6 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return tells(L"The notes are being changed elsewhere: try again in a moment") && selection() == L"10-10" &&
                    windowText(notes_) == L"1\ttea\r\n2\tmilk" && !modified();
         });
-    // Pressed only: let go, the menu would come up.
     add(L"a right click in the notes, their caret out of view, gives them the focus and puts the caret in the line "
         L"under the pointer, the lines in view staying; changed there since, they are read again first (5.12)",
         [=, this] {
@@ -10125,10 +10126,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                 SendMessageW(notes_, EM_SETSEL, 0, 0);   // as at the start: given the focus, the box would scroll there
                 SendMessageW(notes_, EM_LINESCROLL, 0, 40 - SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0));
                 writeOther(there);
-                POINTL second{};   // the second line in view
-                SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&second),
-                             SendMessageW(notes_, EM_LINEINDEX, 41, 0));
-                SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(second.x + 1, second.y + 3));
+                rightPress(size_t(SendMessageW(notes_, EM_LINEINDEX, 41, 0)));   // on the second line in view
                 *sortSeen += selection() + L" from line " +
                              std::to_wstring(SendMessageW(notes_, EM_GETFIRSTVISIBLELINE, 0, 0)) +
                              (GetFocus() == notes_ ? L"; " : L", no focus; ");
@@ -11765,20 +11763,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         });
     // A locked text in a line that runs (5.12): the probe says what it was started with (launchProbe), found by its
     // name with the test folder on the PATH again.
-    // The right button pressed on the notes' character `at`, as the mouse sends it. Not let go: the box would show
-    // its menu.
-    auto rightPress = [this](LONG index) {
-        POINTL pt{};
-        SendMessageW(notes_, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&pt), index);
-        SendMessageW(notes_, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(pt.x + 1, pt.y + 1));
-    };
     add(L"a right click outside the selection puts the caret there first: Copy this locked text then copies the "
         L"locked text clicked, not the one the selection was in; a right click inside the selection leaves it (5.12)",
         [=, this] {
             std::wstring second = lockOf(L"router pw");
             SetWindowTextW(notes_, (example + L"\r\n" + second).c_str());
             SendMessageW(notes_, EM_SETSEL, 9, 12);   // inside the first
-            rightPress(LONG(example.size()) + 10);    // on the second
+            rightPress(example.size() + 10);          // on the second
             copyPlain();
             SendMessageW(wnd_, WM_COMMAND, kCopyLocked, 0);
             *lockSeen = clipboardText();

@@ -148,24 +148,20 @@ LRESULT CALLBACK hintProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWOR
     // may be read again then (followNotes): if they changed, the caret goes to the line now under the pointer.
     if (notes && msg == WM_RBUTTONDOWN) {
         std::wstring text;
+        DWORD from = 0, to = 0;
         do {
-            text = windowText(h);
-            POINTL pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-            LONG at = LONG(SendMessageW(h, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pt)));
+            text = notesPicked(h, from, to);
+            POINTL pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}, left{}, right{};
+            size_t at = size_t(SendMessageW(h, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pt)));
             // That is the nearest place: on a tab's right half the one behind it, in a table the next cell's.
-            wchar_t before[2] = {};
-            TEXTRANGEW one{{at - 1, at}, before};
-            if (at && SendMessageW(h, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&one)) && *before == L'\t') {
-                POINTL left{}, right{};
-                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&left), at - 1);
-                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&right), at);
+            if (at && at <= text.size() && text[at - 1] == L'\t') {
+                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&left), LPARAM(at - 1));
+                SendMessageW(h, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&right), LPARAM(at));
                 if (left.x <= pt.x && pt.x < right.x) --at;   // on it, not past a row that wraps there
             }
-            CHARRANGE sel{};
-            SendMessageW(h, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&sel));
-            if (at < sel.cpMin || at > sel.cpMax) SendMessageW(h, EM_SETSEL, WPARAM(at), at);
+            if (at < from || at > to) SendMessageW(h, EM_SETSEL, at, LPARAM(at));
             SetFocus(h);
-        } while (windowText(h) != text);
+        } while (notesPicked(h, from, to) != text);
     }
     if ((msg == WM_PAINT || msg == WM_PRINTCLIENT) && GetWindowTextLengthW(h) == 0) {
         HDC dc = msg == WM_PAINT ? GetDC(h) : reinterpret_cast<HDC>(wp);
@@ -763,30 +759,16 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
             editNotes(WORD(id));
             return 0;
         }
-        if (!lp && id == kCopyColumn) {
-            copyColumn();
-            return 0;
-        }
-        if (!lp && id == kRunNoteLine) {
-            openNoteLine();
-            return 0;
-        }
-        if (!lp && id == kWrapNotes) {
-            switchNotesWrap();
-            return 0;
-        }
-        if (!lp && id == kNoteTitle) {
-            editNoteTitle();
-            return 0;
-        }
-        if (!lp && id == kNotesHelp) {
-            showCommands(wnd_);
-            return 0;
-        }
-        if (!lp && (id == kLockText || id == kCopyLocked)) {
-            if (id == kLockText) lockText();
-            else copyLocked();
-            return 0;
+        if (!lp) {
+            switch (id) {
+            case kCopyColumn: copyColumn(); return 0;
+            case kRunNoteLine: openNoteLine(); return 0;
+            case kWrapNotes: switchNotesWrap(); return 0;
+            case kNoteTitle: editNoteTitle(); return 0;
+            case kNotesHelp: showCommands(wnd_); return 0;
+            case kLockText: lockText(); return 0;
+            case kCopyLocked: copyLocked(); return 0;
+            }
         }
         if (lp && HWND(lp) == titleBox_ && code == EN_KILLFOCUS) endNoteTitle(true, false);   // a click elsewhere
         if (code != BN_CLICKED) return 0;

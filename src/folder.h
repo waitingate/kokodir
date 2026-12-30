@@ -168,6 +168,17 @@ NoteEdit sortLines(std::wstring_view text, size_t from, size_t to, bool descendi
 // [from, to) of a note in capital or small letters (5.12), as long as before. A locked text in it, or partly in it,
 // stays as it is: in other letters it would never open again.
 NoteEdit changeCase(std::wstring_view text, size_t from, size_t to, bool upper);
+// A table in a note (5.12): the lines around the caret, or around what is selected in one line, up to an empty one; or
+// the lines that a longer selection touches, whole with the line ends that their cells in quotes hold.
+struct NoteTable {
+    size_t from = 0, to = 0;      // its place
+    size_t line = 0;              // where the line with the caret starts
+    size_t caret = 0;             // where what is selected starts
+    size_t first = 0, last = 0;   // the columns meant, if any: not with several lines selected, or all of one's cells
+    bool columns = false;
+    wchar_t mark = 0;             // what parts its cells: tabs, or commas where it has none; 0: it has neither
+};
+NoteTable tableAt(std::wstring_view text, size_t from, size_t to);
 // Something deleted from each line of a note (5.12): the first or last word or character of the lines sortLines would
 // sort; or, in the table that the caret or the cells selected in one line are in, their columns, or all the others.
 // Without such a table nothing: an empty part, for nothing. A line of one cell, such as a title, stays; allButColumn
@@ -182,9 +193,8 @@ NoteEdit sortColumn(std::wstring_view text, size_t from, size_t to, bool descend
 // lacks there, so that the columns stay in step; one of a single cell, such as a title, stays.
 NoteEdit moveColumns(std::wstring_view text, size_t from, size_t to, bool toEnd);
 // That table, or the lines that a longer selection touches, with commas between the cells instead of tabs, or tabs
-// instead of commas (5.12), and quotes where a cell needs them there. tableMark: what parts them now; 0: no table.
+// instead of commas (5.12), and quotes where a cell needs them there.
 NoteEdit swapMarks(std::wstring_view text, size_t from, size_t to);
-wchar_t tableMark(std::wstring_view text, size_t from, size_t to);
 // The lines sortLines would sort without those that look the same as one before them (5.12). Blank lines stay.
 NoteEdit dropRepeats(std::wstring_view text, size_t from, size_t to);
 

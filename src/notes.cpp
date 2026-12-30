@@ -13,6 +13,13 @@ static bool keepsText(const std::string& bytes) {
            (bytes.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()), nullptr, 0));
 }
 
+// The text with a CR and an LF at each line's end, where it has one of the two.
+static std::wstring crLf(std::wstring_view text) {
+    std::wstring s;
+    for (wchar_t c : text) s += c == L'\r' || c == L'\n' ? std::wstring_view(L"\r\n") : std::wstring_view(&c, 1);
+    return s;
+}
+
 // Deleted while the window is open, it is not made anew: read then as empty, it would empty the box, which holds the
 // last copy of the notes. Only a start makes one (create).
 constexpr wchar_t kNotesGone[] = L"The notes' file is gone: here they can only be read; copy them, then start Kokodir "
@@ -116,13 +123,8 @@ bool App::readNotes(bool again) {
     std::erase(back, L'\r');
     notesKept_ = back == all;
     // Then the note shown before, or the last if there are fewer now; each kept as the box gives it back.
-    std::wstring crLf;
-    for (wchar_t c : text) {
-        if (c == L'\n') crLf += L'\r';
-        crLf += c;
-    }
     std::vector<Note> was = std::exchange(notePages_, {});
-    for (std::wstring& note : splitNotes(crLf))   // the title taken off first: a braced list runs in order
+    for (std::wstring& note : splitNotes(crLf(text)))   // the title taken off first: a braced list runs in order
         notePages_.push_back({takeTitle(note), std::move(note)});
     if (notePages_.size() > size_t(kMaxNotes)) {   // the page breaks past the last are none the notes can keep
         notePages_.erase(notePages_.begin() + kMaxNotes, notePages_.end());
@@ -275,12 +277,7 @@ void App::copyColumn() {
     const std::wstring all = notesPicked(notes_, from, to);
     const NoteEdit s = cutLines(all, from, to, LineCut::allButColumn);
     if (s.from == s.to) return;   // no column is meant there, and the item is gray
-    std::wstring text;
-    for (wchar_t c : s.text) {
-        text += c;
-        if (c == L'\r') text += L'\n';
-    }
-    if (copyText(wnd_, text)) setMessage(digits(s.lines) + L" line(s) copied");
+    if (copyText(wnd_, crLf(s.text))) setMessage(digits(s.lines) + L" line(s) copied");
     else warn(L"Can't put the column on the clipboard");
 }
 

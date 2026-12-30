@@ -1590,9 +1590,8 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(lines), L"&Lines");
     DWORD from = 0, to = 0;
     const std::wstring all = notesPicked(notes, from, to);
-    const wchar_t mark = tableMark(all, from, to);
-    const NoteEdit meant = cutLines(all, from, to, LineCut::column);
-    const UINT copy = meant.from < meant.to ? MF_STRING : MF_GRAYED, column = readOnly ? MF_GRAYED : copy;
+    const NoteTable here = tableAt(all, from, to);
+    const UINT copy = here.columns ? MF_STRING : MF_GRAYED, column = readOnly ? MF_GRAYED : copy;
     AppendMenuW(table, column, kSortColumn, L"&1 Sort by this column, A to Z");
     AppendMenuW(table, column, kSortColumn + 1, L"&2 Sort by this column, Z to A");
     AppendMenuW(table, column, kSortColumn + 2, L"&3 A to Z, first line too");
@@ -1604,14 +1603,14 @@ HMENU notesMenu(HWND notes, bool selected) {
     AppendMenuW(table, column, kCutLines + 4, L"&8 Delete this column");
     AppendMenuW(table, column, kCutLines + 5, L"&9 Delete other columns");
     AppendMenuW(table, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(table, readOnly || !mark ? MF_GRAYED : MF_STRING, kSwapMarks,
-                mark == L'\t' ? L"&0 Tabs to commas" : L"&0 Commas to tabs");
+    AppendMenuW(table, readOnly || !here.mark ? MF_GRAYED : MF_STRING, kSwapMarks,
+                here.mark == L'\t' ? L"&0 Tabs to commas" : L"&0 Commas to tabs");
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(table), L"&Table");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, notesWrap(notes) ? MF_CHECKED : MF_STRING, kWrapNotes, L"&Word wrap");   // read-only too
     AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kNoteTitle, L"Change &note title");
     // On a locked text its copy, read-only too; elsewhere a text is locked, which changes the notes.
-    if (!lockedIn(notes).empty()) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this loc&ked text");
+    if (lockedAt(all, from, to).second) AppendMenuW(menu, MF_STRING, kCopyLocked, L"Copy this loc&ked text");
     else AppendMenuW(menu, readOnly ? MF_GRAYED : MF_STRING, kLockText, L"Loc&k a text…");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kNotesHelp, L"Co&mmands and codes");   // how to run a line on the selection
@@ -1644,7 +1643,8 @@ std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to) {
 // tom.h gives it none
 __CRT_UUID_DECL(ITextDocument, 0x8CC497C0, 0xA1DF, 0x11CE, 0x80, 0x98, 0, 0xAA, 0, 0x47, 0xBE, 0x5D)
 
-// Not over a selection, by EM_REPLACESEL: Undo would select that again and show its end.
+// Not over a selection, by EM_REPLACESEL: Undo would select that again and show its end. Nor by EM_SETTEXTEX, which
+// puts in the whole note and needs no BSTR (OLEAUT32): Undo then loses text from one with an accent (U+0301) or U+FE0F.
 void notesPut(HWND notes, size_t from, size_t to, const std::wstring& text) {
     Com<IUnknown> box;
     Com<ITextRange> part;
@@ -1653,13 +1653,6 @@ void notesPut(HWND notes, size_t from, size_t to, const std::wstring& text) {
     BSTR s = SysAllocStringLen(text.c_str(), UINT(text.size()));   // without it SetText would delete the part
     if (s && all && SUCCEEDED(all->Range(LONG(from), LONG(to), part.put()))) part->SetText(s);
     SysFreeString(s);
-}
-
-std::wstring lockedIn(HWND notes) {
-    DWORD from = 0, to = 0;
-    std::wstring text = notesPicked(notes, from, to);
-    auto [at, size] = lockedAt(text, from, to);
-    return size ? text.substr(at + 2, size - 3) : std::wstring();
 }
 
 void serveNotes(HWND notes) {

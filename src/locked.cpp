@@ -265,7 +265,10 @@ void App::lockText() {
 }
 
 void App::copyLocked() {
-    std::optional<std::wstring> text = unlock(lockedIn(notes_), L"Not copied");
+    DWORD from = 0, to = 0;
+    const std::wstring note = notesPicked(notes_, from, to);
+    const auto [at, size] = lockedAt(note, from, to);   // the one the caret or the selection is inside
+    std::optional<std::wstring> text = unlock(size ? note.substr(at + 2, size - 3) : L"", L"Not copied");
     if (!text) return;
     if (copyText(wnd_, *text, true)) setMessage(L"Copied what was locked");
     else warn(L"Not copied");

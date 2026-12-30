@@ -257,15 +257,15 @@ Open-ByKey
 Press 'T1'
 $sorted = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -eq "name`tleft`r`ntea`t3`r`nmilk`t12") { $t } } 5000
 Check ([bool]$sorted) "the menu key, T and 1 in the notes sort a table by the column of the cell selected"
-Post $box 0x100 0x31 0x40000001   # WM_KEYDOWN, a repeat of a key held
-Start-Sleep -Milliseconds 500
-$t = [Ui]::ItemText($win, $notes)
-Check ($sorted -and $t -eq $sorted) "...and the 1 held on types nothing into it ('$($t -replace '\s+', ' ')')"
+Post $box 0x100 0x31 0x40000001   # WM_KEYDOWN, a repeat of a key held; then a blank pressed, handled after it
+Post $box 0x100 0x20 1
+$t = WaitFor { $t = [Ui]::ItemText($win, $notes); if ($t -ne $sorted) { $t } } 5000
+Check ($sorted -and $t -eq "name`t left`r`ntea`t3`r`nmilk`t12") `
+  "...and the 1 held on types nothing into it, but a key pressed after it does ('$($t -replace '\s+', ' ')')"
 [void][Ui]::SendMessage($box, 0xC, [IntPtr]::Zero, 'tea 12')
 [void][Ui]::SendMessage($box, 0xB1, [IntPtr]::Zero, [IntPtr]6)
 Open-ByKey
 Press 'T1'
-Start-Sleep -Milliseconds 500
 $t = [Ui]::ItemText($win, $notes)
 Open-ByKey
 Press 'L8'

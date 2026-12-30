@@ -1830,7 +1830,7 @@ int main(int argc, char** argv) {
     CHECK_EQ(swapped(L"a,b\r1,\"c\rd, x\",e\rf,g", 9, 99), L"a,b\r[1\t\"c\rd, x\"\te\rf\tg]");
     CHECK_EQ(swapped(L"a\tb\r\"c\rd\"\te\rf\tg", 7, 13), L"a\tb\r[\"c\rd\",e\rf,g]");
     CHECK_EQ(swapped(L"1,\"b\rc, x\rd\",e\rf,g", 5, 11), L"[1\t\"b\rc, x\rd\"\te]\rf,g");   // all of it in that cell
-    CHECK(tableMark(L"1\t\"a\rb, x\rc\rd\"\te", 5, 11) == L'\t');   // two lines of a cell are no CSV of their own
+    CHECK(tableAt(L"1\t\"a\rb, x\rc\rd\"\te", 5, 11).mark == L'\t');   // two lines of a cell are no CSV of their own
     CHECK_EQ(swapped(L"a\tb\r\t", 0, 5), L"[a,b\r,]");   // a last line of empty cells
     CHECK_EQ(swapped(L"a b\rc", 0, 0), L"none");
     CHECK_EQ(swapped(L"a\tb\r\rc\td", 4, 4), L"none");   // in the empty line between two
@@ -1842,8 +1842,14 @@ int main(int argc, char** argv) {
         ULONGLONG start = GetTickCount64();
         CHECK(swapMarks(L"a\t{" + json, 0, 0).text.size() == 900005 && GetTickCount64() - start < 1500);
     }
-    CHECK(tableMark(L"a,b\r\rc\td", 0, 0) == L',' && tableMark(L"a,b\r\rc\td", 6, 6) == L'\t' &&
-          !tableMark(L"a", 0, 0));
+    {   // nor do many blocks parted by empty lines, each with a cell in quotes that starts and ends with a line end
+        std::wstring blocks;
+        while (blocks.size() < 150000) blocks += L"name,\"\r  some text\r\"\r\r";
+        ULONGLONG start = GetTickCount64();
+        CHECK(!tableAt(blocks, blocks.size(), blocks.size()).mark && GetTickCount64() - start < 1500);
+    }
+    CHECK(tableAt(L"a,b\r\rc\td", 0, 0).mark == L',' && tableAt(L"a,b\r\rc\td", 6, 6).mark == L'\t' &&
+          !tableAt(L"a", 0, 0).mark);
     // Lines that look the same as one before go (5.12), blanks at their end aside, but not blank ones. Case counts.
     auto once = [](std::wstring text, size_t from, size_t to) {
         NoteEdit s = dropRepeats(text, from, to);
