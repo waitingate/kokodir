@@ -11967,9 +11967,11 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         return exists(part);
     };
     auto bigRun = [=](const std::vector<std::wstring>& names) { return atWork(names, bigPart); };
-    // A file of that many MB that takes no time to make: nothing is written to it.
+    // A file of that many MB that takes no time to make, nor room on the disk: nothing is written to it (sparse).
     auto roomy = [=](const wchar_t* name, int mb) {
         HANDLE f = CreateFileW(inWords(name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        DWORD n = 0;
+        DeviceIoControl(f, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &n, nullptr);
         LARGE_INTEGER size;
         size.QuadPart = LONGLONG(mb) << 20;
         SetFilePointerEx(f, size, nullptr, FILE_BEGIN);
@@ -12001,8 +12003,10 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             for (const std::wstring& name : manyNames) writeFile(inWords(name), "n");
             writeFile(L"\\\\?\\" + inWords(L"tail."), "tail");
             writeFile(L"\\\\?\\" + inWords(L"ends..b64"), "Zm9v\n");
-            // Long enough to turn into letters for a step to act meanwhile: one it stops, one it lets end.
-            roomy(L"big.bin", 256);
+            // Long enough to turn into letters, or to lock, for a step to act meanwhile: one it stops well before its
+            // end, however fast the PC, one it stops at the half, and one it lets end.
+            roomy(L"big.bin", 4096);
+            roomy(L"half.bin", 256);
             roomy(L"mid.bin", 64);
             open(wordsDir, Nav::New);
         },
@@ -12010,7 +12014,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             uint64_t big = 0;   // as the list has it: what a run counts its percent from
             for (int row = 0; row < list_.count(); ++row)
                 if (list_.at(row).name == L"big.bin") big = list_.at(row).size;
-            return at(wordsDir) && list_.count() == 34 && big == 256ull << 20;
+            return at(wordsDir) && list_.count() == 35 && big == 4ull << 30;
         }, 20000);
     add(L"a line that starts with a colon and is no word runs nothing and names the words, typed or from a note, "
         L"which asks nothing (5.14)",
@@ -12904,13 +12908,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] {
             *wordStep = 0;
             wordQueued->first = 0;
-            typeWord({L"big.bin"}, L":lock");
+            typeWord({L"half.bin"}, L":lock");
         },
         [=, this] {
-            const std::wstring now = message(), locking = L"Locking big.bin, ";
+            const std::wstring now = message(), locking = L"Locking half.bin, ";
             if (!*wordStep && now.starts_with(locking))
                 wordQueued->first = std::wcstoul(now.c_str() + locking.size(), nullptr, 10);
-            if (!*wordStep && exists(inWords(L"big.bin.klock.part"))) {
+            if (!*wordStep && exists(inWords(L"half.bin.klock.part"))) {
                 *wordStep = 1;
                 goTo(L":stop");
                 MSG m;
@@ -12921,7 +12925,7 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             }
             selfTest_->note = message() + L", up to " + std::to_wstring(wordQueued->first) + L"%";
             return *wordStep && message() == L"Stopped: 0 of 1 files done" && wordQueued->first >= 25 &&
-                   wordQueued->first <= 75 && !exists(inWords(L"big.bin.klock")) && partsLeft() == onePart;
+                   wordQueued->first <= 75 && !exists(inWords(L"half.bin.klock")) && partsLeft() == onePart;
         }, 30000);
     add(L"(a long file locked, and its locked file under another name)",
         [=, this] { typeWord({L"mid.bin"}, L":lock"); },

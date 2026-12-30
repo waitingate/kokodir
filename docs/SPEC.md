@@ -2786,7 +2786,7 @@ expected result:
     ask again it runs unasked. 16 files ask, typed too; with a yes, and the
     window busy until all are made, the run has left its end in the queue
     and of how far it is no more than one message for each 50 ms it took.
-    During a run on a file of 256 MB no writer gets the file and the status
+    During a run on a file of 4 GB no writer gets the file and the status
     bar says how far it is; another word is turned down, and what that said
     is still there 300 ms later; with its 3 seconds over (the test ends them)
     the run says again how far it is, and `:stop` ends it with no unfinished
@@ -2841,11 +2841,11 @@ expected result:
     half, are wiped when the file is through; nor has the run of one a typed
     password did not open any of that password, the worker's copy of it being
     wiped at the end of its go. A file that another program mapped a view of
-    to write through is not locked, in Windows' words. During `:lock` on 256
-    MB the status bar says how far it is, another word that it is still
-    locking, and `:stop` ends it with no unfinished file; its unfinished file
-    comes when the worker has said between 25% and 75%, the first reading
-    being the half; and `:stop` ends `:unlock` of 64 MB so. From a notes line
+    to write through is not locked, in Windows' words. During `:lock` on 4 GB
+    the status bar says how far it is, another word that it is still locking,
+    and `:stop` ends it with no unfinished file; on 256 MB that file comes
+    when the worker has said between 25% and 75%, the first reading being the
+    half; and `:stop` ends `:unlock` of 64 MB so. From a notes line
     the word asks as their lines do, and an unfinished locked file left there
     is not written over. A name ending in a period, and a `.klock` file whose
     new file would get one, are turned down. Windows signing out during a run
@@ -2918,7 +2918,7 @@ crash or hang (in the checks' own temp folder, never the user's crash log):
   server that never answers (one of `192.0.2.100` to `.254`, chosen at random,
   none that the self-test uses), the window goes at once and the process stays
   until the lookup is done, then exits with 0 (4.9).
-- A close during a word's run (5.14), on a file of 512 MB: the window stays
+- A close during a word's run (5.14), on a file of 4 GB: the window stays
   and, half a second later, still says why ("Still encoding big.bin: closing
   again stops it"); at the next close the window goes, the process ends by
   itself, and neither an unfinished file nor a `.b64` is left.

@@ -679,12 +679,12 @@ Check ($second -eq 'tea' -and (Select-String -Path $ini -Pattern '^NotesPage=2$'
   "with NotesPage=2 in kokodir.ini it starts on the second note, and keeps that as it closes (shown: '$second')"
 
 # A word's run (5.14) and the window's close: the first close leaves the window and says why, the next one stops the
-# run with the window, and the process ends once the unfinished file is removed. On a file of 512 MB that takes no
-# time to make, as nothing is written to it: its run is still on when the second close comes.
+# run with the window, and the process ends once the unfinished file is removed. On a file of 4 GB that takes no
+# time to make, as nothing is written to it: its run is still on when the second close comes, however fast the PC.
 $words = Join-Path $dir 'words'
 New-Item -ItemType Directory $words | Out-Null
 $big = Join-Path $words 'big.bin'
-$file = [IO.File]::Create($big); $file.SetLength(512MB); $file.Close()
+$file = [IO.File]::Create($big); $file.SetLength(4GB); $file.Close()
 $p = StartQuiet $copy "`"$big`""
 [void](WaitFor { $p.Refresh(); $p.HasExited -or ($p.MainWindowHandle -ne [IntPtr]::Zero -and
                  [KokodirHelp]::Ask($p.MainWindowHandle, 108, 0x1032, 0) -eq 1) } 10000)   # LVM_GETSELECTEDCOUNT: shown, selected
