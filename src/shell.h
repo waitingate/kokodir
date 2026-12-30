@@ -266,10 +266,6 @@ void scrollAcross(HWND notes, LONG x);
 HMENU notesMenu(HWND notes, bool selected);
 // The notes' text, each line ended by one character as the box itself counts them, and where its selection is in it.
 std::wstring notesPicked(HWND notes, DWORD& from, DWORD& to);
-// Clears the stack that the next call will use. The notes' box looks at a character there that it never set: where that
-// is the first half of a surrogate pair, as the low half of an address can be, it loses the character in front of an
-// emoji with U+FE0F behind it, by ITextRange::SetText, and on Windows on ARM as it is given its text.
-void clearStack();
 // Puts `text` over [from, to) of it, one step for Undo, which puts the caret back where it was.
 void notesPut(HWND notes, size_t from, size_t to, const std::wstring& text);
 

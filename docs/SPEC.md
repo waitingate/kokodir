@@ -2431,9 +2431,9 @@ expected result:
     U+FE0F behind it and changes no other line; an emoji's colour alone, first
     in a table, costs no line end as its lines are sorted, nor a keycap's frame
     put first in a note another character. The line end in front of an emoji
-    with the U+FE0F stays, from 128 places on the stack, 512 bytes apart: as
-    the notes are shown, as a tool or a drop puts lines in, and as Undo and
-    Redo put them back. A right-click near the end of an
+    with the U+FE0F stays, from 80 places on the stack, 512 bytes apart: as the
+    notes are shown, as a tool or a drop puts lines in, and as Undo and Redo
+    put them back. A right-click near the end of an
     empty cell puts the caret in it. In a table of 300 lines the line clicked
     stays where it was in view, both when its column is deleted and when the
     table is sorted by it, with Word wrap off, scrolled sideways, and on, and

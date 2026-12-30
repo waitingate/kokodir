@@ -658,7 +658,7 @@ CloseIt $p
 $saved = [IO.File]::ReadAllText($notesFile)
 Check ($closed -and $saved -eq 'typed just now') `
   "notes changed just before the window closes are saved as it closes ('$saved', closed at once: $closed)"
-# Lines that start with an emoji: Windows' box can lose the line end in front of the first (clearStack in src\shell.h),
+# Lines that start with an emoji: Windows' box can lose the line end in front of the first (wWinMain in src\main.cpp),
 # in one window and not in the next, and notes it doesn't give back as their file has them can only be read.
 $emoji = "$([char]0x2714)$([char]0xFE0F)"   # a check mark, with the unseen U+FE0F behind it
 $list = "Buy:`r`n$emoji milk`r`n$emoji tea"

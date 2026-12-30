@@ -198,6 +198,12 @@ void showCommands(HWND owner) {
 // ---------------------------------------------------------------- start
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    // Windows' rich edit box, which the notes are in, looks at a character on the stack that it never set. Where part of
+    // an address was left there that is D800 to DBFF, half of a surrogate pair, the box loses the character in front of
+    // an emoji with U+FE0F behind it. A stack starts at a 64 KB boundary, so those addresses are in its 10th KB: the
+    // first 10 are left unused here.
+    [[maybe_unused]] volatile char room[10 * 1024];
+    room[0] = 0;   // or the compiler leaves it out
     // DLLs that Windows loads by name come from System32 only, never from the exe's folder: a planted
     // propsys.dll next to kokodir.exe (in Downloads, say) would run inside the app.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);

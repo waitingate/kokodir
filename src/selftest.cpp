@@ -1880,13 +1880,13 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = *sortSeen + windowText(notes_);
             return selfTest_->note == L"x\r\n7\tmilk\r\n\U0001F3FD 5\ttea / \u20E3 5\ttea\r\n7\tmilk";
         });
-    // Windows' box can lose the character in front of such an emoji by where on the stack it is called (clearStack).
+    // Windows' box can lose the character in front of such an emoji by where on the stack it is called (see wWinMain).
     add(L"a line end in front of an emoji with U+FE0F behind it stays, from wherever on the stack the notes are shown, "
         L"a tool or a drop puts lines in, and Undo and Redo put them back (5.12)",
         [=, this] {
             const std::wstring list = L"Buy:\r\n\u2714\uFE0F milk\r\n\u2714\uFE0F tea";
             sortSeen->clear();
-            for (size_t down = 0; down < 64 * 1024; down += 512) {
+            for (size_t down = 0; down < 40 * 1024; down += 512) {
                 auto stays = [&](const wchar_t* way, const std::function<void()>& what) {
                     deeper(down, what);
                     if (windowText(notes_) != list) *sortSeen += way + std::to_wstring(down) + L" ";

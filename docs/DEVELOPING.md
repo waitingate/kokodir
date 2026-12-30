@@ -266,9 +266,9 @@ The notes (5.12):
   `kSortNotes`, `kUpperNotes`, `kRunNoteLine` and the others by them in
   `shell.h`. A drop with the right button gets no menu. What Lines and Table do
   goes in through the box's own objects (`notesPut`, `ITextRange`), not over a
-  selection, which Undo would select again. The stack is cleared before the
-  box's own code runs (`clearStack`), or it can lose a character in front of an
-  emoji. With nothing selected `hintProc`
+  selection, which Undo would select again. `wWinMain` leaves the first 10 KB
+  of the stack unused, or the box can lose a character in front of an emoji.
+  With nothing selected `hintProc`
   shows the menu for a right click and for the menu key: the box would do it
   for the place nearest to the menu, not the caret's. A key held on after it
   chose from a menu, this one or another, is dropped in `App::handleKey`
