@@ -971,7 +971,15 @@ LRESULT App::onMessage(UINT msg, WPARAM wp, LPARAM lp) {
         if (r.path.empty() || refused(r.path) || !reaches(parentPath(r.path))) return 0;
         std::optional<std::wstring> made = renameItem(wnd_, r.path, r.name);
         // Closing the box can be a tab switch's doing: the folder's watch sees the change if it is shown again.
-        if (made && r.visit == list_.visit()) refresh(ViewState::selecting(*made));
+        if (made && r.visit == list_.visit()) {
+            ViewState view = ViewState::selecting(*made);
+            view.focusRow = list_.focused();   // for the item in its place, when the filter hides the new name
+            Item item;
+            item.name = *made;
+            if (!ItemFilter(windowText(filter_)).matches(item))
+                setMessage(L"Renamed to \"" + *made + L"\"; the filter hides it");
+            refresh(std::move(view));
+        }
         // No to Windows' question says nothing; an item Windows does not find it had no question about (4.4).
         if (!made && !pidlFromPath(r.path))
             warn(L"Not renamed: Windows can't find \"" + leafName(r.path) + L"\"; F5 reads the folder again");
@@ -1815,7 +1823,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     list_.setListing(std::move(listing));
     if (inTree && treeNames != list_.treeNames(marks)) tree_.refreshFolder(t.path);
     int row = list_.select(view.select, view.focus);
-    if (row < 0 && !requested && view.focusRow >= 0 && list_.count() > 0)   // the focused item is gone (4.5):
+    if (row < 0 && view.focusRow >= 0 && list_.count() > 0)   // the focused item is gone (4.5) or hidden (4.6):
         row = list_.focusRow(std::min(view.focusRow, list_.count() - 1));   // the item in its place takes the focus
     if (reload && !requested) list_.keepAnchor();
     if (view.top >= 0) list_.scrollToRow(view.top);   // a refresh keeps the scroll position (4.5)...

@@ -3262,6 +3262,33 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
                    list_.selectedNames() == std::vector<std::wstring>{L"trimmed.txt"};
         });
     removeListed(L"(remove the renamed file)", L"trimmed.txt");
+    // The one in the middle is renamed: neither the first row nor the last would do for "in its place".
+    add(L"(three files to filter)",
+        [=, this] {
+            for (const wchar_t* name : {L"kept 1.txt", L"kept 2.txt", L"kept 3.txt"}) writeFile(path(name));
+            refresh();
+        },
+        [=, this] { return idle() && listed(L"kept 3.txt"); });
+    add(L"a rename to a name the filter hides says so, and the item in its place takes the focus (4.6)",
+        [=, this] {
+            SetWindowTextW(filter_, L"kept");
+            focusRow(L"kept 2.txt");
+            selfTestKey(VK_F2);
+            renameTo(L"other.txt");
+        },
+        [=, this] {
+            selfTest_->note = message() + L", focused " + list_.focusedName();
+            return idle() && exists(path(L"other.txt")) && list_.count() == 2 &&
+                   selfTest_->note == L"Renamed to \"other.txt\"; the filter hides it, focused kept 3.txt";
+        });
+    add(L"(all shown, and those files removed)",
+        [=, this] {
+            SetWindowTextW(filter_, L"");
+            for (const wchar_t* name : {L"kept 1.txt", L"kept 2.txt", L"kept 3.txt", L"other.txt"})
+                DeleteFileW(path(name).c_str());
+            refresh();
+        },
+        [=, this] { return idle() && !listed(L"kept 3.txt") && !listed(L"other.txt"); });
     // Listed still, but gone: a share can answer from Windows' cache for minutes (4.5). Windows finds nothing to work
     // on, and shows no box.
     auto notThere = [=, this] {

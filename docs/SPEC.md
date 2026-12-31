@@ -236,11 +236,13 @@ What the user sees. Each rule must hold in every situation.
   list is still on their folder and nothing was selected there meanwhile. A
   folder shown since, even the same one again, keeps its own selection. A held
   Delete deletes once: its repeats leave that item alone.
-- After creating or renaming an item, that item is selected. A new folder is
-  selected with its name box open, if the list stayed on its folder while it
-  was made (as after a delete). The box waits until the folder is made and read
-  (a slow share), and only opens if the user hasn't started typing in another
-  box in the meantime (a rename, a note's title), and no question is up.
+- After creating or renaming an item, that item is selected. One renamed to a
+  name the filter hides leaves the list: the status bar says so, and the item
+  in its place takes the focus. A new folder is selected with its name box
+  open, if the list stayed on its folder while it was made (as after a delete).
+  The box waits until the folder is made and read (a slow share), and only
+  opens if the user hasn't started typing in another box in the meantime (a
+  rename, a note's title), and no question is up.
 - Something in the list always has the keyboard focus, so the arrow keys work
   at once.
 - Switching tabs brings back each tab's selection, focus and scroll position;
@@ -2100,8 +2102,9 @@ expected result:
 8. F2 on `name.txt` selects only `name`; a new name keeps `.txt`. Rename on
    the item menu, with the focus moved off the selected file, renames the
    selected file, like F2. The same name, or an empty one, renames nothing.
-   A row whose file is gone: its rename, Delete, Properties, menu and drag say
-   so.
+   Under a filter, a name it hides is told, and the item in its place takes the
+   focus. A row whose file is gone: its rename, Delete, Properties, menu and
+   drag say so.
 9. Delete sends the file to the Recycle Bin (one more item there) and it leaves
    the list. One done after the tab moved on to `sub` leaves `sub` alone. Its
    reply in a later visit keeps that visit's selection; in its own visit, it
