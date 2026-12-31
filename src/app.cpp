@@ -1744,6 +1744,7 @@ void App::onLoaded(Listing&& listing, UINT generation) {
     if (t.forward.size() > kMaxHistory) t.forward.erase(t.forward.begin());
 
     ViewState view = std::move(p.view);
+    if (view.yields && !list_.selection().empty()) view = {};
     if (!listing.file.empty()) {   // the tab's own folder turned out to be a file (4.3)
         view = ViewState::selecting(listing.file);
         // Another folder than the one a refresh began in, so it starts unfiltered (5.4). A tab switch cleared the
@@ -2215,8 +2216,9 @@ void App::deleteNode(const std::wstring& path, bool permanently) {
 }
 
 // A big delete takes minutes (4.7): once the list has left the folder, even to come back, the selection and scroll are
-// that visit's own (the folder's watch sees a change).
+// that visit's own (the folder's watch sees a change). So is what was selected here since: the delete left nothing.
 void App::onDeleted(UINT visit, ViewState view) {
+    view.yields = true;
     if (visit == list_.visit()) refresh(std::move(view));
 }
 

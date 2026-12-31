@@ -232,9 +232,9 @@ What the user sees. Each rule must hold in every situation.
 ### 4.6 Selection and focus
 - Going up (or back to a parent) selects the folder you came from.
 - After a delete, the item that followed the deleted ones is selected, if the
-  list is still on their folder. A folder shown since, even the same one again,
-  keeps its own selection. A held Delete deletes once: its repeats leave that
-  item alone.
+  list is still on their folder and nothing was selected there meanwhile. A
+  folder shown since, even the same one again, keeps its own selection. A held
+  Delete deletes once: its repeats leave that item alone.
 - After creating or renaming an item, that item is selected. A new folder is
   selected with its name box open, if the list stayed on its folder while it
   was made (as after a delete). The box waits until the folder is made and read
@@ -2100,9 +2100,9 @@ expected result:
 9. Delete sends the file to the Recycle Bin (one more item there) and it leaves
    the list. One done after the tab moved on to `sub` leaves `sub` alone. Its
    reply in a later visit keeps that visit's selection; in its own visit, it
-   selects the item that followed. A held Delete's repeats delete nothing more.
-   Delete on a tree node returns at once; the folder goes to the Recycle Bin on
-   a worker.
+   selects the item that followed, but not in place of one selected meanwhile.
+   A held Delete's repeats delete nothing more. Delete on a tree node returns
+   at once; the folder goes to the Recycle Bin on a worker.
 10. A file another program creates in the folder shows up by itself. A second
     of change notices, one at every tick, reads the folder a few times, at
     least once while they come and once after the last. A notice about an item

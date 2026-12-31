@@ -17,6 +17,7 @@ struct ViewState {                  // what to select and scroll to after a fold
     int top = -1;
     int focusRow = -1;              // where 'focus' was: when it is gone, the item in its place takes the focus
     bool rename = false;            // start renaming 'focus'
+    bool yields = false;            // to what the user has selected by then (4.6)
 
     static ViewState selecting(const std::wstring& name, bool renames = false) {
         return {{name}, name, -1, -1, renames};

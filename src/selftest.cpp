@@ -4511,10 +4511,23 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return GetTickCount64() - selfTest_->startTick >= 300 && idle() && list_.focusedName() == L"added.txt";
         });
     add(L"...and in the visit it began in, it selects what followed the deleted items (4.6)",
-        [=, this] { onDeleted(list_.visit(), ViewState::selecting(L"file1.txt")); },
+        [=, this] {
+            list_.select({}, L"added.txt");   // as the delete left it
+            onDeleted(list_.visit(), ViewState::selecting(L"file1.txt"));
+        },
         [=, this] {
             selfTest_->note = L"focused " + list_.focusedName();
             return idle() && list_.focusedName() == L"file1.txt";
+        });
+    add(L"...but not in place of what was selected meanwhile, even while the folder is read again (4.6)",
+        [=, this] {
+            list_.select({}, L"file1.txt");
+            onDeleted(list_.visit(), ViewState::selecting(L"file1.txt"));
+            list_.select({L"added.txt"}, L"added.txt");
+        },
+        [=, this] {
+            selfTest_->note = L"focused " + list_.focusedName();
+            return idle() && list_.selectedNames() == std::vector<std::wstring>{L"added.txt"};
         });
     add(L"a move that replaces a refresh keeps a newer request to select an item, for when the move fails (4.6)",
         [=, this] {
