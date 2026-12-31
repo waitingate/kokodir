@@ -1533,7 +1533,10 @@ bool App::onKey(const Key& key) {
     }
     if (focus == list) {
         if (k == VK_RETURN) { activate(ctrl); return true; }
-        if (k == VK_DELETE) { deleteSelection(shift); return true; }
+        if (k == VK_DELETE) {   // held on, it would delete the item selected afterwards too, and the next (4.6)
+            if (!key.repeat) deleteSelection(shift);
+            return true;
+        }
         if (k == VK_F2) {   // the focused item when it is selected, as Rename on the menu (itemVerb)
             std::vector<int> rows = list_.selection();
             int focused = list_.focused();

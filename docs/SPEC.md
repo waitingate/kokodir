@@ -233,7 +233,8 @@ What the user sees. Each rule must hold in every situation.
 - Going up (or back to a parent) selects the folder you came from.
 - After a delete, the item that followed the deleted ones is selected, if the
   list is still on their folder. A folder shown since, even the same one again,
-  keeps its own selection.
+  keeps its own selection. A held Delete deletes once: its repeats leave that
+  item alone.
 - After creating or renaming an item, that item is selected. A new folder is
   selected with its name box open, if the list stayed on its folder while it
   was made (as after a delete). The box waits until the folder is made and read
@@ -923,8 +924,9 @@ as the list after a folder opened from the address bar or the notes, the notes
 after a note's title (5.12), or a question Kokodir asks right then: before a
 notes line runs (5.12), or before more than 15 files open (5.4). In the notes,
 Enter alone still types new lines: the Enter pressed in them, until they are
-given the focus anew. Any key that chose from a menu, held on, does nothing
-more: a number would type over the lines it has just sorted (5.12).
+given the focus anew. Delete in the list acts once too (4.6). Any key that
+chose from a menu, held on, does nothing more: a number would type over the
+lines it has just sorted (5.12).
 
 ### 5.10 Command line
 Options start with `-`; the folder options take their folder after `=`. No
@@ -2098,8 +2100,9 @@ expected result:
 9. Delete sends the file to the Recycle Bin (one more item there) and it leaves
    the list. One done after the tab moved on to `sub` leaves `sub` alone. Its
    reply in a later visit keeps that visit's selection; in its own visit, it
-   selects the item that followed. Delete on a tree node returns at once; the
-   folder goes to the Recycle Bin on a worker.
+   selects the item that followed. A held Delete's repeats delete nothing more.
+   Delete on a tree node returns at once; the folder goes to the Recycle Bin on
+   a worker.
 10. A file another program creates in the folder shows up by itself. A second
     of change notices, one at every tick, reads the folder a few times, at
     least once while they come and once after the last. A notice about an item

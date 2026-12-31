@@ -3358,6 +3358,17 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             return after > binBefore->items;
         },
         30000);
+    // The item selected then is not the one the key was pressed for, so a repeat must not take it too.
+    add(L"a held Delete deletes once: its repeats leave the item selected after it alone (4.6)",
+        [=, this] {
+            int before = deletesStarted_;
+            for (int i = 0; i < 3; ++i) onKey({WM_KEYDOWN, VK_DELETE, list_.hwnd(), false, false, false, true});
+            selfTest_->note = std::to_wstring(deletesStarted_ - before) + L" more delete(s)";
+        },
+        [=, this] {
+            return selfTest_->note.starts_with(L"0 ") && exists(path(next)) &&
+                   list_.selectedNames() == std::vector<std::wstring>{next};
+        });
     // A big delete takes minutes: what it selects afterwards is about its own folder, not one shown since.
     auto readsSince = std::make_shared<UINT>(0);
     auto keptName = std::make_shared<std::wstring>();
