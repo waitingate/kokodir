@@ -907,14 +907,15 @@ bool copyText(HWND owner, const std::wstring& text, bool secret) {
     return ok;
 }
 
-void dragOut(HWND owner, const std::wstring& dir, const std::vector<Item>& items) {
+bool dragOut(HWND owner, const std::wstring& dir, const std::vector<Item>& items) {
     Com<IDataObject> obj = shellObject<IDataObject>(owner, dir, items);
-    if (!obj) return;
+    if (!obj) return false;
     // A drive of This PC's can be copied or linked to, as Explorer drags one, never moved: Windows gives a drive no
     // SFGAO_CANMOVE, and a drop would offer to move all of it.
     DWORD allowed = DROPEFFECT_COPY | DROPEFFECT_LINK | (dir.empty() ? 0 : DROPEFFECT_MOVE);
     DWORD effect = 0;
     SHDoDragDrop(owner, obj.get(), nullptr, allowed, &effect);
+    return true;
 }
 
 // ---------------------------------------------------------------- shortcuts

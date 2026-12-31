@@ -198,7 +198,8 @@ What the user sees. Each rule must hold in every situation.
 - When Windows finds nothing to rename or delete (a file gone, but listed still
   from a share's cache, 4.5), it shows no window: the status bar says so ("Not
   renamed: Windows can't find ...", "Not deleted: Windows can't find what was
-  selected").
+  selected"). So it does for the menu, Properties or a drag of one ("Windows
+  can't find what is selected").
 - An unreachable place never brings up a Windows "can't access" window. For
   example, a shortcut to a folder on a server that is off gives the status
   message and is not handed to Windows.
@@ -2098,7 +2099,8 @@ expected result:
 8. F2 on `name.txt` selects only `name`; a new name keeps `.txt`. Rename on
    the item menu, with the focus moved off the selected file, renames the
    selected file, like F2. The same name, or an empty one, renames nothing.
-   A row whose file is gone: its rename and its Delete say so.
+   A row whose file is gone: its rename, Delete, Properties, menu and drag say
+   so.
 9. Delete sends the file to the Recycle Bin (one more item there) and it leaves
    the list. One done after the tab moved on to `sub` leaves `sub` alone. Its
    reply in a later visit keeps that visit's selection; in its own visit, it

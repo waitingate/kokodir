@@ -142,7 +142,7 @@ bool copyText(HWND owner, const std::wstring& text, bool secret = false);
 // nothing when it is in none of them (so a file of that name in the folder shown is never run, 5.3); a path or a
 // document name comes back unchanged.
 std::optional<std::wstring> commandProgram(const std::wstring& name, bool tools = true);
-void dragOut(HWND owner, const std::wstring& dir, const std::vector<Item>& items);
+bool dragOut(HWND owner, const std::wstring& dir, const std::vector<Item>& items);   // false: Windows finds no such item
 
 // ---------------------------------------------------------------- shortcuts
 

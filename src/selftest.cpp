@@ -3311,6 +3311,28 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
             selfTest_->note = message();
             return message() == L"Not deleted: Windows can't find what was selected; F5 reads the folder again";
         });
+    add(L"...and so do Properties, the menu and a drag of one, none of which Windows has for it (4.4)",
+        [=, this] {
+            auto seen = std::make_shared<std::wstring>();
+            auto after = [=, this](const wchar_t* what) {
+                *seen += what + (L": " + message()) + L" / ";
+                setMessage(L"");
+            };
+            notThere();
+            selfTestKey(VK_RETURN, false, false, true);
+            after(L"Properties");
+            onContextMenu(list_.hwnd(), {});
+            after(L"menu");
+            NMLISTVIEW begin{};
+            begin.hdr = {list_.hwnd(), UINT_PTR(GetDlgCtrlID(list_.hwnd())), LVN_BEGINDRAG};
+            SendMessageW(wnd_, WM_NOTIFY, begin.hdr.idFrom, reinterpret_cast<LPARAM>(&begin));
+            after(L"drag");
+            selfTest_->note = *seen;
+        },
+        [=, this] {
+            const std::wstring gone = L": Windows can't find what is selected; F5 reads the folder again / ";
+            return selfTest_->note == L"Properties" + gone + L"menu" + gone + L"drag" + gone;
+        });
     add(L"that a tab's folder is not available gets its own 3 seconds too while a word runs (5.14)",
         [=, this] {
             wordWaits_ = 1;

@@ -52,6 +52,9 @@ constexpr FileList::Colors kListColors{RGB(223, 228, 233), RGB(89, 99, 110), RGB
 constexpr COLORREF kButtonHot = RGB(239, 242, 245);    // a button under the mouse, framed in kButtonFrame (5.1)
 constexpr COLORREF kButtonFrame = RGB(209, 217, 224);  // and the whole of one pressed
 
+// For one that is gone, listed still from a share's cache (4.5), Windows has no menu, no Properties and nothing to drag.
+constexpr wchar_t kGone[] = L"Windows can't find what is selected; F5 reads the folder again";
+
 bool is(const std::wstring& verb, const wchar_t* name) { return _wcsicmp(verb.c_str(), name) == 0; }
 // The menu verbs that open an item, here or in a new tab (or window): Kokodir opens folders itself.
 bool isOpenVerb(const std::wstring& verb) { return is(verb, L"open") || is(verb, L"explore"); }
@@ -1187,8 +1190,9 @@ LRESULT App::onNotify(NMHDR* nm) {
         case LVN_BEGINDRAG:
         case LVN_BEGINRDRAG: {
             std::vector<Item> items = list_.selectedItems();
-            if (!items.empty() && !refused(list_.dir(), items) && reaches(list_.dir(), items))
-                dragOut(wnd_, list_.dir(), items);
+            if (!items.empty() && !refused(list_.dir(), items) && reaches(list_.dir(), items) &&
+                !dragOut(wnd_, list_.dir(), items))
+                warn(kGone);
             break;
         }
         }
@@ -1272,7 +1276,9 @@ void App::onContextMenu(HWND from, POINT pt) {
         }
         std::vector<Item> items = list_.selectedItems();
         if (refused(m.dir, items) || !reaches(m.dir, items)) return;
-        showMenu(wnd_, itemMenu(wnd_, m.dir, items).get(), pt, m.dir, [&](const std::wstring& verb) {
+        Com<IContextMenu> menu = itemMenu(wnd_, m.dir, items);
+        if (!menu) return warn(kGone);
+        showMenu(wnd_, menu.get(), pt, m.dir, [&](const std::wstring& verb) {
             if (itemVerb(verb, m)) return true;
             if (list_.shows(m.dir) && !isOpenVerb(verb)) ranCommand();   // a document opened makes a lock file
             return false;
@@ -1481,7 +1487,8 @@ bool App::onKey(const Key& key) {
         if (refused(list_.dir(), items) || !reaches(list_.dir(), items)) return true;
         Com<IContextMenu> menu = items.empty() ? itemMenu(wnd_, list_.dir()) : itemMenu(wnd_, list_.dir(), items);
         ++propertiesAsked_;
-        invokeVerb(wnd_, menu.get(), "properties", list_.dir());
+        if (menu) invokeVerb(wnd_, menu.get(), "properties", list_.dir());
+        else warn(kGone);
         return true;
     }
     if (k == VK_TAB && !ctrl && !alt) {
