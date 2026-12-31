@@ -37,6 +37,8 @@ void App::goToTyped(bool notes) {
         if (!notes) focusEdit(address_);
     };
     std::wstring path = normalizePath(typed);
+    if (isWebPage(typed) && !list_.opensHere(path.substr(0, path.find(L'\\'))))   // no folder of that name here (5.3)
+        path = normalizePath(typed.insert(typed.find_first_not_of(L" \t\""), L"http://"));
     // "..", subfolder names and relative paths (".\x", "a\b") open here: Windows would use Explorer (4.4). So does a
     // shortcut's name, as its path would: only a .lnk's, as a program's name is the PATH's alone (5.3).
     bool relative = isRelativePath(path);

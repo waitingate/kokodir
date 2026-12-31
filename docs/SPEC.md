@@ -550,7 +550,9 @@ buttons and the filter box has a tooltip with its name and key, if it has one
     from nowhere, so it's not found. A web address that ends like a program name
     (`www.example.com`) is not a program: Windows gets it as
     `http://www.example.com`. Only the `www.` in front makes it one:
-    `homework.bat` and `wwwroot` stay program names.
+    `homework.bat` and `wwwroot` stay program names. So is one with a page
+    behind it (`www.example.com/page`), unless the folder shown has a folder
+    `www.example.com`: then it's a path in that.
   - A command's codes for the selection (`%f`, `%n`...) are filled in first
     (5.12).
   - A path that doesn't work, or a command that can't run, stays selected in
@@ -2353,7 +2355,9 @@ expected result:
     returns within 100 ms, and its `Can't find` comes later and leaves the focus
     where it went. A name ending like a program name and starting with `www.` is
     a web address, with `http://` added; without the `www.` it's not a program,
-    and one that only starts with `home`, `ftp` or `www` is no web address.
+    and one that only starts with `home`, `ftp` or `www` is no web address. A
+    notes line `www.name/sub` asks about `http://www.name/sub`; with a folder
+    `www.name` here it opens `sub` in it.
     A name with a blank after its period is not a document's.
 55. A tree folder with 10,000 subfolders shows them all, and the window never
     waits half a second; nor does a tree read that takes 1.5 s (simulated).

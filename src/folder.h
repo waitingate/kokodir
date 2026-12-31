@@ -28,6 +28,7 @@ bool isDirectory(const std::wstring& path);
 bool exists(const std::wstring& path);           // a file or a folder is there
 bool isAbsolutePath(const std::wstring& path);   // "C:\..." or "\\server\...", not a command like "cmd"
 bool isRelativePath(const std::wstring& text);   // ".", "..\x", "sub\deeper": a place here, not a command
+bool isWebPage(const std::wstring& typed);       // "www.example.com/page": a web address without its http://
 // Cleans up a path; "" for This PC. Leaves %VARS% alone: a folder may really be named "%TEMP%".
 std::wstring normalizePath(std::wstring text);
 // Whether a name in the path ends in a period or a blank ("data.", as WSL can make one). Windows drops that end from a

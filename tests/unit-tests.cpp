@@ -777,6 +777,13 @@ int main(int argc, char** argv) {
     CHECK(isRelativePath(L"sub\\deeper"));
     CHECK(isRelativePath(L"a\\b.txt"));                    // a relative file: the loader opens it with Windows
     CHECK(isRelativePath(normalizePath(L"./sub")));
+    // A web address without its scheme and with more than a name: with a / after its first word's www. name.
+    CHECK(isWebPage(L"www.example.com/page") && isWebPage(L"www.example.com/") &&
+          isWebPage(L" \"WWW.example.com:8080/a b\"") && isWebPage(L"www.example.com/?path=a\\b"));
+    CHECK(!isWebPage(L"www.example.com") && !isWebPage(L"www.example.com\\page/sub") &&
+          !isWebPage(L"www.example.com a/b") && !isWebPage(L"example.com/page") && !isWebPage(L"wwwroot/page") &&
+          !isWebPage(L"sub/www.example.com/page") && !isWebPage(L"/www.example.com") && !isWebPage(L"") &&
+          !isWebPage(L" "));
     CHECK(!isRelativePath(L"sub"));                      // a bare name: the list decides (hasFolder)
     CHECK(!isRelativePath(L"cmd"));
     CHECK(!isRelativePath(normalizePath(L"cmd /c dir")));

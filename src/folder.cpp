@@ -187,6 +187,12 @@ bool isRelativePath(const std::wstring& text) {
     return text.find(L'\\') < end && text.find(L':') >= end;
 }
 
+bool isWebPage(const std::wstring& typed) {
+    size_t start = std::min(typed.find_first_not_of(L" \t\""), typed.size());
+    size_t end = typed.find_first_of(L"/\\ \t", start);   // of the first name in it
+    return end != typed.npos && typed[end] == L'/' && toLower(typed.substr(start, 4)) == L"www.";
+}
+
 std::wstring normalizePath(std::wstring p) {
     // Blanks and quotes round it go, but for a "\\?\" path's end, where a blank is the last name's own: from a quote on.
     p.erase(0, p.find_first_not_of(L" \t\""));

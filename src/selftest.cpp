@@ -8794,6 +8794,26 @@ void App::startSelfTest(const std::wstring& dir, const std::wstring& logPath) {
         [=, this] { return idle() && !list_.renaming() && exists(path(L"file1.txt")); });
     add(L"...and with a yes it runs", [=] { noteLine(L"my probe.lnk", 1); },
         [=, this] { return asked->size() == 1 && !fileText(said).empty(); }, 20000);
+    // Answered no, or a browser would open. As a folder's path it would be read, without a question.
+    add(L"www. and a name with a / behind it is a web address without its http:// (5.3)",
+        [=] { noteLine(L"www.kokodir-test.com/sub", 0); },
+        [=, this] { return askedOf(runIt, L"http://www.kokodir-test.com/sub") && message() == L"Not run"; });
+    add(L"(a folder of that name)",
+        [=, this] {
+            for (const wchar_t* name : {L"www.kokodir-test.com", L"www.kokodir-test.com\\sub"})
+                CreateDirectoryW(path(name).c_str(), nullptr);
+            refresh();
+        },
+        [=, this] { return idle() && listed(L"www.kokodir-test.com"); });
+    add(L"...unless there is a folder of that name here: then it is a path in it (5.3)",
+        [=] { noteLine(L"www.kokodir-test.com/sub", 0); },
+        [=, this] { return asked->empty() && at(path(L"www.kokodir-test.com\\sub")); });
+    add(L"(back, and that folder removed)",
+        [=, this] {
+            deleteTree(path(L"www.kokodir-test.com"));
+            open(dir, Nav::New);
+        },
+        [=, this] { return at(dir) && !listed(L"www.kokodir-test.com"); });
     add(L"a line too long for the question to show whole is not run (5.12)",
         [=] { noteLine(L"my probe.lnk " + std::wstring(500, L'x'), 1); },
         [=, this] {
