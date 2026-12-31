@@ -119,8 +119,9 @@ if (-not $Inside) {
   exit 0
 }
 
-# From here on: on the other desktop. An error ends it before its last line, which fails the run.
+# From here on: on the other desktop. An error ends it before its last line, which fails the run, and says why first.
 $ErrorActionPreference = 'Stop'
+trap { "FAIL  line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"; exit 1 }
 [void][Ui]::SetThreadDpiAwarenessContext([IntPtr](-4))   # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 $app = Join-Path $Inside 'app'; $files = Join-Path $Inside 'files'; $ini = Join-Path $app 'kokodir.ini'
 $env:TEMP = $env:TMP = Join-Path $Inside 'temp'   # a copy's crash log
@@ -133,6 +134,8 @@ function Start-Copy([string]$arguments, [string]$title) {   # $p and $win: the c
   $script:win = WaitFor { [Ui]::Windows($p.Id, $class) | Where-Object { [Ui]::Title($_) -eq $title } | Select-Object -First 1 }
 }
 function Boxes { [Ui]::Windows($p.Id, '#32770') }
+# Whether kokodir.ini has that text. While Kokodir writes it, it can't be read: no error then, WaitFor asks again.
+function In-Ini([string]$text) { Select-String -LiteralPath $ini -SimpleMatch $text -Quiet -ErrorAction SilentlyContinue }
 function Open-Menu($control) { Post $win 0x7B ([Ui]::GetDlgItem($win, $control).ToInt64()) -1 }   # WM_CONTEXTMENU, by its key
 # Waits for a menu, reads its lines, and chooses one as the arrow keys and Enter do, or none (Esc). Gives the lines.
 function Choose([string]$line) {
@@ -184,7 +187,7 @@ Check ($was -and $gone -and $back) "the ... menu hides the folder tree and shows
 # Home's menu: this folder as Home, saved at once (5.1).
 Open-Menu $homeButton
 [void](Choose 'Make this folder Home')
-$saved = WaitFor { (Test-Path $ini) -and (Select-String -LiteralPath $ini -SimpleMatch "Home=$files" -Quiet) } 5000
+$saved = WaitFor { In-Ini "Home=$files" } 5000
 Check $saved "Home's menu makes the folder shown Home, in kokodir.ini at once"
 
 # The tree's menu is Windows' own, for the node picked (TVM_SELECTITEM, TVGN_CARET; its first, TVM_GETNEXTITEM).
@@ -326,7 +329,7 @@ $box = Ask-Run
 if ($box) { Post $box 0x471 1; Post $box 0x466 1 }   # TDM_CLICK_VERIFICATION, then IDOK
 $ran = WaitFor { Second }
 if ($ran) { Post $ran 0x10; [void](WaitFor { -not (Second) }) }
-$kept = WaitFor { Select-String -LiteralPath $ini -Pattern '^AskNotes=0$' -Quiet } 5000
+$kept = WaitFor { In-Ini 'AskNotes=0' } 5000
 $again = Ask-Run
 $ran2 = WaitFor { Second }
 if ($ran2) { Post $ran2 0x10; [void](WaitFor { -not (Second) }) }
