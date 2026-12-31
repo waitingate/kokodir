@@ -20,6 +20,7 @@ public static class Ui {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr menu);
+  [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr menu, uint item, uint flags);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr menu, uint item, StringBuilder s, int n, uint flags);
   [DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr devmode, int flags, uint access, IntPtr sa);
   [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr h);
@@ -64,9 +65,12 @@ public static class Ui {
   static extern IntPtr GetText(IntPtr h, uint m, IntPtr w, StringBuilder l);
   public static string ItemText(IntPtr h, int id) { var s = new StringBuilder(512); GetText(GetDlgItem(h, id), 0xD, (IntPtr)512, s); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(64); GetClassName(h, s, 64); return s.ToString(); }
+  static IntPtr Menu(IntPtr menuWindow) { return SendMessage(menuWindow, 0x01E1, IntPtr.Zero, IntPtr.Zero); }   // MN_GETHMENU
+  // Whether the line at that place of an open menu is grayed out (MF_BYPOSITION; MF_GRAYED).
+  public static bool Gray(IntPtr menuWindow, uint at) { return (GetMenuState(Menu(menuWindow), at, 0x400) & 1) != 0; }
   // An open menu's lines, "" for a separator, without what follows a tab or marks a letter.
   public static string[] Lines(IntPtr menuWindow) {
-    IntPtr menu = SendMessage(menuWindow, 0x01E1, IntPtr.Zero, IntPtr.Zero);   // MN_GETHMENU
+    IntPtr menu = Menu(menuWindow);
     var lines = new List<string>();
     for (uint i = 0; i < GetMenuItemCount(menu); i++) {
       var s = new StringBuilder(256); GetMenuString(menu, i, s, 256, 0x400);   // MF_BYPOSITION
@@ -209,9 +213,20 @@ Open-Menu $list
 [void](WaitFor { -not (Boxes) })
 $status = [Ui]::GetDlgItem($win, 109)   # "1 item picked" at the status bar's right end, clicked once it is there
 [void](WaitFor { (Ask 109 0x406) -eq 3 })   # SB_GETPARTS
-Post $status 0x202 0 ([Ui]::Width($status) - 60 + (4 -shl 16))   # WM_LBUTTONUP, left of the grip
+function Open-Picked {   # its menu, and which of its lines are grayed out
+  Post $status 0x202 0 ([Ui]::Width($status) - 60 + (4 -shl 16))   # WM_LBUTTONUP, left of the grip
+  $menu = WaitFor { [Ui]::Windows($p.Id, '#32768') | Select-Object -First 1 }
+  if ($menu) { 0..2 | ForEach-Object { [Ui]::Gray($menu, $_) } }
+}
+$gray = @(Open-Picked) -join ' '
 $lines = @(Choose '')
-Check (($lines -join '|') -eq 'Move here|Copy here|Clear picked items') "a click on the status bar's picked items gives their menu"
+Check (($lines -join '|') -eq 'Move here|Copy here|Clear picked items' -and $gray -eq 'False False False') `
+      "a click on the status bar's picked items gives their menu"
+Go 'This PC'
+[void](WaitFor { [Ui]::Title($win) -eq 'This PC' })
+$gray = @(Open-Picked) -join ' '
+[void](Choose '')
+Check ($gray -eq 'True True False') "on This PC, which is no folder, Move here and Copy here are grayed out ($gray)"
 Go "$files\sub"
 [void](WaitFor { [Ui]::Title($win) -eq 'sub' })
 Open-Menu $list

@@ -1629,7 +1629,8 @@ place, if that is on a monitor.
   and "Clear picked items", only while something is picked; otherwise it's as
   before.
 - Clicking "3 items picked" with either button opens a menu: "Move here" and
-  "Copy here" (into the folder shown when it opens) and "Clear picked items".
+  "Copy here" (into the folder shown when it opens; grayed out with none, as on
+  This PC) and "Clear picked items".
 - They last while the window is open: nothing is written to disk, and each
   window has its own. Picking asks no disk or server, since items are kept by
   their shell IDs (4.1).
@@ -2943,7 +2944,8 @@ judged by what it leaves:
   Windows' (5.5). The "…" menu hides the folder tree and shows it again (5.1).
 - A file's menu: Rename opens the box in the list, Properties shows Windows'
   window, and a picked file is copied by Copy picked items here in another
-  folder; the status bar's picked items, clicked, give their menu (5.13).
+  folder; the status bar's picked items, clicked, give their menu, with Move
+  here and Copy here grayed out on This PC (5.13).
 - Home's menu makes the folder shown Home, in `kokodir.ini` at once; one whose
   name ends in a blank or a period is opened by the next start (5.1).
 - The notes' question (5.12): a held Enter doesn't answer it, Cancel runs

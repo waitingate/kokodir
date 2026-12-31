@@ -53,7 +53,7 @@ void App::showPicked() {
 void App::pickedMenu(POINT screenPt) {
     const std::wstring dir = list_.dir();   // "here", as the menu opens: a load can land while it is up
     Menu menu(CreatePopupMenu());
-    UINT put = putting_ ? MF_GRAYED : MF_STRING;   // one Move or Copy at a time
+    UINT put = putting_ || dir.empty() ? MF_GRAYED : MF_STRING;   // one Move or Copy at a time, and into a folder
     AppendMenuW(menu.get(), put, 1001, L"Move here");
     AppendMenuW(menu.get(), put, 1002, L"Copy here");
     AppendMenuW(menu.get(), MF_STRING, 1003, L"Clear picked items");
