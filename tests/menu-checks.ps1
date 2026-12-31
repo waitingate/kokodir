@@ -184,11 +184,14 @@ Post $win 0x111 $more
 $back = WaitFor { [Ui]::IsWindowVisible([Ui]::GetDlgItem($win, $tree)) } 5000
 Check ($was -and $gone -and $back) "the ... menu hides the folder tree and shows it again"
 
-# Home's menu: this folder as Home, saved at once (5.1).
+# Home's menu: this folder as Home, saved at once (5.1). The first time, a new kokodir.ini takes the old one's place, and
+# Kokodir waits until the disk has it: long on a busy disk, and meanwhile the file can't be read, or a reader keeps the
+# new one out. So it is looked at once the window answers again (WM_NULL).
 Open-Menu $homeButton
 [void](Choose 'Make this folder Home')
+[void][Ui]::SendMessage($win, 0, [IntPtr]::Zero, [IntPtr]::Zero)
 $saved = WaitFor { In-Ini "Home=$files" } 5000
-Check $saved "Home's menu makes the folder shown Home, in kokodir.ini at once"
+Check $saved "Home's menu makes the folder shown Home, in kokodir.ini at once (its size: $((Get-Item $ini).Length))"
 
 # The tree's menu is Windows' own, for the node picked (TVM_SELECTITEM, TVGN_CARET; its first, TVM_GETNEXTITEM).
 [void][Ui]::SendMessage([Ui]::GetDlgItem($win, $tree), 0x110B, [IntPtr]9, [IntPtr](Ask $tree 0x110A 0))
